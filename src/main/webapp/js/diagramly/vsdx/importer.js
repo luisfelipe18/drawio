@@ -230,6 +230,7 @@ var com;
 	                                    graph_1.getModel().beginUpdate();
 	                                    this_1.importPage(page_1, graph_1, graph_1.getDefaultParent(), true);
 	                                    this_1.scaleGraph(graph_1, page_1.getPageScale() / page_1.getDrawingScale());
+	                                    this_1.fitStencilCells(graph_1);
 	                                    graph_1.getModel().endUpdate();
 
 	                                    this_1.postImportPage(page_1, graph_1, function()
@@ -314,7 +315,7 @@ var com;
                     	{
                     		if (onerror != null)
                     		{
-                    			onerror();
+                    			onerror(new Error(mxResources.get('invalidOrMissingFile')));
                     		}
                     	}
                     	else
@@ -935,41 +936,38 @@ var com;
 
 							// Add Shape properties
 							var props = shape.getProperties();
-							
+
 							for (var i = 0; i < props.length; i++)
 							{
 								try
 								{
-									graph.setAttributeForCell(v1, props[i].key, props[i].val);
+									// Property keys are arbitrary Visio labels. They must be
+									// reduced to valid XML attribute names here: browsers'
+									// setAttribute accepts names that strict XML parsers
+									// reject (e.g. parentheses), and a single bad attribute
+									// makes the whole encoded model unparseable
+									var sanitizedKey = com.mxgraph.io.mxVsdxCodec.sanitizeAttributeName(props[i].key);
+									var sanitizedVal = props[i].val != null ? props[i].val.trim() : null;
+
+									if (sanitizedKey != null && sanitizedVal != null && sanitizedVal != '')
+									{
+										// Find unused attribute name (append -2, -3, ... if needed)
+										var finalKey = sanitizedKey;
+										var suffix = 2;
+										var valueElem = (v1.value != null && typeof(v1.value) == 'object') ? v1.value : null;
+
+										while (valueElem != null && valueElem.hasAttribute(finalKey))
+										{
+											finalKey = sanitizedKey + '-' + suffix;
+											suffix++;
+										}
+
+										graph.setAttributeForCell(v1, finalKey, sanitizedVal);
+									}
 								}
 								catch(e)
 								{
-									// Sanitize attribute name: trim and replace spaces with dashes
-									try
-									{
-										var sanitizedKey = props[i].key.trim().replace(/\s+/g, '-');
-										var sanitizedVal = props[i].val != null ? props[i].val.trim() : props[i].val;
-
-                                        if (sanitizedVal != '')
-                                        {
-                                            // Find unused attribute name (append -2, -3, ... if needed)
-                                            var finalKey = sanitizedKey;
-                                            var suffix = 2;
-                                            var valueElem = (v1.value != null && typeof(v1.value) == 'object') ? v1.value : null;
-
-                                            while (valueElem != null && valueElem.hasAttribute(finalKey))
-                                            {
-                                                finalKey = sanitizedKey + '-' + suffix;
-                                                suffix++;
-                                            }
-
-                                            graph.setAttributeForCell(v1, finalKey, sanitizedVal);
-                                        }
-									}
-									catch(e2)
-									{
-										console.log('Attribute: "', props[i].key, '" with value "', props[i].val, '" not allowed in HTML');
-									}
+									console.log('Attribute: "', props[i].key, '" with value "', props[i].val, '" not allowed');
 								}
 							}
 							
@@ -1112,6 +1110,7 @@ var com;
                                 return o1 === o2;
                             } })(type, com.mxgraph.io.vsdx.mxVsdxConstants.FOREIGN))) {
                                 if (subShape.isVertex()) {
+                                    subShape.propagateFlip(shape);
                                     subShape.propagateRotation(shape.getRotation());
                                     var tmpV;
                                     if (subShape.isGroup()) {
@@ -1185,9 +1184,44 @@ var com;
                             }
                         }
                     }
-                    if (subLabel) {
-                        shape.createLabelSubShape(graph, group);
+                    // Visio mirrors the members of a flipped group, draw.io does not, so
+                    // they are mirrored inside the group (edges in rotateChildEdge, the
+                    // label in createLabelSubShape), before the rotation below
+                    if (shape.isFlippedX() || shape.isFlippedY()) {
+                        var gw = group.geometry.width;
+                        var gh = group.geometry.height;
+                        for (var i = 0; i < group.getChildCount(); i++) {
+                            var child = group.getChildAt(i);
+                            var cgeo = child.getGeometry();
+                            if (cgeo != null && child.isVertex() && !cgeo.relative) {
+                                if (shape.isFlippedX()) {
+                                    cgeo.x = gw - cgeo.x - cgeo.width;
+                                }
+                                if (shape.isFlippedY()) {
+                                    cgeo.y = gh - cgeo.y - cgeo.height;
+                                }
+                            }
+                        }
                     }
+                    this.addGroupGeometryInFront(graph, shape, group, styleMap);
+                    // Turns the members with the group before the label is added, which
+                    // createLabelSubShape places with the rotation (and flips) itself
+                    var rotation = shape.getRotation();
+                    if (rotation !== 0) {
+                        var pgeo = group.getGeometry();
+                        var hw = pgeo.width / 2;
+                        var hh = pgeo.height / 2;
+                        for (var i = 0; i < group.getChildCount(); i++) {
+                            var child = group.getChildAt(i);
+                            com.mxgraph.online.Utils.rotatedGeometry(child.getGeometry(), rotation, hw, hh);
+                        }
+                        ;
+                    }
+                    var label = null;
+                    if (subLabel) {
+                        label = shape.createLabelSubShape(graph, group);
+                    }
+                    this.setMembersNotConnectable(group, label);
                     // Propagate connectable=0 to all children of non-connectable
                     // container groups (vertices, sublabels) so they cannot be
                     // targeted by connectors either
@@ -1209,17 +1243,6 @@ var com;
                             }
                         }
                     }
-                    var rotation = shape.getRotation();
-                    if (rotation !== 0) {
-                        var pgeo = group.getGeometry();
-                        var hw = pgeo.width / 2;
-                        var hh = pgeo.height / 2;
-                        for (var i = 0; i < group.getChildCount(); i++) {
-                            var child = group.getChildAt(i);
-                            com.mxgraph.online.Utils.rotatedGeometry(child.getGeometry(), rotation, hw, hh);
-                        }
-                        ;
-                    }
                     
                     /* put */ (function (m, k, v) { if (m.entries == null)
                     m.entries = []; for (var i = 0; i < m.entries.length; i++)
@@ -1229,6 +1252,100 @@ var com;
                     } m.entries.push({ key: k, value: v, getKey: function () { return this.key; }, getValue: function () { return this.value; } }); })(this.vertexMap, new com.mxgraph.io.vsdx.ShapePageId(pageId, shape.getId()), group);
                     
                     return group;
+                };
+                /**
+                 * Visio draws the geometry of a group in front of its members unless the
+                 * group's DisplayMode is 1 (behind) or 0, while draw.io draws a parent
+                 * below its children. For the default DisplayMode 2 the drawing of the
+                 * group moves to a child that is added after the members (and before the
+                 * label), and the group keeps its connection points, label and container
+                 * role without fill and stroke.
+                 * @param {mxGraph} graph
+                 * @param {com.mxgraph.io.vsdx.VsdxShape} shape the group shape
+                 * @param {mxCell} group the group cell with its members
+                 * @param {Object} styleMap the style map of the group
+                 */
+                mxVsdxCodec.prototype.addGroupGeometryInFront = function (graph, shape, group, styleMap) {
+                    var displayMode = shape.getValue(shape.getCellElement$java_lang_String('DisplayMode'), '2');
+                    var shapeName = styleMap[mxConstants.STYLE_SHAPE];
+                    var fill = styleMap[mxConstants.STYLE_FILLCOLOR];
+                    var stroke = styleMap[mxConstants.STYLE_STROKECOLOR];
+
+                    // Image groups are written as a named image style (see getStyleString),
+                    // which setStyle cannot remove from the group
+                    if (displayMode != '2' || group.getChildCount() == 0 ||
+                        (shapeName != null && String(shapeName).indexOf('image') == 0) ||
+                        (shapeName == null && (fill == null || fill == 'none') && (stroke == null || stroke == 'none'))) {
+                        return;
+                    }
+
+                    var geoStyle = mxUtils.clone(styleMap);
+                    delete geoStyle['points'];
+                    geoStyle['connectable'] = '0';
+                    var geo = group.getGeometry();
+                    // Derived ID so the IDs of the following cells do not change
+                    graph.insertVertex(group, group.getId() + '-geo', null, 0, 0, geo.width, geo.height,
+                        com.mxgraph.io.vsdx.mxVsdxUtils.getStyleString(geoStyle, '='));
+
+                    var style = group.getStyle();
+                    style = mxUtils.setStyle(style, mxConstants.STYLE_SHAPE, null);
+                    style = mxUtils.setStyle(style, mxConstants.STYLE_IMAGE, null);
+                    style = mxUtils.setStyle(style, mxConstants.STYLE_FILLCOLOR, 'none');
+                    style = mxUtils.setStyle(style, mxConstants.STYLE_GRADIENTCOLOR, 'none');
+                    style = mxUtils.setStyle(style, mxConstants.STYLE_STROKECOLOR, 'none');
+                    style = mxUtils.setStyle(style, mxConstants.STYLE_SHADOW, null);
+                    group.setStyle(style);
+                };
+                /**
+                 * Visio glues connectors to the connection points of a group, also where
+                 * a member without connection points of its own covers the group, as the
+                 * picture of most device stencils does. In draw.io the cell under the
+                 * mouse takes the focus for new connections, so such a member (written
+                 * with points=[]) would hide the points of the group and take the
+                 * connector without a fixed point (jgraph/drawio#5634). Members of a
+                 * group with connection points that have none of their own are therefore
+                 * not connectable: the constraint handler and the hover icons then use
+                 * the group below them. The same holds for the label cell of the group
+                 * (createLabelSubShape), which has no points key and covers its text
+                 * block. Members with their own connection points stay connectable, and
+                 * so does a member that a connector of the page is glued to
+                 * (keepConnectable). Only direct members are changed, as the fallback to
+                 * the parent is one level (mxConstraintHandler.getCellForEvent).
+                 * @param {mxCell} group the group cell with its members
+                 * @param {mxCell} label the label cell of the group or null
+                 */
+                mxVsdxCodec.prototype.setMembersNotConnectable = function (group, label) {
+                    if (group.style == null || !/(^|;)points=\[\s*\[/.test(group.style)) {
+                        return;
+                    }
+
+                    for (var i = 0; i < group.getChildCount(); i++) {
+                        var child = group.getChildAt(i);
+
+                        if (child.isVertex() && child.style != null && child.style.indexOf('connectable=') < 0 &&
+                            (child == label || /(^|;)points=\[\s*\](;|$)/.test(child.style))) {
+                            child.style += ((child.style.charAt(child.style.length - 1) == ';') ? '' : ';') + 'connectable=0;';
+
+                            if (this.notConnectableMembers == null) {
+                                this.notConnectableMembers = new mxDictionary();
+                            }
+
+                            this.notConnectableMembers.put(child, true);
+                        }
+                    }
+                };
+                /**
+                 * A member that a connector of the page is glued to in Visio (a dynamic
+                 * glue to a subselected member) stays connectable: the editor refuses to
+                 * move an end of a connector whose terminal is not connectable
+                 * (mxGraph.isValidSource), and Visio connects to that member.
+                 * @param {mxCell} cell the source or target of an imported connector
+                 */
+                mxVsdxCodec.prototype.keepConnectable = function (cell) {
+                    if (cell != null && this.notConnectableMembers != null && this.notConnectableMembers.get(cell)) {
+                        this.notConnectableMembers.remove(cell);
+                        cell.style = mxUtils.setStyle(cell.style, 'connectable', null);
+                    }
                 };
                 mxVsdxCodec.rotatedEdgePoint = function (pt, rotation, cx, cy) {
                     rotation = (function (x) { return x * Math.PI / 180; })(rotation);
@@ -1290,13 +1407,729 @@ var com;
                         if (hasSubLabel) {
                             shape.createLabelSubShape(graph, v1);
                         }
+                        // Fitted after scaleGraph (fitStencilCells): the label spacing it
+                        // adds is in final pixels, which scaleGraph does not scale
+                        (this.stencilCells = this.stencilCells || []).push(v1);
                         return v1;
                     }
                     return null;
                 };
-                
-                
-                mxVsdxCodec.calculateAbsolutePoint = function (cell) 
+
+                /**
+                 * Calls add(x, y) for n - 1 points inside an SVG arc from p0 to p1,
+                 * using the end point to center parameterization of SVG 1.1 (F.6.5).
+                 * SVG omits an arc whose end points coincide (ArcTo rows with a zero
+                 * bow come out like that, with huge radii), so does this.
+                 */
+                mxVsdxCodec.sampleArc = function (p0, rx, ry, deg, large, sweep, p1, n, add)
+                {
+                    rx = Math.abs(rx); ry = Math.abs(ry);
+
+                    if (p0 == null || !(rx > 0) || !(ry > 0) || (Math.abs(p0.x - p1.x) < 1e-6 && Math.abs(p0.y - p1.y) < 1e-6))
+                    {
+                        return;
+                    }
+
+                    var phi = deg * Math.PI / 180, cos = Math.cos(phi), sin = Math.sin(phi);
+                    var dx = (p0.x - p1.x) / 2, dy = (p0.y - p1.y) / 2;
+                    var x1 = cos * dx + sin * dy, y1 = -sin * dx + cos * dy;
+                    var lambda = (x1 * x1) / (rx * rx) + (y1 * y1) / (ry * ry);
+
+                    if (lambda > 1)
+                    {
+                        rx *= Math.sqrt(lambda); ry *= Math.sqrt(lambda);
+                    }
+
+                    var den = rx * rx * y1 * y1 + ry * ry * x1 * x1;
+                    var f = (den > 0) ? Math.sqrt(Math.max(0, (rx * rx * ry * ry - den) / den)) : 0;
+                    f = (large == sweep) ? -f : f;
+                    var cxp = f * rx * y1 / ry, cyp = -f * ry * x1 / rx;
+                    var cx = cos * cxp - sin * cyp + (p0.x + p1.x) / 2;
+                    var cy = sin * cxp + cos * cyp + (p0.y + p1.y) / 2;
+                    var ux = (x1 - cxp) / rx, uy = (y1 - cyp) / ry;
+                    var vx = (-x1 - cxp) / rx, vy = (-y1 - cyp) / ry;
+                    var t1 = Math.atan2(uy, ux);
+                    var dt = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+
+                    if (!sweep && dt > 0)
+                    {
+                        dt -= 2 * Math.PI;
+                    }
+                    else if (sweep && dt < 0)
+                    {
+                        dt += 2 * Math.PI;
+                    }
+
+                    for (var i = 1; i < n; i++)
+                    {
+                        var t = t1 + dt * i / n;
+                        var ex = rx * Math.cos(t), ey = ry * Math.sin(t);
+                        add(cos * ex - sin * ey + cx, sin * ex + cos * ey + cy);
+                    }
+                };
+
+                /**
+                 * Visio fills the geometry of a shape with the even-odd rule, so a
+                 * section inside another one is a hole, while stencils fill with the
+                 * nonzero rule. Returns the content of a filled stencil path with the
+                 * subpaths reversed that turn the same way as the smallest subpath
+                 * around them, which gives the same fill for nested subpaths (crossing
+                 * subpaths still differ). Returns the content unchanged if nothing is
+                 * nested or it has anything else than move, line, quad, curve, arc and
+                 * close elements.
+                 * @param {string} content the XML inside a stencil path element
+                 */
+                mxVsdxCodec.evenOddPath = function (content)
+                {
+                    var re = /<(move|line|quad|curve|arc|close)\b([^>]*?)\/>/g;
+                    var subpaths = [], sp = null, m, last = 0;
+                    var total = 0;
+
+                    while ((m = re.exec(content)) != null)
+                    {
+                        // Only whitespace between the elements, and bounded work (a path can
+                        // be text converted to curves)
+                        if (content.substring(last, m.index).trim().length > 0 || ++total > 20000)
+                        {
+                            return content;
+                        }
+
+                        last = re.lastIndex;
+                        var attrs = Object.create(null);
+                        m[2].replace(/([a-z0-9-]+)="([^"]*)"/g, function (all, k, v)
+                        {
+                            attrs[k] = v;
+                            return all;
+                        });
+
+                        if (m[1] == 'move' || sp == null)
+                        {
+                            sp = {cmds: []};
+                            subpaths.push(sp);
+                        }
+
+                        sp.cmds.push({name: m[1], attrs: attrs});
+                    }
+
+                    if (content.substring(last).trim().length > 0 || subpaths.length < 2 || subpaths.length > 200)
+                    {
+                        return content;
+                    }
+
+                    var points = 0;
+
+                    function pt(attrs, xk, yk)
+                    {
+                        return {x: parseFloat(attrs[xk]), y: parseFloat(attrs[yk])};
+                    };
+
+                    for (var i = 0; i < subpaths.length; i++)
+                    {
+                        var s = subpaths[i], poly = [], cur = null, start = null, closedAt = -1;
+
+                        for (var j = 0; j < s.cmds.length; j++)
+                        {
+                            var c = s.cmds[j], a = c.attrs, e = null;
+
+                            if (c.name == 'move' || c.name == 'line')
+                            {
+                                e = pt(a, 'x', 'y');
+                                start = (c.name == 'move') ? e : start;
+                            }
+                            else if (c.name == 'quad' || c.name == 'curve')
+                            {
+                                var q = (c.name == 'quad') ? [pt(a, 'x1', 'y1'), pt(a, 'x2', 'y2')] :
+                                    [pt(a, 'x1', 'y1'), pt(a, 'x2', 'y2'), pt(a, 'x3', 'y3')];
+                                e = q[q.length - 1];
+
+                                for (var k = 1; cur != null && k < 12; k++)
+                                {
+                                    var t = k / 12, u = 1 - t;
+                                    poly.push((q.length == 2) ?
+                                        {x: u * u * cur.x + 2 * u * t * q[0].x + t * t * e.x,
+                                            y: u * u * cur.y + 2 * u * t * q[0].y + t * t * e.y} :
+                                        {x: u * u * u * cur.x + 3 * u * u * t * q[0].x + 3 * u * t * t * q[1].x + t * t * t * e.x,
+                                            y: u * u * u * cur.y + 3 * u * u * t * q[0].y + 3 * u * t * t * q[1].y + t * t * t * e.y});
+                                }
+                            }
+                            else if (c.name == 'arc')
+                            {
+                                e = pt(a, 'x', 'y');
+                                mxVsdxCodec.sampleArc(cur, parseFloat(a['rx']), parseFloat(a['ry']),
+                                    parseFloat(a['x-axis-rotation']) || 0, a['large-arc-flag'] == '1',
+                                    a['sweep-flag'] == '1', e, 24, function (x, y)
+                                {
+                                    poly.push({x: x, y: y});
+                                });
+                            }
+                            else if (c.name == 'close')
+                            {
+                                closedAt = j;
+                                cur = start;
+                                continue;
+                            }
+
+                            if (!isFinite(e.x) || !isFinite(e.y))
+                            {
+                                return content;
+                            }
+
+                            poly.push(e);
+                            cur = e;
+                        }
+
+                        // The containment tests below take subpaths x points
+                        points += poly.length;
+
+                        if (points > 20000)
+                        {
+                            return content;
+                        }
+
+                        // Twice the signed area (shoelace) and the bounding box
+                        var area = 0, box = {minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity};
+
+                        for (var j = 0; j < poly.length; j++)
+                        {
+                            var p0 = poly[j], p1 = poly[(j + 1) % poly.length];
+                            area += p0.x * p1.y - p1.x * p0.y;
+                            box.minX = Math.min(box.minX, p0.x); box.maxX = Math.max(box.maxX, p0.x);
+                            box.minY = Math.min(box.minY, p0.y); box.maxY = Math.max(box.maxY, p0.y);
+                        }
+
+                        s.poly = poly;
+                        s.area = area;
+                        s.box = box;
+                        // Only a subpath that starts with a move and has no close before
+                        // its end can be reversed
+                        s.reversible = s.cmds[0].name == 'move' && (closedAt < 0 || closedAt == s.cmds.length - 1);
+                    }
+
+                    function inside(p, poly)
+                    {
+                        var c = false;
+
+                        for (var i = 0, j = poly.length - 1; i < poly.length; j = i++)
+                        {
+                            var a = poly[i], b = poly[j];
+
+                            if (((a.y > p.y) != (b.y > p.y)) && (p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x))
+                            {
+                                c = !c;
+                            }
+                        }
+
+                        return c;
+                    };
+
+                    // Smallest subpath around each one (3 of its points must be inside)
+                    var changed = false;
+
+                    for (var i = 0; i < subpaths.length; i++)
+                    {
+                        var s = subpaths[i], n = s.poly.length;
+                        s.depth = 0;
+                        s.parent = null;
+
+                        if (Math.abs(s.area) < 1e-6 || n < 3)
+                        {
+                            continue;
+                        }
+
+                        for (var j = 0; j < subpaths.length; j++)
+                        {
+                            var o = subpaths[j];
+
+                            if (j != i && Math.abs(o.area) > Math.abs(s.area) && o.poly.length > 2 &&
+                                o.box.minX <= s.box.minX && o.box.maxX >= s.box.maxX &&
+                                o.box.minY <= s.box.minY && o.box.maxY >= s.box.maxY &&
+                                inside(s.poly[0], o.poly) + inside(s.poly[Math.floor(n / 3)], o.poly) +
+                                inside(s.poly[Math.floor(2 * n / 3)], o.poly) >= 2)
+                            {
+                                s.depth++;
+
+                                if (s.parent == null || Math.abs(o.area) < Math.abs(s.parent.area))
+                                {
+                                    s.parent = o;
+                                }
+                            }
+                        }
+                    }
+
+                    var order = subpaths.slice().sort(function (a, b) { return a.depth - b.depth; });
+
+                    for (var i = 0; i < order.length; i++)
+                    {
+                        var s = order[i];
+                        s.turn = (s.area > 0) ? 1 : -1;
+
+                        if (s.parent != null && s.reversible && s.turn == s.parent.turn)
+                        {
+                            s.reverse = true;
+                            s.turn = -s.turn;
+                            changed = true;
+                        }
+                    }
+
+                    if (!changed)
+                    {
+                        return content;
+                    }
+
+                    function el(name, attrs)
+                    {
+                        var s = '<' + name;
+
+                        for (var k in attrs)
+                        {
+                            s += ' ' + k + '="' + attrs[k] + '"';
+                        }
+
+                        return s + '/>';
+                    };
+
+                    var out = '';
+
+                    for (var i = 0; i < subpaths.length; i++)
+                    {
+                        var s = subpaths[i], cmds = s.cmds;
+
+                        if (!s.reverse)
+                        {
+                            for (var j = 0; j < cmds.length; j++)
+                            {
+                                out += el(cmds[j].name, cmds[j].attrs);
+                            }
+
+                            continue;
+                        }
+
+                        // End point of every command (move first), close dropped
+                        var closed = cmds[cmds.length - 1].name == 'close';
+                        var segs = cmds.slice(1, closed ? cmds.length - 1 : cmds.length);
+                        var ends = [{x: cmds[0].attrs['x'], y: cmds[0].attrs['y']}];
+
+                        for (var j = 0; j < segs.length; j++)
+                        {
+                            var a = segs[j].attrs;
+                            ends.push((segs[j].name == 'quad') ? {x: a['x2'], y: a['y2']} :
+                                ((segs[j].name == 'curve') ? {x: a['x3'], y: a['y3']} : {x: a['x'], y: a['y']}));
+                        }
+
+                        out += el('move', {x: ends[ends.length - 1].x, y: ends[ends.length - 1].y});
+
+                        for (var j = segs.length - 1; j >= 0; j--)
+                        {
+                            var a = segs[j].attrs, p = ends[j];
+
+                            if (segs[j].name == 'line')
+                            {
+                                out += el('line', {x: p.x, y: p.y});
+                            }
+                            else if (segs[j].name == 'quad')
+                            {
+                                out += el('quad', {x1: a['x1'], y1: a['y1'], x2: p.x, y2: p.y});
+                            }
+                            else if (segs[j].name == 'curve')
+                            {
+                                out += el('curve', {x1: a['x2'], y1: a['y2'], x2: a['x1'], y2: a['y1'], x3: p.x, y3: p.y});
+                            }
+                            else
+                            {
+                                out += el('arc', {rx: a['rx'], ry: a['ry'], x: p.x, y: p.y,
+                                    'x-axis-rotation': a['x-axis-rotation'], 'large-arc-flag': a['large-arc-flag'],
+                                    'sweep-flag': (a['sweep-flag'] == '1') ? '0' : '1'});
+                            }
+                        }
+
+                        if (closed)
+                        {
+                            out += '<close/>';
+                        }
+                    }
+
+                    return out;
+                };
+
+                /**
+                 * Returns the extent of a stencil (the XML of shape=stencil(...)) in
+                 * pixels of a w x h box: {minX, minY, maxX, maxY}, or null. Curves
+                 * and arcs are sampled, as they bulge past their end points (an
+                 * Ellipse row is written as two arcs across its diameter).
+                 */
+                mxVsdxCodec.getStencilBounds = function (root, w, h)
+                {
+                    var sx = w / 100, sy = h / 100;
+                    var b = null, cur = null, start = null;
+
+                    function add(x, y)
+                    {
+                        if (isFinite(x) && isFinite(y))
+                        {
+                            if (b == null)
+                            {
+                                b = {minX: x, minY: y, maxX: x, maxY: y};
+                            }
+                            else
+                            {
+                                b.minX = Math.min(b.minX, x); b.maxX = Math.max(b.maxX, x);
+                                b.minY = Math.min(b.minY, y); b.maxY = Math.max(b.maxY, y);
+                            }
+                        }
+                    };
+
+                    function num(node, name)
+                    {
+                        return parseFloat(node.getAttribute(name));
+                    };
+
+                    function arc(p0, rx, ry, deg, large, sweep, p1)
+                    {
+                        mxVsdxCodec.sampleArc(p0, rx, ry, deg, large, sweep, p1, 48, add);
+                    };
+
+                    var nodes = root.getElementsByTagName('*');
+
+                    for (var i = 0; i < nodes.length; i++)
+                    {
+                        var n = nodes[i], name = n.nodeName;
+
+                        if (name == 'path')
+                        {
+                            cur = null;
+                            start = null;
+                        }
+                        else if (name == 'move' || name == 'line')
+                        {
+                            var p = {x: num(n, 'x') * sx, y: num(n, 'y') * sy};
+                            add(p.x, p.y);
+                            cur = p;
+
+                            if (name == 'move')
+                            {
+                                start = p;
+                            }
+                        }
+                        else if (name == 'quad' || name == 'curve')
+                        {
+                            var q = (name == 'quad') ?
+                                [{x: num(n, 'x1') * sx, y: num(n, 'y1') * sy}, {x: num(n, 'x2') * sx, y: num(n, 'y2') * sy}] :
+                                [{x: num(n, 'x1') * sx, y: num(n, 'y1') * sy}, {x: num(n, 'x2') * sx, y: num(n, 'y2') * sy},
+                                    {x: num(n, 'x3') * sx, y: num(n, 'y3') * sy}];
+                            var end = q[q.length - 1];
+
+                            if (cur != null)
+                            {
+                                for (var j = 1; j < 24; j++)
+                                {
+                                    var t = j / 24, u = 1 - t;
+
+                                    if (q.length == 2)
+                                    {
+                                        add(u * u * cur.x + 2 * u * t * q[0].x + t * t * end.x,
+                                            u * u * cur.y + 2 * u * t * q[0].y + t * t * end.y);
+                                    }
+                                    else
+                                    {
+                                        add(u * u * u * cur.x + 3 * u * u * t * q[0].x + 3 * u * t * t * q[1].x + t * t * t * end.x,
+                                            u * u * u * cur.y + 3 * u * u * t * q[0].y + 3 * u * t * t * q[1].y + t * t * t * end.y);
+                                    }
+                                }
+                            }
+
+                            add(end.x, end.y);
+                            cur = end;
+                        }
+                        else if (name == 'arc')
+                        {
+                            var e = {x: num(n, 'x') * sx, y: num(n, 'y') * sy};
+                            arc(cur, num(n, 'rx') * sx, num(n, 'ry') * sy, num(n, 'x-axis-rotation') || 0,
+                                n.getAttribute('large-arc-flag') == '1', n.getAttribute('sweep-flag') == '1', e);
+                            add(e.x, e.y);
+                            cur = e;
+                        }
+                        else if (name == 'close')
+                        {
+                            cur = start;
+                        }
+                        else if (name == 'rect' || name == 'roundrect' || name == 'ellipse')
+                        {
+                            add(num(n, 'x') * sx, num(n, 'y') * sy);
+                            add((num(n, 'x') + num(n, 'w')) * sx, (num(n, 'y') + num(n, 'h')) * sy);
+                        }
+                    }
+
+                    return b;
+                };
+
+                /**
+                 * Visio draws geometry outside a shape's box: 1D block arrows have
+                 * Height 0 and draw their outline around the begin-end line, callout
+                 * leaders leave the box. Such a stencil draws outside its cell, where
+                 * exports crop it and the handles do not reach. This grows the cell to
+                 * the stencil's extent and keeps the drawing, the label area (spacing),
+                 * connection points and child cells where they were, with flips and
+                 * rotation. The stencil XML is the importer's own output (numbers only).
+                 */
+                mxVsdxCodec.prototype.fitStencilCells = function (graph)
+                {
+                    var cells = this.stencilCells || [];
+                    this.stencilCells = [];
+
+                    for (var i = 0; i < cells.length; i++)
+                    {
+                        if (graph.getModel().contains(cells[i]))
+                        {
+                            mxVsdxCodec.fitStencilBounds(graph, cells[i]);
+                        }
+                    }
+                };
+
+                mxVsdxCodec.fitStencilBounds = function (graph, cell)
+                {
+                    var model = graph.getModel();
+                    var geo = model.getGeometry(cell);
+                    var style = model.getStyle(cell);
+                    var m = (style != null) ? /(^|;)shape=stencil\(([^)]*)\)/.exec(style) : null;
+
+                    var value = model.getValue(cell);
+
+                    if (geo == null || m == null || geo.relative || geo.offset != null || !(geo.width > 0) || !(geo.height > 0) ||
+                        /(^|;)labelPosition=(left|right)/.test(style) || /(^|;)verticalLabelPosition=(top|bottom)/.test(style))
+                    {
+                        return;
+                    }
+
+                    try
+                    {
+                        var w = geo.width, h = geo.height;
+                        var root = mxUtils.parseXml(Graph.decompress(m[2])).documentElement;
+                        var b = mxVsdxCodec.getStencilBounds(root, w, h);
+
+                        if (b == null)
+                        {
+                            return;
+                        }
+
+                        var exp = {l: Math.max(0, -b.minX), r: Math.max(0, b.maxX - w), t: Math.max(0, -b.minY), b: Math.max(0, b.maxY - h)};
+
+                        // Ignore overflow from rounding and small decorations
+                        function significant(e, size)
+                        {
+                            return e > 1 && e > 0.02 * size;
+                        };
+
+                        if (!significant(exp.l, w) && !significant(exp.r, w) && !significant(exp.t, h) && !significant(exp.b, h))
+                        {
+                            return;
+                        }
+
+                        // A label with overflow width, fill or block (without blockSpacing) ignores spacing
+                        // (mxCellRenderer.legacySpacing): it only stays in place if the box keeps its width
+                        // and grows evenly around a vertically centered label (1D arrows grow like that,
+                        // their placeholder box of 1px makes it at most 1px uneven). Markup without text
+                        // is no label.
+                        var text = (value != null) ? String(value).replace(/<[^>]*>/g, '').replace(/\s+/g, '') : '';
+
+                        if (text.length > 0 && /(^|;)overflow=(width|fill|block)(;|$)/.test(style) &&
+                            !/(^|;)blockSpacing=1(;|$)/.test(style) &&
+                            (exp.l > 0.5 || exp.r > 0.5 || Math.abs(exp.t - exp.b) > 2 ||
+                            /(^|;)verticalAlign=(top|bottom)/.test(style)))
+                        {
+                            return;
+                        }
+
+                        var nw = w + exp.l + exp.r, nh = h + exp.t + exp.b;
+
+                        function round(v)
+                        {
+                            return Math.round(v * 100) / 100;
+                        };
+
+                        // Stencil units are percent of the box
+                        var nodes = root.getElementsByTagName('*');
+
+                        for (var i = 0; i < nodes.length; i++)
+                        {
+                            var n = nodes[i];
+
+                            for (var j = 0; j < n.attributes.length; j++)
+                            {
+                                var a = n.attributes[j], v = parseFloat(a.value);
+
+                                if (!isFinite(v))
+                                {
+                                    continue;
+                                }
+
+                                if (a.name == 'x' || a.name == 'x1' || a.name == 'x2' || a.name == 'x3')
+                                {
+                                    a.value = String(round((v * w / 100 + exp.l) * 100 / nw));
+                                }
+                                else if (a.name == 'y' || a.name == 'y1' || a.name == 'y2' || a.name == 'y3')
+                                {
+                                    a.value = String(round((v * h / 100 + exp.t) * 100 / nh));
+                                }
+                                else if (a.name == 'rx' || (a.name == 'w' && n.nodeName != 'shape'))
+                                {
+                                    a.value = String(round(v * w / nw));
+                                }
+                                else if (a.name == 'ry' || (a.name == 'h' && n.nodeName != 'shape'))
+                                {
+                                    a.value = String(round(v * h / nh));
+                                }
+                            }
+                        }
+
+                        style = style.substring(0, m.index) + m[1] + 'shape=stencil(' + Graph.compress(mxUtils.getXml(root)) + ')' +
+                            style.substring(m.index + m[0].length);
+
+                        // Connection points are relative to the unflipped box
+                        style = style.replace(/(^|;)points=(\[\[[^;]*\]\])/, function(all, pre, pts)
+                        {
+                            try
+                            {
+                                var list = JSON.parse(pts);
+
+                                // Numbers only, so re-serializing cannot turn escaped text into style keys
+                                for (var k = 0; k < list.length; k++)
+                                {
+                                    if (!Array.isArray(list[k]) || list[k].some(function(v) { return typeof v !== 'number' || !isFinite(v); }))
+                                    {
+                                        return all;
+                                    }
+
+                                    list[k][0] = Math.round((list[k][0] * w + exp.l) / nw * 10000) / 10000;
+                                    list[k][1] = Math.round((list[k][1] * h + exp.t) / nh * 10000) / 10000;
+                                }
+
+                                return pre + 'points=' + JSON.stringify(list);
+                            }
+                            catch (e)
+                            {
+                                return all;
+                            }
+                        });
+
+                        // The drawing is mirrored within the box, labels and children are not
+                        var vis = {
+                            l: /(^|;)flipH=1/.test(style) ? exp.r : exp.l, r: /(^|;)flipH=1/.test(style) ? exp.l : exp.r,
+                            t: /(^|;)flipV=1/.test(style) ? exp.b : exp.t, b: /(^|;)flipV=1/.test(style) ? exp.t : exp.b
+                        };
+
+                        var sides = [['Left', vis.l], ['Right', vis.r], ['Top', vis.t], ['Bottom', vis.b]];
+
+                        for (var s = 0; s < sides.length; s++)
+                        {
+                            var side = sides[s][0];
+                            var re = new RegExp('(^|;)spacing' + side + '=([-0-9.eE]+)');
+                            var sp = re.exec(style);
+                            var val = round(((sp != null) ? parseFloat(sp[2]) || 0 : 0) + sides[s][1]);
+
+                            style = (sp != null) ? style.replace(re, '$1spacing' + side + '=' + val) :
+                                style + ((style.charAt(style.length - 1) == ';') ? '' : ';') + 'spacing' + side + '=' + val + ';';
+                        }
+
+                        // Cells rotate about their center, which moves with the box
+                        var rot = /(^|;)rotation=([-0-9.eE]+)/.exec(style);
+                        var rad = ((rot != null) ? parseFloat(rot[2]) || 0 : 0) * Math.PI / 180;
+                        var dcx = (vis.r - vis.l) / 2, dcy = (vis.b - vis.t) / 2;
+                        var cx = geo.x + w / 2 + dcx * Math.cos(rad) - dcy * Math.sin(rad);
+                        var cy = geo.y + h / 2 + dcx * Math.sin(rad) + dcy * Math.cos(rad);
+
+                        var ngeo = geo.clone();
+                        ngeo.x = round(cx - nw / 2);
+                        ngeo.y = round(cy - nh / 2);
+                        ngeo.width = round(nw);
+                        ngeo.height = round(nh);
+                        model.setGeometry(cell, ngeo);
+                        model.setStyle(cell, style);
+
+                        // Glued edge ends (exitX/Y, entryX/Y) are fractions of the unflipped box
+                        // like the connection points, and the edges were added before the fit
+                        function scaleFraction(es, key, size, grow, nsize)
+                        {
+                            var re = new RegExp('(^|;)' + key + '=([-0-9.eE]+)');
+                            var ev = re.exec(es);
+
+                            return (ev != null && isFinite(parseFloat(ev[2]))) ? es.replace(re, '$1' + key + '=' +
+                                Math.round((parseFloat(ev[2]) * size + grow) / nsize * 10000) / 10000) : es;
+                        };
+
+                        for (var e = 0; e < model.getEdgeCount(cell); e++)
+                        {
+                            var edge = model.getEdgeAt(cell, e);
+                            var es = model.getStyle(edge);
+
+                            if (es != null)
+                            {
+                                var ends = [[model.getTerminal(edge, true), 'exit'], [model.getTerminal(edge, false), 'entry']];
+
+                                for (var k = 0; k < ends.length; k++)
+                                {
+                                    if (ends[k][0] == cell)
+                                    {
+                                        es = scaleFraction(es, ends[k][1] + 'X', w, exp.l, nw);
+                                        es = scaleFraction(es, ends[k][1] + 'Y', h, exp.t, nh);
+                                    }
+                                }
+
+                                model.setStyle(edge, es);
+                            }
+                        }
+
+                        // Children are placed from the parent's unrotated top left corner
+                        // and do not rotate with it: keep their absolute positions
+                        var dx = ngeo.x - geo.x, dy = ngeo.y - geo.y;
+
+                        for (var c = 0; c < model.getChildCount(cell); c++)
+                        {
+                            var child = model.getChildAt(cell, c);
+                            var cgeo = model.getGeometry(child);
+
+                            if (cgeo != null)
+                            {
+                                cgeo = cgeo.clone();
+
+                                // Relative child geometries are fractions of the box
+                                if (cgeo.relative)
+                                {
+                                    cgeo.x = Math.round((cgeo.x * w - dx) / ngeo.width * 10000) / 10000;
+                                    cgeo.y = Math.round((cgeo.y * h - dy) / ngeo.height * 10000) / 10000;
+                                }
+                                else
+                                {
+                                    cgeo.x = round(cgeo.x - dx);
+                                    cgeo.y = round(cgeo.y - dy);
+                                }
+
+                                model.setGeometry(child, cgeo);
+                            }
+                        }
+                    }
+                    catch (e)
+                    {
+                        // Keep the cell as it is
+                    }
+                };
+
+
+                /**
+                 * Returns the connection constraint point for a glue point at the given
+                 * fractions of the terminal's box on the page. getConnectionPoint mirrors
+                 * the constraint of a flipped vertex (flipH/flipV in its style, which
+                 * include the flips of its parent groups), so the fractions are mirrored
+                 * here for such a terminal to end at that point.
+                 */
+                mxVsdxCodec.getGlueConstraintPoint = function (cell, x, y)
+                {
+                    var style = (cell.style != null) ? cell.style : '';
+
+                    return new mxPoint(/(^|;)flipH=1(;|$)/.test(style) ? 1 - x : x,
+                        /(^|;)flipV=1(;|$)/.test(style) ? 1 - y : y);
+                };
+
+                mxVsdxCodec.calculateAbsolutePoint = function (cell)
                 {
                     var x = 0, y = 0;
                     while (cell != null)
@@ -1314,62 +2147,88 @@ var com;
                     return new mxPoint(x, y);
                 }
                 
-                mxVsdxCodec.prototype.processEdgeGeo = function (edgeShape, edge, parentHeight) 
+                mxVsdxCodec.prototype.processEdgeGeo = function (edgeShape, edge, parentHeight)
                 {
                     try
                     {
-                        var rows = edgeShape.geomList.geomList[0].rows;
-                        
-                        // Detect Line jumps (best effort)
-                        for (var i = 0; i < rows.length; i++)
+                        if (edgeShape.geomList == null || edgeShape.geomList.geomList == null ||
+                            edgeShape.geomList.geomList.length === 0)
                         {
-                            if (rows[i] instanceof com.mxgraph.io.vsdx.geometry.ArcTo)
+                            return null;
+                        }
+
+                        // Convert curve geometry (NURBS, elliptical arcs, beziers, plain
+                        // arc edges) to a bezier edge; getControlPoints scans all
+                        // geometry sections and returns null if there is nothing curved
+                        var result = null;
+
+                        try
+                        {
+                            result = edgeShape.getControlPoints(parentHeight);
+                        }
+                        catch(e)
+                        {
+                            console.log(e);
+                        }
+
+                        if (result != null && result.points != null && result.points.length > 0)
+                        {
+                            // Use curved style - if isBezier, add bezier=1
+                            if (result.isBezier)
                             {
-                                edge.style += 'jumpStyle=arc;';
-                                break;
+                                edge.style += 'curved=1;bezier=1;';
+                            }
+                            else
+                            {
+                                // Through-points - use regular curved style
+                                edge.style += 'curved=1;';
+                            }
+                            var geo = edge.getGeometry();
+
+                            if (geo != null)
+                            {
+                                geo.points = result.points;
+
+                                // Callers apply parent group transforms to these
+                                return result.points;
                             }
                         }
-                        
-                        // Handle NURBS - convert to curved edge
-                        for (var i = 0; i < rows.length; i++)
+                        else
                         {
-                            if (rows[i] instanceof com.mxgraph.io.vsdx.geometry.NURBSTo)
+                            // Detect Line jumps (best effort) on unconverted paths -
+                            // converted ones have any jump arcs baked into the curve
+                            var rows = edgeShape.geomList.geomList[0].rows;
+
+                            for (var i = 0; rows != null && i < rows.length; i++)
                             {
-                                var result = edgeShape.getControlPoints(parentHeight);
-                                
-                                if (result != null && result.points != null && result.points.length > 0)
+                                if (rows[i] instanceof com.mxgraph.io.vsdx.geometry.ArcTo)
                                 {
-                                    // Use curved style - if isBezier, add bezier=1
-                                    if (result.isBezier)
-                                    {
-                                        edge.style += 'curved=1;bezier=1;';
-                                    }
-                                    else
-                                    {
-                                        // Through-points - use regular curved style
-                                        edge.style += 'curved=1;';
-                                    }
-                                    var geo = edge.getGeometry();
-                                    
-                                    if (geo != null)
-                                    {
-                                        geo.points = result.points;
-                                    }
+                                    edge.style += 'jumpStyle=arc;';
+                                    break;
                                 }
-                                break;
                             }
                         }
                     }
-                    catch(e){} // Ignore
+                    catch(e)
+                    {
+                        console.log(e);
+                    }
+
+                    return null;
                 };
 				
-                function addEdgeSublabel(graph, edge, edgeShape, rotation, lblOffset)
+                function addEdgeSublabel(graph, edge, edgeShape, rotation, lblOffset, groupTransform)
                 {
                     var label = edgeShape.createLabelSubShape(graph, edge);
 
                     if (label != null)
                     {
-                        if (rotation !== 0) 
+                        // The rotation that createLabelSubShape gives rotated and
+                        // vertical text blocks already contains the edge rotation
+                        var txtAngle = edgeShape.getValueAsDouble(edgeShape.getShapeNode(com.mxgraph.io.vsdx.mxVsdxConstants.TXT_ANGLE), 0);
+
+                        if (rotation !== 0 && !(txtAngle !== 0 && isFinite(txtAngle)) &&
+                            !edgeShape.isVerticalLabel())
                         {
                             var lblRot = label.getStyle().match(/;rotation=(\d+\.*\d+)/);
                             
@@ -1379,6 +2238,33 @@ var com;
                             }
 
                             label.setStyle(label.getStyle().replace(/;rotation=(\d+\.*\d+)/, '') + ";rotation=" + (rotation > 60 && rotation < 240 ? (rotation + 180) % 360 : rotation));
+                        }
+
+                        // Visio turns the text block with the parent group and never
+                        // mirrors text: one flip of the group mirrors its angle (see
+                        // createLabelSubShape)
+                        if (groupTransform != null && (groupTransform.rotation || groupTransform.h != groupTransform.v))
+                        {
+                            var lblStyle = label.getStyle();
+                            var lblAngle = /(^|;)rotation=([^;]*)/.exec(lblStyle);
+                            var angle = (lblAngle != null) ? parseFloat(lblAngle[2]) : 0;
+                            angle = (isFinite(angle)) ? angle : 0;
+
+                            if (groupTransform.h != groupTransform.v)
+                            {
+                                angle = -angle;
+                            }
+
+                            angle = (angle + (groupTransform.rotation || 0)) % 360;
+                            angle = Math.round(((angle < 0) ? angle + 360 : angle) * 100) / 100;
+                            lblStyle = lblStyle.replace(/(^|;)rotation=[^;]*/, '');
+
+                            if (angle != 0 && angle != 360)
+                            {
+                                lblStyle += ((lblStyle.charAt(lblStyle.length - 1) == ';') ? '' : ';') + 'rotation=' + angle;
+                            }
+
+                            label.setStyle(lblStyle);
                         }
 
                         var geo = label.getGeometry();
@@ -1433,6 +2319,7 @@ var com;
                         if (m.entries[i].key.equals != null && m.entries[i].key.equals(k) || m.entries[i].key === k) {
                             return m.entries[i].value;
                         } return null; })(this.vertexMap, new com.mxgraph.io.vsdx.ShapePageId(pageId, sourceSheet)) : null;
+                    this.keepConnectable(source);
                     
                     var removeFirstPt = true;
 					//Treat source with zero height/width as null since constraint calc will be invalid
@@ -1445,7 +2332,7 @@ var com;
                         var absOriginFrom = mxVsdxCodec.calculateAbsolutePoint(source);
                         var absBeginXY = mxVsdxCodec.calculateAbsolutePoint(parent);
                         var srcGeo = source.geometry;
-                        fromConstraint = new mxPoint(
+                        fromConstraint = mxVsdxCodec.getGlueConstraintPoint(source,
                                 (absBeginXY.x + beginXY.x - absOriginFrom.x)
                                         / srcGeo.width,
                                 (absBeginXY.y + beginXY.y - absOriginFrom.y)
@@ -1464,6 +2351,7 @@ var com;
                         if (m.entries[i].key.equals != null && m.entries[i].key.equals(k) || m.entries[i].key === k) {
                             return m.entries[i].value;
                         } return null; })(this.vertexMap, new com.mxgraph.io.vsdx.ShapePageId(pageId, toSheet)) : null;
+                    this.keepConnectable(target);
                     
                     var removeLastPt = true;
 					//Treat target with zero height/width as null since constraint calc will be invalid
@@ -1476,7 +2364,7 @@ var com;
                         var absOriginTo = mxVsdxCodec.calculateAbsolutePoint(target);
                         var absEndXY = mxVsdxCodec.calculateAbsolutePoint(parent);
                         var trgGeo = target.geometry;
-                        toConstraint = new mxPoint(
+                        toConstraint = mxVsdxCodec.getGlueConstraintPoint(target,
                                 (absEndXY.x + endXY.x - absOriginTo.x)
                                         / trgGeo.width,
                                 (absEndXY.y + endXY.y - absOriginTo.y)
@@ -1493,18 +2381,22 @@ var com;
                     var rotation = edgeShape.getRotation();
                     var textLabel = "";
                     var hasSubLabel = edgeShape.isDisplacedLabel() || edgeShape.isRotatedLabel() || rotation !== 0;
-                    var lblOffset = edgeShape.getLblEdgeOffset(graph.getView(), points);
+                    // The points were mirrored and turned with the parent group above
+                    var groupTransform = mxVsdxCodec.getGroupTransform(graph.getModel(), parent);
+                    var lblOffset = edgeShape.getLblEdgeOffset(graph.getView(), points, groupTransform);
 
                     if (!hasSubLabel) 
                     {
                         textLabel = edgeShape.getTextLabel(true);
+                        hasSubLabel = mxVsdxCodec.isTurnedLabel(textLabel, groupTransform);
+                        textLabel = (hasSubLabel) ? "" : textLabel;
                     }
 
                     edge = graph.insertEdge(parent, null, textLabel, source, target, com.mxgraph.io.vsdx.mxVsdxUtils.getStyleString(styleMap, "="));
                     
                     if (hasSubLabel) 
                     {
-                        addEdgeSublabel(graph, edge, edgeShape, rotation, lblOffset);
+                        addEdgeSublabel(graph, edge, edgeShape, rotation, lblOffset, groupTransform);
                     }
                     else
                     {
@@ -1535,20 +2427,20 @@ var com;
                     }
                     
                     var edgeGeometry = graph.getModel().getGeometry(edge);
-                    
+                    var accX = 0;
+                    var accY = 0;
+                    var reparented = false;
+
                     //when source.parent != target.parent the front end will change the edge parent to parent 1 but waypoints are not corrected
                     if (source.parent != target.parent && parent != null && parent.id != 1 && source.parent.id == 1)
                 	{
-                    	var accX = 0;
-                    	var accY = 0;
-                    	
                     	var prnt = parent;
-                    	
-                    	do 
+
+                    	do
                     	{
                         	var prntGeo = prnt.geometry;
-                        	
-                            if (prntGeo != null) 
+
+                            if (prntGeo != null)
                             {
                             	accX += prntGeo.x;
                             	accY += prntGeo.y;
@@ -1556,19 +2448,66 @@ var com;
                             prnt = prnt.parent;
                     	}
                     	while(prnt != null);
-                    	
+
                     	edge.parent = source.parent;
-                    	
+                    	reparented = true;
+
                     	for (var i = 0; i < points.length; i++)
                 		{
                     		points[i].x += accX;
                     		points[i].y += accY;
                 		}
                 	}
-                    
+
                     edgeGeometry.points = (points);
                     // NURBS/curve handling is done in processEdgeGeo
-					this.processEdgeGeo(edgeShape, edge, parentHeight) ;
+					var curvePoints = this.processEdgeGeo(edgeShape, edge, parentHeight);
+
+                    if (curvePoints != null)
+                    {
+                        // The converted curve is computed in the edge shape's own frame:
+                        // apply the same parent group rotation the routing points got
+                        // above (terminal args are throwaways - beginXY/endXY were
+                        // already rotated)
+                        this.rotateChildEdge(graph.getModel(), parent, new mxPoint(0, 0), new mxPoint(0, 0), curvePoints);
+
+                        // Re-anchor the label to the converted path (offsets are
+                        // relative, so this stays valid across the translation below)
+                        var curveLblOffset = edgeShape.getLblEdgeOffset(graph.getView(),
+                            [beginXY].concat(curvePoints, [endXY]), groupTransform);
+
+                        if (curveLblOffset != null)
+                        {
+                            if (hasSubLabel)
+                            {
+                                if (edge.getChildCount() > 0)
+                                {
+                                    var subLbl = edge.getChildAt(0);
+                                    var subGeo = subLbl.getGeometry();
+
+                                    if (subGeo != null && subGeo.offset != null)
+                                    {
+                                        subGeo.offset = new mxPoint(curveLblOffset.x - subGeo.width / 2,
+                                            curveLblOffset.y - subGeo.height / 2);
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                edgeGeometry.offset = curveLblOffset;
+                            }
+                        }
+
+                        // And the same re-parent translation
+                        if (reparented)
+                        {
+                            for (var i = 0; i < curvePoints.length; i++)
+                            {
+                                curvePoints[i].x += accX;
+                                curvePoints[i].y += accY;
+                            }
+                        }
+                    }
 
                     var layers = this.layerIndexToNames(edgeShape.layerMember);
                             
@@ -1603,11 +2542,17 @@ var com;
                     var rotation = edgeShape.getRotation();
                     var textLabel = "";
                     var hasSubLabel = edgeShape.isDisplacedLabel() || edgeShape.isRotatedLabel() || rotation !== 0;
-                    var lblOffset = edgeShape.getLblEdgeOffset(graph.getView(), points);
-                    
+                    // Measured before rotateChildEdge mirrors and turns the points with the
+                    // parent group: Visio mirrors and turns the text block with the group
+                    var groupTransform = mxVsdxCodec.getGroupTransform(graph.getModel(), parent);
+                    var lblOffset = mxVsdxCodec.transformGroupVector(
+                        edgeShape.getLblEdgeOffset(graph.getView(), points), groupTransform);
+
                     if (!hasSubLabel) 
                     {
                         textLabel = edgeShape.getTextLabel(true);
+                        hasSubLabel = mxVsdxCodec.isTurnedLabel(textLabel, groupTransform);
+                        textLabel = (hasSubLabel) ? "" : textLabel;
                     }
 
                     if (edgeShape.getShapeIndex() === 0) {
@@ -1620,7 +2565,7 @@ var com;
 
                     if (hasSubLabel) 
                     {
-                        addEdgeSublabel(graph, edge, edgeShape, rotation, lblOffset);
+                        addEdgeSublabel(graph, edge, edgeShape, rotation, lblOffset, groupTransform);
                     }
                     else
                     {
@@ -1636,18 +2581,118 @@ var com;
                     edgeGeometry.setTerminalPoint(beginXY, true);
                     edgeGeometry.setTerminalPoint(endXY, false);
                     // NURBS/curve handling is done in processEdgeGeo
-					this.processEdgeGeo(edgeShape, edge, parentHeight) ;
+					var curvePoints = this.processEdgeGeo(edgeShape, edge, parentHeight);
+
+                    if (curvePoints != null)
+                    {
+                        // The converted curve is computed in the edge shape's own frame:
+                        // apply the same parent group rotation the routing points and
+                        // terminals got above (terminal args are throwaways)
+                        this.rotateChildEdge(graph.getModel(), parent, new mxPoint(0, 0), new mxPoint(0, 0), curvePoints);
+
+                        // Re-anchor the label to the converted path
+                        var curveLblOffset = edgeShape.getLblEdgeOffset(graph.getView(),
+                            [beginXY].concat(curvePoints, [endXY]), groupTransform);
+
+                        if (curveLblOffset != null)
+                        {
+                            if (hasSubLabel)
+                            {
+                                if (edge.getChildCount() > 0)
+                                {
+                                    var subLbl = edge.getChildAt(0);
+                                    var subGeo = subLbl.getGeometry();
+
+                                    if (subGeo != null && subGeo.offset != null)
+                                    {
+                                        subGeo.offset = new mxPoint(curveLblOffset.x - subGeo.width / 2,
+                                            curveLblOffset.y - subGeo.height / 2);
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                edgeGeometry.offset = curveLblOffset;
+                            }
+                        }
+                    }
 
                     return edge;
+                };
+                /**
+                 * Returns the transform of the given parent group that rotateChildEdge
+                 * applies to the points of its member edges: the flips (h, v), then the
+                 * rotation in degrees (null if the style has none).
+                 */
+                mxVsdxCodec.getGroupTransform = function (model, parent) {
+                    var pStyle = (parent != null && model.getGeometry(parent) != null) ? model.getStyle(parent) : null;
+                    var pos = (pStyle != null) ? pStyle.indexOf("rotation=") : -1;
+                    return {h: pStyle != null && /(^|;)flipH=1(;|$)/.test(pStyle),
+                        v: pStyle != null && /(^|;)flipV=1(;|$)/.test(pStyle),
+                        rotation: (pos > -1) ? parseFloat(pStyle.substring(pos + 9, pStyle.indexOf(';', pos))) : null};
+                };
+                /**
+                 * Applies the given group transform (getGroupTransform) to a vector, such
+                 * as an edge label offset: mirrors it, then turns it. With inverse, turns
+                 * it back, then mirrors it (vectors ignore the center of the rotation).
+                 * Returns null for a null vector.
+                 */
+                mxVsdxCodec.transformGroupVector = function (v, t, inverse) {
+                    if (v == null || t == null) {
+                        return v;
+                    }
+                    var x = v.x;
+                    var y = v.y;
+                    var a = (t.rotation) ? t.rotation * Math.PI / 180 : 0;
+                    var cos = Math.cos(a);
+                    var sin = Math.sin(a);
+                    var tx;
+                    if (inverse && a != 0) {
+                        tx = x * cos + y * sin;
+                        y = y * cos - x * sin;
+                        x = tx;
+                    }
+                    x = (t.h) ? -x : x;
+                    y = (t.v) ? -y : y;
+                    if (!inverse && a != 0) {
+                        tx = x * cos - y * sin;
+                        y = Math.round((y * cos + x * sin) * 100) / 100;
+                        x = Math.round(tx * 100) / 100;
+                    }
+                    return new mxPoint(x, y);
+                };
+                /**
+                 * Returns true if the given text of an edge's own label must be turned
+                 * with the given group transform (getGroupTransform): draw.io does not
+                 * turn the label of an edge, so such text goes into a label sub-shape
+                 * (addEdgeSublabel). Rotation noise (eg. 359.95 degrees) keeps the label.
+                 */
+                mxVsdxCodec.isTurnedLabel = function (text, t) {
+                    var a = (t != null && t.rotation != null) ? Math.abs(t.rotation % 360) : 0;
+                    return text != null && text.length > 0 && Math.min(a, 360 - a) >= 0.5;
                 };
                 mxVsdxCodec.prototype.rotateChildEdge = function (model, parent, beginXY, endXY, points) {
                     if (parent != null) {
                         var pgeo = model.getGeometry(parent);
                         var pStyle = model.getStyle(parent);
                         if (pgeo != null && pStyle != null) {
-                            var pos = pStyle.indexOf("rotation=");
-                            if (pos > -1) {
-                                var pRotation = parseFloat(pStyle.substring(pos + 9, pStyle.indexOf(';', pos)));
+                            // Visio mirrors the members of a flipped group (see addGroup)
+                            var groupTransform = mxVsdxCodec.getGroupTransform(model, parent);
+                            var flipH = groupTransform.h;
+                            var flipV = groupTransform.v;
+                            if (flipH || flipV) {
+                                var all = [beginXY, endXY].concat(points);
+                                for (var i = 0; i < all.length; i++) {
+                                    if (flipH) {
+                                        all[i].x = pgeo.width - all[i].x;
+                                    }
+                                    if (flipV) {
+                                        all[i].y = pgeo.height - all[i].y;
+                                    }
+                                }
+                            }
+                            if (groupTransform.rotation != null) {
+                                var pRotation = groupTransform.rotation;
                                 var hw = pgeo.width / 2;
                                 var hh = pgeo.height / 2;
                                 mxVsdxCodec.rotatedEdgePoint(beginXY, pRotation, hw, hh);
@@ -1661,6 +2706,61 @@ var com;
                             }
                         }
                     }
+                };
+                /**
+                 * Characters allowed in attribute names (see Graph.xmlNameStartChars and
+                 * Graph.xmlNameChars: XML 1.0 4th edition, which expat accepts).
+                 */
+                mxVsdxCodec.nameStartChars = Graph.xmlNameStartChars;
+                mxVsdxCodec.nameChars = Graph.xmlNameChars;
+                mxVsdxCodec.invalidNameChars = new RegExp('[^' + mxVsdxCodec.nameChars + ']', 'g');
+                mxVsdxCodec.validNameStart = new RegExp('^[' + mxVsdxCodec.nameStartChars + ']');
+                /**
+                 * Reduces an arbitrary string (e.g. a Visio property label like
+                 * "Input Voltage (V)") to a valid XML attribute name, or null if
+                 * nothing usable remains. Do not rely on setAttribute to reject bad
+                 * names: browsers accept names (parentheses etc.) that XMLSerializer
+                 * happily writes but no strict XML parser will read back.
+                 */
+                mxVsdxCodec.sanitizeAttributeName = function (name) {
+                    if (name == null)
+                	{
+                        return null;
+                	}
+
+                    // Whitespace runs become dashes, all other characters outside the
+                    // XML NCName grammar are dropped (colons too: they would create
+                    // undeclared namespace prefixes), repeated dashes collapse, and
+                    // leading/trailing dashes and dots are trimmed
+                    var key = name.trim().replace(/\s+/g, '-')
+                        .replace(mxVsdxCodec.invalidNameChars, '')
+                        .replace(/-{2,}/g, '-')
+                        .replace(/^[-.]+/, '');
+                    var end = key.length;
+
+                    // Scans instead of [-.]+$, which takes quadratic time on a long
+                    // run of dots inside the name
+                    while (end > 0 && (key.charAt(end - 1) == '-' || key.charAt(end - 1) == '.'))
+                    {
+                        end--;
+                    }
+
+                    key = key.substring(0, end);
+
+                    if (key.length == 0)
+                	{
+                        return null;
+                	}
+
+                    // Names must start with a letter or underscore (not with a digit,
+                    // dot, dash or combining mark), and the "xml" prefix is reserved
+                    // by the XML spec
+                    if (!mxVsdxCodec.validNameStart.test(key) || /^xml/i.test(key))
+                	{
+                        key = '_' + key;
+                	}
+
+                    return key;
                 };
                 /**
                  * Post processes groups to remove leaf vertices that render nothing
@@ -1692,13 +2792,16 @@ var com;
                     
                     //Check for -ve width/height cells and correct it
                     var geo = cell.geometry;
-                    
+
                     if (geo != null)
                 	{
+                    	var dx = 0, dy = 0;
+
                     	if (geo.height < 0)
                 		{
                     		geo.height = Math.abs(geo.height);
                     		geo.y -= geo.height;
+                    		dy = geo.height;
                     		cell.style += ';flipV=1;';
                 		}
 
@@ -1706,7 +2809,25 @@ var com;
                 		{
                     		geo.width = Math.abs(geo.width);
                     		geo.x -= geo.width;
+                    		dx = geo.width;
                     		cell.style += ';flipH=1;';
+                		}
+
+                    	// Normalizing moves the cell's origin while child geometries
+                    	// are relative to it (not to the box), so shift the children
+                    	// back to keep their absolute positions (e.g. line labels on
+                    	// connectors with Width=EndX-BeginX < 0, see issue 5228)
+                    	if (dx != 0 || dy != 0)
+                		{
+                    		for (var ci = 0; ci < model.getChildCount(cell); ci++)
+                    		{
+                    			var childGeo = model.getChildAt(cell, ci).geometry;
+
+                    			if (childGeo != null)
+                    			{
+                    				childGeo.translate(dx, dy);
+                    			}
+                    		}
                 		}
                 	}
                     
@@ -1798,6 +2919,9 @@ var com;
 	                                        if (shape.isVertex()) {
 	                                            /* clear */ this_1.edgeShapeMap.entries = [];
 	                                            /* clear */ this_1.parentsMap.entries = [];
+	                                            // Cleared per master so applyUncroppedImages below cannot
+	                                            // match a shape ID registered by an earlier master
+	                                            /* clear */ this_1.vertexMap.entries = [];
 	                                            cell = this_1.addShape(shapeGraph, shape, shapeGraph.getDefaultParent(), 0, 1169);
 	                                            {
 	                                                var array131 = (function (m) { if (m.entries == null)
@@ -1818,13 +2942,19 @@ var com;
 	                                        else {
 	                                            cell = this_1.addUnconnectedEdge(shapeGraph, null, shape, 1169);
 	                                        }
-	                                        
+
+	                                        // Masters are encoded synchronously: the async crop pass
+	                                        // pages get (postImportPage) never runs for them, so apply
+	                                        // deferred images uncropped instead of losing them
+	                                        this_1.applyUncroppedImages(shape, 0);
+
 	                                        hasCells |= (cell != null);
                                         }
                                         
                                         if (hasCells) 
                                         {
                                         	this_1.scaleGraph(shapeGraph, scale);
+                                        	this_1.fitStencilCells(shapeGraph);
                                         	var size = this_1.normalizeGraph(shapeGraph);
                                             this_1.sanitiseGraph(shapeGraph);
                                             if (shapeGraph.getModel().getChildCount(shapeGraph.getDefaultParent()) === 0)
@@ -1978,7 +3108,34 @@ var com;
 
                 	return {width: maxX - minX, height: maxY - minY}
                 };
-                
+
+                /**
+                 * Appends deferred (to-be-cropped) images to master cells uncropped.
+                 * Pages resolve toBeCroppedImg asynchronously in postImportPage, but
+                 * masters are encoded synchronously right after being built, so a
+                 * deferred image would otherwise be dropped from the library shape
+                 * (and the imageless cell then pruned by sanitiseGraph).
+                 */
+                mxVssxCodec.prototype.applyUncroppedImages = function (shape, pageId) {
+                    var toCrop = shape.toBeCroppedImg;
+                    if (toCrop != null && toCrop.iType != null && toCrop.iData != null) {
+                        var cell = (function (m, k) { if (m.entries == null)
+                            m.entries = []; for (var i = 0; i < m.entries.length; i++)
+                            if (m.entries[i].key.equals != null && m.entries[i].key.equals(k) || m.entries[i].key === k) {
+                                return m.entries[i].value;
+                            } return null; })(this.vertexMap, new com.mxgraph.io.vsdx.ShapePageId(pageId, shape.getId()));
+                        if (cell != null && cell.style != null && cell.style.indexOf(';image=') < 0) {
+                            cell.style += ';image=data:image/' + toCrop.iType + ',' + toCrop.iData;
+                        }
+                    }
+                    var children = shape.getChildShapes();
+                    if (children != null && children.entries != null) {
+                        for (var i = 0; i < children.entries.length; i++) {
+                            this.applyUncroppedImages(children.entries[i].value, pageId);
+                        }
+                    }
+                };
+
                 mxVssxCodec.prototype.transPoint = function (p, srcP) {
                     if (p != null) {
                         p.x = (p.x - srcP.x);
@@ -2290,19 +3447,19 @@ var com;
                          * Map with the document's colors.<br/>
                          * The key is the index number and the value is the hex representation of the color.
                          */
-                        /*private*/ this.colorElementMap = ({});
+                        /*private*/ this.colorElementMap = (Object.create(null));
                         /**
                          * Map with the document's fonts.<br/>
                          * The key is the ID and the value is the name of the font.
                          */
-                        /*private*/ this.fontElementMap = ({});
+                        /*private*/ this.fontElementMap = (Object.create(null));
                     }
                     mxPropertiesManager.__static_initialize = function () { if (!mxPropertiesManager.__static_initialized) {
                         mxPropertiesManager.__static_initialized = true;
                         mxPropertiesManager.__static_initializer_0();
                     } };
                     mxPropertiesManager.defaultColors_$LI$ = function () { mxPropertiesManager.__static_initialize(); if (mxPropertiesManager.defaultColors == null)
-                        mxPropertiesManager.defaultColors = ({}); return mxPropertiesManager.defaultColors; };
+                        mxPropertiesManager.defaultColors = (Object.create(null)); return mxPropertiesManager.defaultColors; };
                     ;
                     mxPropertiesManager.__static_initializer_0 = function () {
                         /* put */ (mxPropertiesManager.defaultColors_$LI$()["0"] = "#000000");
@@ -2346,8 +3503,11 @@ var com;
                                 for (var i = 0; i < colorLength; i++) {
                                     var color = colorList.item(i);
                                     var colorId = color.getAttribute(com.mxgraph.io.vsdx.mxVsdxConstants.INDEX);
-                                    var colorValue = color.getAttribute(com.mxgraph.io.vsdx.mxVsdxConstants.RGB);
-                                    /* put */ (this.colorElementMap[colorId] = colorValue);
+                                    // Invalid entries are skipped, so their index falls back to the default palette
+                                    var colorValue = com.mxgraph.io.vsdx.mxVsdxUtils.sanitizeColor(color.getAttribute(com.mxgraph.io.vsdx.mxVsdxConstants.RGB), null);
+                                    if (colorValue != null) {
+                                        /* put */ (this.colorElementMap[colorId] = colorValue);
+                                    }
                                 }
                                 ;
                             }
@@ -2871,10 +4031,11 @@ var com;
                             var row = this_1.rows[index124];
                             {
                                 /* append */ 
-                            	(function (sb) 
+                            	(function (sb)
                                 {
                             		//Some files has null rows
-                                	return sb.str = sb.str.concat(row != null? row.handle(p, shape) : ''); 
+                            		//The row list and position let SplineStart consume its SplineKnot rows
+                                	return sb.str = sb.str.concat(row != null? row.handle(p, shape, this_1.rows, index124) : '');
                                 })(geomElemParsed);
                             }
                         };
@@ -2904,7 +4065,8 @@ var com;
                         	var r1i = r1 != null? r1.getIndex() : 0;
                         	var r2i = r2 != null? r2.getIndex() : 0;
                         	
-                            return r1i - r2i;
+                        	//Indices of the file can be infinite
+                            return mxUtils.compareNumbers(r1i, r2i);
                         };
                         return mxVsdxGeometry$0;
                     }());
@@ -3009,12 +4171,17 @@ var com;
                      * @param {mxPoint} startPoint
                      * @param {number} rotation
                      */
-                    mxVsdxGeometryList.prototype.getRoutingPoints = function (parentHeight, startPoint, rotation) {
+                    mxVsdxGeometryList.prototype.getRoutingPoints = function (parentHeight, startPoint, rotation, xform) {
                         this.sort();
+                        var transformed = (xform != null) ? this.getTransformedRoutingPoints(startPoint, rotation, xform) : null;
+                        if (transformed != null) {
+                            return transformed;
+                        }
                         var points = ([]);
                         /* add */ (points.push(startPoint.clone()));
                         var offsetX = 0;
                         var offsetY = 0;
+                        var rad = (360 - rotation) * Math.PI / 180;
                         for (var index128 = 0; index128 < this.geomList.length; index128++) {
                             var geo = this.geomList[index128];
                             {
@@ -3033,8 +4200,7 @@ var com;
                                                 var y = row.y != null ? row.y : 0;
                                                 var p = new mxPoint(x, y);
                                                 if (rotation !== 0) {
-                                                    rotation = (function (x) { return x * Math.PI / 180; })(360 - rotation);
-                                                    this.rotatedPoint(p, Math.cos(rotation), Math.sin(rotation));
+                                                    this.rotatedPoint(p, Math.cos(rad), Math.sin(rad));
                                                 }
                                                 x = (p.x - offsetX) * com.mxgraph.io.vsdx.mxVsdxUtils.conversionFactor_$LI$();
                                                 x += startPoint.x;
@@ -3050,6 +4216,84 @@ var com;
                                     }
                                 }
                             }
+                        }
+                        return points;
+                    };
+                    /**
+                     * Returns the routing points of a rotated or flipped 1D shape, or of
+                     * a path drawn from the end to the begin point, or null for all other
+                     * shapes (their rows are placed relative to the first MoveTo, which is
+                     * the begin point). The rows go through the shape's transform (Pin,
+                     * LocPin, Angle and flips) relative to the begin point, and a reversed
+                     * path is turned around so that it ends at the end point.
+                     * @param {mxPoint} startPoint the begin point in draw.io coordinates
+                     * @param {number} rotation the rotation of the shape in draw.io degrees
+                     * @param {Object} xform pinX, pinY, locPinX, locPinY, beginX, beginY,
+                     * endX, endY in screen units (y up) and flipX, flipY
+                     */
+                    mxVsdxGeometryList.prototype.getTransformedRoutingPoints = function (startPoint, rotation, xform) {
+                        var conv = com.mxgraph.io.vsdx.mxVsdxUtils.conversionFactor_$LI$();
+                        var angle = -rotation * Math.PI / 180;
+                        var cos = Math.cos(angle);
+                        var sin = Math.sin(angle);
+                        var vertices = [];
+                        var first = true;
+
+                        function transform(row) {
+                            var lx = ((row.x != null ? row.x : 0) * conv - xform.locPinX) * (xform.flipX ? -1 : 1);
+                            var ly = ((row.y != null ? row.y : 0) * conv - xform.locPinY) * (xform.flipY ? -1 : 1);
+                            return new mxPoint(xform.pinX + lx * cos - ly * sin, xform.pinY + lx * sin + ly * cos);
+                        };
+
+                        for (var i = 0; i < this.geomList.length; i++) {
+                            var geo = this.geomList[i];
+                            if (!geo.isNoShow()) {
+                                var rows = geo.getRows();
+                                for (var j = 0; j < rows.length; j++) {
+                                    var row = rows[j];
+                                    // Same rows as getRoutingPoints: the first MoveTo starts the path
+                                    if (j == 0 && first && row instanceof com.mxgraph.io.vsdx.geometry.MoveTo) {
+                                        vertices.push(transform(row));
+                                    }
+                                    else if (row instanceof com.mxgraph.io.vsdx.geometry.LineTo) {
+                                        if (vertices.length == 0) {
+                                            vertices.push(null);
+                                        }
+                                        vertices.push(transform(row));
+                                    }
+                                    first = false;
+                                }
+                            }
+                        }
+
+                        if (vertices.length < 2) {
+                            return null;
+                        }
+
+                        var begin = new mxPoint(xform.beginX, xform.beginY);
+                        var end = new mxPoint(xform.endX, xform.endY);
+                        var v0 = vertices[0];
+                        var vn = vertices[vertices.length - 1];
+
+                        function near(a, b) {
+                            return a != null && Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1;
+                        };
+
+                        var reversed = near(v0, end) && near(vn, begin) && !near(v0, begin);
+                        if (!reversed && rotation === 0 && !xform.flipX && !xform.flipY) {
+                            return null;
+                        }
+                        if (reversed) {
+                            vertices.reverse();
+                        }
+                        var points = [startPoint.clone()];
+                        for (var k = 1; k < vertices.length; k++) {
+                            var x = startPoint.x + (vertices[k].x - xform.beginX);
+                            var y = startPoint.y - (vertices[k].y - xform.beginY);
+                            if (!(Math.abs(x) <= 1.0E11 && Math.abs(y) <= 1.0E11)) {
+                                return null;
+                            }
+                            points.push(new mxPoint(Math.round(x * 100.0) / 100.0, Math.round(y * 100.0) / 100.0));
                         }
                         return points;
                     };
@@ -3097,17 +4341,19 @@ var com;
                                 var str_1 = geo.getPathXML(p, shape);
                                 if (!(str_1.length === 0)) {
                                     var geoStyle = this_2.getGeoStyle(geo);
+                                    // The content of the open path is kept apart until closePath
+                                    // (which rewrites it), so the whole string is never sliced
                                     if (lastGeoStyle === -1) {
                                         /* append */ (function (sb) { return sb.str = sb.str.concat("<path" + roundingStr + ">"); })(parsedGeom);
-                                        /* append */ (function (sb) { return sb.str = sb.str.concat(str_1); })(parsedGeom);
+                                        parsedGeom.open = str_1;
                                     }
                                     else if (lastGeoStyle !== geoStyle) {
                                         this_2.closePath(parsedGeom, lastGeoStyle);
                                         /* append */ (function (sb) { return sb.str = sb.str.concat("<path" + roundingStr + ">"); })(parsedGeom);
-                                        /* append */ (function (sb) { return sb.str = sb.str.concat(str_1); })(parsedGeom);
+                                        parsedGeom.open = str_1;
                                     }
                                     else {
-                                        /* append */ (function (sb) { return sb.str = sb.str.concat(str_1); })(parsedGeom);
+                                        parsedGeom.open = (parsedGeom.open || '') + str_1;
                                     }
                                     lastGeoStyle = geoStyle;
                                 }
@@ -3133,7 +4379,13 @@ var com;
                         return geoStyle;
                     };
                     /*private*/ mxVsdxGeometryList.prototype.closePath = function (parsedGeom, geoStyle) {
-                        /* append */ (function (sb) { return sb.str = sb.str.concat("</path>"); })(parsedGeom);
+                        // Filled sections in one path: holes where Visio's even-odd fill has them
+                        var content = parsedGeom.open || '';
+                        parsedGeom.open = '';
+                        if (geoStyle === 1 || geoStyle === 2) {
+                            content = com.mxgraph.io.mxVsdxCodec.evenOddPath(content);
+                        }
+                        /* append */ (function (sb) { return sb.str = sb.str.concat(content + "</path>"); })(parsedGeom);
                         if (geoStyle === 1) {
                             /* append */ (function (sb) { return sb.str = sb.str.concat("<fillstroke/>"); })(parsedGeom);
                         }
@@ -3160,7 +4412,7 @@ var com;
                          * @return {number}
                          */
                         mxVsdxGeometryList$0.prototype.compare = function (g1, g2) {
-                            return g1.getIndex() - g2.getIndex();
+                            return mxUtils.compareNumbers(g1.getIndex(), g2.getIndex());
                         };
                         return mxVsdxGeometryList$0;
                     }());
@@ -3192,7 +4444,7 @@ var com;
                          */
                         this.Id = null;
                         this.masterShape = null;
-                        this.childShapes = ({});
+                        this.childShapes = (Object.create(null));
                         this.master = null;
                         this.master = m;
                         this.Id = m.getAttribute(com.mxgraph.io.vsdx.mxVsdxConstants.ID) || "";
@@ -3410,11 +4662,11 @@ var com;
                          * Map of master objects indexed by their ID. Before you think you're being clever by making
                          * the index an Integer as for pages, don't, there are reasons.
                          */
-                        this.masters = ({});
+                        this.masters = (Object.create(null));
                         /**
                          * Map stylesheets indexed by their ID
                          */
-                        this.stylesheets = ({});
+                        this.stylesheets = (Object.create(null));
                         /**
                          * Map themes indexed by their index
                          */
@@ -3448,10 +4700,28 @@ var com;
                      * Initialize theme objects from the XML files
                      * @private
                      */
+                    /**
+                     * Returns the theme scheme ID of an a:theme element
+                     * (a:themeElements/a:extLst/a:ext/vt:themeScheme/vt:schemeID), or -1.
+                     */
+                    mxVsdxModel.getThemeSchemeIndex = function (themeElem) {
+                        var schemes = themeElem.getElementsByTagName("vt:themeScheme");
+                        for (var i = 0; i < schemes.length; i++) {
+                            var id = com.mxgraph.io.vsdx.mxVsdxUtils.getDirectFirstChildElement(schemes[i]);
+                            if (id != null && id.nodeName == "vt:schemeID") {
+                                var index = parseInt(id.getAttribute("schemeEnum"));
+                                if (index >= 0) {
+                                    return index;
+                                }
+                            }
+                        }
+                        return -1;
+                    };
                     /*private*/ mxVsdxModel.prototype.initThemes = function () {
                         if (this.xmlDocs != null) {
                             var more = true;
                             var index = 1;
+                            var nameAliases = [];
                             while ((more)) {
                                 var path = com.mxgraph.io.mxVsdxCodec.vsdxPlaceholder + "/theme/theme" + index + ".xml";
                                 var themeDoc = (function (m, k) { return m[k] ? m[k] : null; })(this.xmlDocs, path);
@@ -3465,8 +4735,22 @@ var com;
                                             return o1 === o2;
                                         } })(child.tagName, "a:theme")) {
                                             var theme_1 = new com.mxgraph.io.vsdx.mxVsdxTheme(child);
+                                            // Pages refer to a theme by its theme scheme ID (vt:themeScheme). The
+                                            // index known for the theme's name differs between producers
+                                            // (OfficeIMO's "Office" is 60, the table has 33), and a theme with
+                                            // another theme's colors has that theme's ID in its color scheme,
+                                            // which processTheme reads when neither is known.
+                                            var nameIndex = theme_1.getThemeIndex();
+                                            var schemeIndex = com.mxgraph.io.vsdx.mxVsdxModel.getThemeSchemeIndex(child);
+                                            if (schemeIndex >= 0) {
+                                                theme_1.themeIndex = schemeIndex;
+                                            }
                                             if (theme_1.getThemeIndex() < 0) {
                                                 theme_1.processTheme();
+                                            }
+                                            if (nameIndex >= 0 && nameIndex !== theme_1.getThemeIndex()) {
+                                                // Added after the loop, only where no theme has that scheme ID
+                                                nameAliases.push([nameIndex, theme_1]);
                                             }
                                             var existingTheme = (function (m, k) { if (m.entries == null)
                                                 m.entries = []; for (var i = 0; i < m.entries.length; i++)
@@ -3493,6 +4777,17 @@ var com;
                                 }
                             }
                             ;
+                            for (var a = 0; a < nameAliases.length; a++) {
+                                var taken = false;
+                                var entries = this.themes.entries || [];
+                                for (var i = 0; i < entries.length; i++) {
+                                    taken = taken || entries[i].key === nameAliases[a][0];
+                                }
+                                if (!taken) {
+                                    (this.themes.entries = entries).push({ key: nameAliases[a][0], value: nameAliases[a][1],
+                                        getKey: function () { return this.key; }, getValue: function () { return this.value; } });
+                                }
+                            }
                         }
                     };
                     /**
@@ -4131,7 +5426,7 @@ var com;
                         /*private*/ this.themeIndex = -1;
                         /*private*/ this.themeVariantClr = 0;
                         /*private*/ this.themeVariantStl = 0;
-                        /*private*/ this.baseColors = ({});
+                        /*private*/ this.baseColors = (Object.create(null));
                         /*private*/ this.variantsColors = (function (dims) { var allocate = function (dims) { if (dims.length == 0) {
                             return undefined;
                         }
@@ -4215,7 +5510,7 @@ var com;
                         mxVsdxTheme.__static_initializer_1();
                     } };
                     mxVsdxTheme.themesIds_$LI$ = function () { mxVsdxTheme.__static_initialize(); if (mxVsdxTheme.themesIds == null)
-                        mxVsdxTheme.themesIds = ({}); return mxVsdxTheme.themesIds; };
+                        mxVsdxTheme.themesIds = (Object.create(null)); return mxVsdxTheme.themesIds; };
                     ;
                     mxVsdxTheme.__static_initializer_0 = function () {
                         /* put */ (mxVsdxTheme.themesIds_$LI$()["Office"] = 33);
@@ -4396,7 +5691,47 @@ var com;
                            // console.error(e.message, e);
                         }
                         ;
+                        this.addDefaultVariants();
                         this.isProcessed = true;
+                    };
+                    /**
+                     * Older Visio themes ("Visio Theme Deprecated N") have no variation color
+                     * and style schemes, so the QuickStyle values 100-103 (variation colors
+                     * and styles, used by most themed shapes) found nothing: white fill, line
+                     * and text, and no line width. Visio's deprecated themes that do carry the
+                     * lists use accent1-6 and dk1 as variation colors and fill 2, line 1,
+                     * effect 1, font 1 as variation styles, so those are the defaults.
+                     */
+                    /*private*/ mxVsdxTheme.prototype.addDefaultVariants = function () {
+                        var hasColors = false, hasStyles = false;
+                        for (var v = 0; v < 4; v++) {
+                            for (var i = 0; i < 7; i++) {
+                                hasColors = hasColors || this.variantsColors[v][i] != null;
+                            }
+                            for (var k = 0; k < 4; k++) {
+                                hasStyles = hasStyles || this.variantFillIdx[v][k] > 0 || this.variantLineIdx[v][k] > 0 ||
+                                    this.variantEffectIdx[v][k] > 0 || this.variantFontIdx[v][k] > 0;
+                            }
+                        }
+                        var names = ["accent1", "accent2", "accent3", "accent4", "accent5", "accent6", "dk1"];
+                        // Visio does not enable the gradient of these default fill styles
+                        // (see Style.isFillGradientEnabled)
+                        this.defaultVariantStyles = !hasStyles;
+                        for (var v = 0; v < 4; v++) {
+                            if (!hasColors) {
+                                for (var i = 0; i < 7; i++) {
+                                    this.variantsColors[v][i] = this.baseColors[names[i]] || null;
+                                }
+                            }
+                            if (!hasStyles) {
+                                for (var k = 0; k < 4; k++) {
+                                    this.variantFillIdx[v][k] = 2;
+                                    this.variantLineIdx[v][k] = 1;
+                                    this.variantEffectIdx[v][k] = 1;
+                                    this.variantFontIdx[v][k] = 1;
+                                }
+                            }
+                        }
                     };
                     /*private*/ mxVsdxTheme.prototype.processExtras = function (element) {
                         var exts = com.mxgraph.io.vsdx.mxVsdxUtils.getDirectChildElements(element);
@@ -4575,12 +5910,23 @@ var com;
                                 else {
                                     return o1 === o2;
                                 } })(nodeName, "a:extLst")) {
-                                    if (children.length === 3) {
-                                        if (this.themeIndex < 0) {
-                                            this.extractThemeIndex(/* get */ children[0]);
+                                    // By element, not position: older ("Deprecated") Visio themes
+                                    // have no variant colors, and used to lose their scheme ID, so
+                                    // pages using them found no theme at all
+                                    for (var e = 0; e < children.length; e++) {
+                                        var vt = com.mxgraph.io.vsdx.mxVsdxUtils.getDirectFirstChildElement(children[e]);
+                                        var vtName = (vt != null) ? vt.nodeName : null;
+                                        if (vtName == "vt:schemeID") {
+                                            if (this.themeIndex < 0) {
+                                                this.extractThemeIndex(children[e]);
+                                            }
                                         }
-                                        this.addBkgndColor(/* get */ children[1]);
-                                        this.addVariantColors(/* get */ children[2]);
+                                        else if (vtName == "vt:bkgnd") {
+                                            this.addBkgndColor(children[e]);
+                                        }
+                                        else if (vtName == "vt:variationClrSchemeLst") {
+                                            this.addVariantColors(children[e]);
+                                        }
                                     }
                                 }
                                 else {
@@ -5007,9 +6353,9 @@ var com;
                             txtColor = this.getStyleColor(fontColorStyle);
                         }
                         var styleVariation = quickStyleVals.getQuickStyleVariation();
-                        
+
                         //TODO This is the best efforts of interpreting the documentation and also this article https://visualsignals.typepad.co.uk/vislog/2013/05/visio-2013-themes-in-the-shapesheet-part-2.html
-                        if ((styleVariation & 2) > 0) 
+                        if ((styleVariation & 2) > 0)
                         {
                         	var bkgHSLClr = this.getStyleColor(8).toHsl();
                         	var txtHSLClr = typeof txtColor == 'object'? txtColor.toHsl() : com.mxgraph.io.vsdx.theme.Color.decodeColorHex(txtColor).toHsl();
@@ -5263,6 +6609,37 @@ var com;
                      */
                     mxVsdxUtils.htmlEntities = function (text) {
                         return text.replace(new RegExp("&", 'g'), "&amp;").replace(new RegExp("\"", 'g'), "&quot;").replace(new RegExp("\'", 'g'), "&prime;").replace(new RegExp("<", 'g'), "&lt;").replace(new RegExp(">", 'g'), "&gt;");
+                    };
+                    /**
+                     * Returns the given color if it is a hexadecimal color (#rgb, #rrggbb or
+                     * #rrggbbaa, surrounding whitespace ignored), or defaultValue otherwise.
+                     * Colors come from the file and are concatenated into style strings and
+                     * label markup, where ";", "=", quotes or CSS would add style keys,
+                     * declarations or attributes.
+                     * @param {string} color Color value from the file.
+                     * @param {string} defaultValue Value to return for anything else.
+                     * @return {string} The trimmed color or defaultValue.
+                     */
+                    mxVsdxUtils.sanitizeColor = function (color, defaultValue) {
+                        color = (color != null) ? String(color).trim() : "";
+                        return /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(color) ? color : defaultValue;
+                    };
+                    /**
+                     * Returns the given font name if it only contains letters, digits, spaces,
+                     * hyphens, underscores, dots and commas (draw.io's VSDX export writes font
+                     * lists), or defaultValue otherwise. Characters from U+00A0 up are allowed
+                     * for localized names: they have no meaning in CSS, HTML or style strings.
+                     * Font names come from the file and are concatenated into label markup
+                     * (font-family:...;), where ";", quotes, "&", "<" or CSS would add
+                     * declarations, attributes or markup. Quotes are not part of real names:
+                     * Visio writes the bare face name and draw.io's export removes them.
+                     * @param {string} name Font name from the file.
+                     * @param {string} defaultValue Value to return for anything else.
+                     * @return {string} The font name or defaultValue.
+                     */
+                    mxVsdxUtils.sanitizeFontName = function (name, defaultValue) {
+                        name = (name != null) ? String(name) : "";
+                        return /^[\w .,\-\u00A0-\uFFFF]*$/.test(name) ? name : defaultValue;
                     };
                     /**
                      * Converts the initial letter  of each word in text to uppercase
@@ -5565,7 +6942,9 @@ var com;
                         ;
                         Color.getHexColor = function(color) {
                             if (typeof color === 'string') {
-                                return color; // assume it's already hex
+                                // Theme colors are parsed into numbers, so strings here are only
+                                // literals, but anything that is not a valid color is dropped
+                                return com.mxgraph.io.vsdx.mxVsdxUtils.sanitizeColor(color, "");
                             }
                             return color.toHexStr();
                         };
@@ -7732,23 +9111,51 @@ var com;
                             return _this;
                         }
                         /**
-                         *
+                         * Control point and knot of a B-spline. The SplineStart row that
+                         * heads the run emits the whole curve (see SplineStart.handle),
+                         * so a knot row that belongs to one produces no output of its
+                         * own. A knot row without a valid SplineStart falls back to a
+                         * straight segment to its control point.
                          * @param {mxPoint} p
                          * @param {com.mxgraph.io.vsdx.Shape} shape
+                         * @param {com.mxgraph.io.vsdx.geometry.Row[]} rows
+                         * @param {number} index
                          * @return {string}
                          */
-                        SplineKnot.prototype.handle = function (p, shape) {
-                            if (this.x != null && this.y != null && this.a != null) {
-                                var x = this.x * com.mxgraph.io.vsdx.mxVsdxUtils.conversionFactor_$LI$();
-                                var y = this.y * com.mxgraph.io.vsdx.mxVsdxUtils.conversionFactor_$LI$();
-                                var a = this.a;
-                                var knot = a;
-                                y = 100 - y;
-                                x = Math.round(x * 100.0) / 100.0;
-                                y = Math.round(y * 100.0) / 100.0;
-                                knot = Math.round(knot * 100.0) / 100.0;
-                                shape.setLastX(x);
-                                shape.setLastY(y);
+                        SplineKnot.prototype.handle = function (p, shape, rows, index) {
+                            var geometry = com.mxgraph.io.vsdx.geometry;
+
+                            // Walk back over the run: only rows a SplineStart would have
+                            // consumed (complete knot rows and deleted rows) may sit
+                            // between this row and its SplineStart
+                            if (this.x != null && this.y != null && this.a != null && rows != null && index != null) {
+                                for (var i = index - 1; i >= 0; i--) {
+                                    var r = rows[i];
+                                    if (r == null || r instanceof geometry.DelRow ||
+                                        (r instanceof geometry.SplineKnot && r.x != null && r.y != null && r.a != null)) {
+                                        continue;
+                                    }
+                                    if (r instanceof geometry.SplineStart && r.x != null && r.y != null &&
+                                        r.a != null && r.b != null && r.c != null && r.d != null) {
+                                        return "";
+                                    }
+                                    break;
+                                }
+                            }
+                            if (this.x != null && this.y != null) {
+                                var h = shape.getHeight();
+                                var w = shape.getWidth();
+                                if (w > 0 && h > 0) {
+                                    var x = this.x * com.mxgraph.io.vsdx.mxVsdxUtils.conversionFactor_$LI$() * 100.0 / w;
+                                    var y = 100 - this.y * com.mxgraph.io.vsdx.mxVsdxUtils.conversionFactor_$LI$() * 100.0 / h;
+                                    x = Math.round(x * 100.0) / 100.0;
+                                    y = Math.round(y * 100.0) / 100.0;
+                                    p.x = (x);
+                                    p.y = (y);
+                                    shape.setLastX(x);
+                                    shape.setLastY(y);
+                                    return "<line x=\"" + x + "\" y=\"" + y + "\"/>";
+                                }
                             }
                             return "";
                         };
@@ -7781,31 +9188,177 @@ var com;
                             return _this;
                         }
                         /**
-                         *
+                         * Emits the whole spline run as stencil cubic bezier segments.
+                         * The run defines a B-spline: the control points are the current
+                         * point, this row's X,Y and each following SplineKnot's X,Y; the
+                         * knots are B (first knot), A (second knot), each SplineKnot's A
+                         * and C (last knot) repeated until #knots = #control points +
+                         * degree + 1, so the curve is clamped at the end (same convention
+                         * as the NURBS element, see nurbsSegsTo). D is the degree.
                          * @param {mxPoint} p
                          * @param {com.mxgraph.io.vsdx.Shape} shape
+                         * @param {com.mxgraph.io.vsdx.geometry.Row[]} rows
+                         * @param {number} index
                          * @return {string}
                          */
-                        SplineStart.prototype.handle = function (p, shape) {
+                        SplineStart.prototype.handle = function (p, shape, rows, index) {
                             if (this.x != null && this.y != null && this.a != null && this.b != null && this.c != null && this.d != null) {
                                 var h = shape.getHeight();
                                 var w = shape.getWidth();
-                                var x = this.x * com.mxgraph.io.vsdx.mxVsdxUtils.conversionFactor_$LI$();
-                                var y = this.y * com.mxgraph.io.vsdx.mxVsdxUtils.conversionFactor_$LI$();
-                                var c = this.c;
-                                var d = (this.d | 0);
-                                var lastKnot = c;
-                                shape.setLastKnot(lastKnot);
-                                var degree = d;
-                                y = 100 - y;
-                                x = Math.round(x * 100.0) / 100.0;
-                                y = Math.round(y * 100.0) / 100.0;
-                                lastKnot = Math.round(lastKnot * 100.0) / 100.0;
-                                var x0 = shape.getLastX() * w / 100.0;
-                                var y0 = shape.getLastY() * h / 100.0;
-                                shape.setLastX(x);
-                                shape.setLastY(y);
-                                return "<curve ";
+                                if (!(w > 0) || !(h > 0)) {
+                                    return "";
+                                }
+                                var geometry = com.mxgraph.io.vsdx.geometry;
+                                var cf = com.mxgraph.io.vsdx.mxVsdxUtils.conversionFactor_$LI$();
+
+                                // Local coordinates (inches, Y-up) to stencil space
+                                // (0..100, Y-down)
+                                function toStencil(rx, ry) {
+                                    return { x: rx * cf * 100.0 / w, y: 100 - ry * cf * 100.0 / h };
+                                }
+
+                                var ctrlPts = [{ x: shape.getLastX(), y: shape.getLastY() }, toStencil(this.x, this.y)];
+                                var knots = [this.b, this.a];
+
+                                if (rows != null && index != null) {
+                                    for (var i = index + 1; i < rows.length; i++) {
+                                        var r = rows[i];
+                                        if (r == null || r instanceof geometry.DelRow) {
+                                            continue;
+                                        }
+                                        if (r instanceof geometry.SplineKnot && r.x != null && r.y != null && r.a != null) {
+                                            ctrlPts.push(toStencil(r.x, r.y));
+                                            knots.push(r.a);
+                                        }
+                                        else {
+                                            break;
+                                        }
+                                    }
+                                }
+
+                                var n = ctrlPts.length - 1;
+                                var deg = Math.min(Math.max(1, Math.round(this.d)), n);
+
+                                while (knots.length < n + deg + 2) {
+                                    knots.push(this.c);
+                                }
+
+                                // Validity: non-decreasing, no knot multiplicity above
+                                // degree + 1 and a non-empty curve domain
+                                var usable = true;
+                                for (var k = 1; k < knots.length && usable; k++) {
+                                    usable = knots[k] >= knots[k - 1];
+                                }
+                                for (var k = 0; k <= n && usable; k++) {
+                                    usable = knots[k] < knots[k + deg + 1];
+                                }
+                                usable = usable && knots[deg] < knots[n + 1];
+
+                                // Fall back to a uniform clamped knot vector if the stored
+                                // values are unusable
+                                if (!usable) {
+                                    knots = [];
+                                    for (var k = 0; k <= deg; k++) {
+                                        knots.push(0);
+                                    }
+                                    for (var k = 1; k <= n - deg; k++) {
+                                        knots.push(k / (n - deg + 1));
+                                    }
+                                    for (var k = 0; k <= deg; k++) {
+                                        knots.push(1);
+                                    }
+                                }
+
+                                var uStart = knots[deg];
+                                var uEnd = knots[n + 1];
+
+                                // De Boor's algorithm (spline rows are non-rational, so no
+                                // weights; see nurbsSegsTo for the rational variant)
+                                function findSpan(u) {
+                                    if (u >= knots[n + 1]) return n;
+                                    if (u <= knots[deg]) return deg;
+                                    var low = deg, high = n + 1;
+                                    while (high - low > 1) {
+                                        var mid = Math.floor((low + high) / 2);
+                                        if (u < knots[mid]) high = mid;
+                                        else low = mid;
+                                    }
+                                    return low;
+                                }
+
+                                function evaluate(u) {
+                                    var span = findSpan(u);
+                                    var pts = [];
+                                    for (var j = 0; j <= deg; j++) {
+                                        var idx = Math.max(0, Math.min(span - deg + j, n));
+                                        pts.push({ x: ctrlPts[idx].x, y: ctrlPts[idx].y });
+                                    }
+                                    for (var lvl = 1; lvl <= deg; lvl++) {
+                                        for (var j = deg; j >= lvl; j--) {
+                                            var ii = span - deg + j;
+                                            var denom = knots[ii + deg + 1 - lvl] - knots[ii];
+                                            var alpha = (denom > 1e-10) ? (u - knots[ii]) / denom : 0;
+                                            pts[j] = {
+                                                x: (1 - alpha) * pts[j - 1].x + alpha * pts[j].x,
+                                                y: (1 - alpha) * pts[j - 1].y + alpha * pts[j].y
+                                            };
+                                        }
+                                    }
+                                    return pts[deg];
+                                }
+
+                                function r2(v) {
+                                    return Math.round(v * 100.0) / 100.0;
+                                }
+
+                                var result = "";
+
+                                // If the spline does not start at the current point (start
+                                // not clamped), join with a straight segment
+                                var first = evaluate(uStart);
+                                if (Math.abs(first.x - ctrlPts[0].x) > 0.5 || Math.abs(first.y - ctrlPts[0].y) > 0.5) {
+                                    result += "<line x=\"" + r2(first.x) + "\" y=\"" + r2(first.y) + "\"/>\n";
+                                }
+
+                                // One cubic per knot span: between consecutive distinct
+                                // knots the spline is a single polynomial arc, so for
+                                // degree <= 3 a cubic through its points at t = 0, 1/3,
+                                // 2/3, 1 reproduces it exactly; higher degrees are
+                                // subdivided
+                                var eps = (uEnd - uStart) * 1e-6;
+                                var breaks = [uStart];
+                                for (var k = deg + 1; k <= n + 1; k++) {
+                                    if (knots[k] > breaks[breaks.length - 1] + eps) {
+                                        breaks.push(Math.min(knots[k], uEnd));
+                                    }
+                                }
+
+                                var nSub = Math.max(1, deg - 2);
+                                for (var seg = 0; seg < breaks.length - 1; seg++) {
+                                    for (var sub = 0; sub < nSub; sub++) {
+                                        var uA = breaks[seg] + (breaks[seg + 1] - breaks[seg]) * sub / nSub;
+                                        var uB = breaks[seg] + (breaks[seg + 1] - breaks[seg]) * (sub + 1) / nSub;
+                                        var s0 = evaluate(uA);
+                                        var s1 = evaluate(uA + (uB - uA) / 3);
+                                        var s2 = evaluate(uA + (uB - uA) * 2 / 3);
+                                        var s3 = evaluate(uB);
+
+                                        // Exact cubic interpolation of the points at
+                                        // t = 0, 1/3, 2/3, 1
+                                        result += "<curve x1=\"" + r2((-5 * s0.x + 18 * s1.x - 9 * s2.x + 2 * s3.x) / 6) +
+                                            "\" y1=\"" + r2((-5 * s0.y + 18 * s1.y - 9 * s2.y + 2 * s3.y) / 6) +
+                                            "\" x2=\"" + r2((2 * s0.x - 9 * s1.x + 18 * s2.x - 5 * s3.x) / 6) +
+                                            "\" y2=\"" + r2((2 * s0.y - 9 * s1.y + 18 * s2.y - 5 * s3.y) / 6) +
+                                            "\" x3=\"" + r2(s3.x) + "\" y3=\"" + r2(s3.y) + "\"/>\n";
+                                    }
+                                }
+
+                                var last = evaluate(uEnd);
+                                p.x = (r2(last.x));
+                                p.y = (r2(last.y));
+                                shape.setLastX(p.x);
+                                shape.setLastY(p.y);
+                                return result;
                             }
                             return "";
                         };
@@ -7871,6 +9424,8 @@ var com;
                         /* put */ (Style.styleTypes_$LI$()[com.mxgraph.io.vsdx.mxVsdxConstants.FILL_FOREGND] = com.mxgraph.io.vsdx.mxVsdxConstants.FILL_STYLE);
                         /* put */ (Style.styleTypes_$LI$()[com.mxgraph.io.vsdx.mxVsdxConstants.FILL_FOREGND_TRANS] = com.mxgraph.io.vsdx.mxVsdxConstants.FILL_STYLE);
                         /* put */ (Style.styleTypes_$LI$()[com.mxgraph.io.vsdx.mxVsdxConstants.FILL_PATTERN] = com.mxgraph.io.vsdx.mxVsdxConstants.FILL_STYLE);
+                        // Themed in the Theme style sheet (see isFillGradientEnabled)
+                        /* put */ (Style.styleTypes_$LI$()[com.mxgraph.io.vsdx.mxVsdxConstants.FILL_GRADIENT_ENABLED] = com.mxgraph.io.vsdx.mxVsdxConstants.FILL_STYLE);
                         /* put */ (Style.styleTypes_$LI$()[com.mxgraph.io.vsdx.mxVsdxConstants.SHDW_PATTERN] = com.mxgraph.io.vsdx.mxVsdxConstants.FILL_STYLE);
                         /* put */ (Style.styleTypes_$LI$()[com.mxgraph.io.vsdx.mxVsdxConstants.FILL_STYLE] = com.mxgraph.io.vsdx.mxVsdxConstants.FILL_STYLE);
                         /* put */ (Style.styleTypes_$LI$()["QuickStyleFillColor"] = com.mxgraph.io.vsdx.mxVsdxConstants.FILL_STYLE);
@@ -8215,7 +9770,9 @@ var com;
                                 else {
                                     return o1 === o2;
                                 } })(value, "Themed") && this.style != null) {
-                                    if ((function (o1, o2) { if (o1 && o1.equals) {
+                                    // Themed values that are read from the theme later (the style
+                                    // sheet below a theme cell has literal defaults)
+                                    if (key == com.mxgraph.io.vsdx.mxVsdxConstants.FILL_GRADIENT_ENABLED || (function (o1, o2) { if (o1 && o1.equals) {
                                         return o1.equals(o2);
                                     }
                                     else {
@@ -8319,6 +9876,34 @@ var com;
                      * background color.
                      * @return {string} hexadecimal representation of the color.
                      */
+                    /**
+                     * Returns whether the fill is a gradient: FillGradientEnabled is TRUE, or
+                     * themed (THEMEVAL) and the theme's fill style for the shape is a
+                     * gradient. Visio then draws the gradient whatever FillPattern says.
+                     * @return {boolean}
+                     */
+                    Style.prototype.isFillGradientEnabled = function () {
+                        var enabled = this.getValue(this.getCellElement$java_lang_String(com.mxgraph.io.vsdx.mxVsdxConstants.FILL_GRADIENT_ENABLED), "0");
+
+                        if (enabled == "1") {
+                            return true;
+                        }
+                        else if (enabled == "Themed") {
+                            var theme = this.getTheme();
+
+                            try {
+                                // The theme is processed lazily: getFillGraientColor sets
+                                // defaultVariantStyles (processTheme), so it goes first
+                                return theme != null && theme.getFillGraientColor(this.getQuickStyleVals()) != null &&
+                                    !theme.defaultVariantStyles;
+                            }
+                            catch (e) {
+                                // Ignores incomplete themes
+                            }
+                        }
+
+                        return false;
+                    };
                     Style.prototype.getFillColor = function () {
                         var fillGradientEnabled = this.getValue(this.getCellElement$java_lang_String(com.mxgraph.io.vsdx.mxVsdxConstants.FILL_GRADIENT_ENABLED), "0");
                         if ((function (o1, o2) { if (o1 && o1.equals) {
@@ -8351,12 +9936,14 @@ var com;
                             }
                         }
                         var fillPattern = this.getValue(this.getCellElement$java_lang_String(com.mxgraph.io.vsdx.mxVsdxConstants.FILL_PATTERN), "0");
+                        // A gradient fill is drawn even with FillPattern 0 (a theme's
+                        // gradient over a shape set to no fill)
                         if (fillPattern != null && (function (o1, o2) { if (o1 && o1.equals) {
                             return o1.equals(o2);
                         }
                         else {
                             return o1 === o2;
-                        } })(fillPattern, "0")) {
+                        } })(fillPattern, "0") && !this.isFillGradientEnabled()) {
                             return "none";
                         }
                         else {
@@ -8364,7 +9951,7 @@ var com;
                         }
                     };
                     Style.prototype.getColor = function (elem) {
-                        var color = this.getValue(elem, "");
+                        var color = this.getValue(elem, "").trim();
                         if (!(function (o1, o2) { if (o1 && o1.equals) {
                             return o1.equals(o2);
                         }
@@ -8376,7 +9963,8 @@ var com;
                         })(color, "#")) {
                             color = this.pm.getColor(color);
                         }
-                        return color;
+                        // Invalid colors are treated like a missing value
+                        return (color === "Themed") ? color : com.mxgraph.io.vsdx.mxVsdxUtils.sanitizeColor(color, "");
                     };
                     /**
                      * The TextBkgnd cell can have any value from 0 through 24, or 255. The values 0 and 255 (visTxtBlklOpaque) both indicate a transparent text background.
@@ -8387,7 +9975,7 @@ var com;
                      * @return {string}
                      */
                     Style.prototype.getTextBkgndColor = function (elem) {
-                        var color = this.getValue(elem, "");
+                        var color = this.getValue(elem, "").trim();
                         if (!(function (str, searchString, position) {
                             if (position === void 0) { position = 0; }
                             return str.substr(position, searchString.length) === searchString;
@@ -8405,9 +9993,10 @@ var com;
                             } })(color, "255") || (color.length === 0)) {
                                 return "none";
                             }
-                            return this.pm.getColor(/* valueOf */ new String(/* parseInt */ parseInt(color) - 1).toString());
+                            return com.mxgraph.io.vsdx.mxVsdxUtils.sanitizeColor(this.pm.getColor(/* valueOf */ new String(/* parseInt */ parseInt(color) - 1).toString()), "");
                         }
-                        return color;
+                        // Invalid colors are treated like a missing value
+                        return com.mxgraph.io.vsdx.mxVsdxUtils.sanitizeColor(color, "none");
                     };
                     /**
                      * Returns the line weight of the shape in pixels
@@ -8459,7 +10048,7 @@ var com;
                      */
                     Style.prototype.getTextColor = function (index) {
                         var colorElem = this.getCellElement$java_lang_String$java_lang_String$java_lang_String(com.mxgraph.io.vsdx.mxVsdxConstants.COLOR, index, com.mxgraph.io.vsdx.mxVsdxConstants.CHARACTER);
-                        var color = this.getValue(colorElem, "#000000");
+                        var color = this.getValue(colorElem, "#000000").trim();
                         if ((function (o1, o2) { if (o1 && o1.equals) {
                             return o1.equals(o2);
                         }
@@ -8481,7 +10070,8 @@ var com;
                         })(color, "#")) {
                             color = this.pm.getColor(color);
                         }
-                        return color;
+                        // The color goes into the label markup, invalid colors are treated like a missing value
+                        return com.mxgraph.io.vsdx.mxVsdxUtils.sanitizeColor(color, "#000000");
                     };
                     /**
                      * Returns the top margin of text in pixels.
@@ -8529,7 +10119,8 @@ var com;
                      */
                     Style.prototype.getTextFont = function (index) {
                         var fontElem = this.getCellElement$java_lang_String$java_lang_String$java_lang_String(com.mxgraph.io.vsdx.mxVsdxConstants.FONT, index, com.mxgraph.io.vsdx.mxVsdxConstants.CHARACTER);
-                        return this.getValue(fontElem, "");
+                        // The name goes into the label markup, invalid names are treated like a missing value
+                        return com.mxgraph.io.vsdx.mxVsdxUtils.sanitizeFontName(this.getValue(fontElem, ""), "");
                     };
                     /**
                      * Returns the position of one text fragment
@@ -9117,6 +10708,7 @@ var com;
                     	
                         _this.text = null;
                         _this.fields = null;
+                        _this.fieldCells = null;
                         _this.geom = null;
                         _this.imageData = null;
                         _this.theme = null;
@@ -9299,6 +10891,14 @@ var com;
                                 return o1 === o2;
                             } })(iType, "Bitmap")) {
                                 compression = compression.toLowerCase();
+
+                                // CompressionType is file content that ends up inside the
+                                // cell style (image=data:image/<type>,...): only pass
+                                // through known bitmap types so a crafted value cannot
+                                // smuggle style keys or a foreign URL scheme
+                                if (!/^(png|jpg|jpeg|gif|tiff|bmp)$/.test(compression)) {
+                                    compression = "png";
+                                }
                             }
                             else if ((function (o1, o2) { if (o1 && o1.equals) {
                                 return o1.equals(o2);
@@ -9422,7 +11022,8 @@ var com;
                                     var ix = row.getAttribute("IX") || "";
                                     if (!(ix.length === 0)) {
                                         if (this.fields == null) {
-                                            this.fields = ({});
+                                            this.fields = (Object.create(null));
+                                            this.fieldCells = (Object.create(null));
                                         }
                                         var del = row.getAttribute("Del");
                                         if ((function (o1, o2) { if (o1 && o1.equals) {
@@ -9439,6 +11040,8 @@ var com;
                                         var format = "";
                                         var calendar = "";
                                         var type = "";
+                                        // Cells in this row (an instance row only has the overridden ones)
+                                        var rowCells = (Object.create(null));
                                         for (var index158 = 0; index158 < cells.length; index158++) {
                                             var cell = cells[index158];
                                             {
@@ -9447,9 +11050,12 @@ var com;
                                                 switch ((n)) {
                                                     case "Value":
                                                         value = v;
+                                                        rowCells.value = v;
+                                                        rowCells.unit = cell.getAttribute("U") || "";
                                                         break;
                                                     case "Format":
                                                         format = v;
+                                                        rowCells.format = v;
                                                         break;
                                                     case "Calendar":
                                                         calendar = v;
@@ -9460,54 +11066,13 @@ var com;
                                                 }
                                             }
                                         }
+                                        /* put */ (this.fieldCells[ix] = rowCells);
                                         if (format == 'esc(0)')
                                         {
                                             this.fields[ix] = value;
                                         }
                                         else if (!(value.length === 0)) {
-                                            try {
-                                            	//Date can be in string date format or a number
-                                            	var date = isNaN(value)? new Date(value) : new Date(Shape.VSDX_START_TIME + Math.floor((parseFloat(value) * 24 * 60 * 60 * 1000)));
-
-												if (format == 'c')
-												{
-													if (date.getHours() + date.getMinutes() + date.getSeconds() + date.getMilliseconds() == 0)
-													{
-														format = 'm/d/yyyy';
-													}
-													else
-													{
-														format = 'm/d/yyyy h:MM:ss tt';															
-													}
-												}
-												else if (format == 'ddddd')
-												{
-													format = 'm/d/yyyy';
-												}
-												else if (format == 'dddddd')
-												{
-													format = 'dddd, mmmm dd, yyyy';
-												}
-												else if (format == 'C')
-												{
-													format = 'dddd, mmmm dd, yyyy h:MM:ss tt';
-												}
-												else if (format == 'T')
-												{
-													format = 'h:MM:ss tt';
-												}
-												else
-												{
-                                                	//Our date format function swaps M/m meaning
-                                                	format = format.replace(/am\/pm/g, 'tt').replace(/m/g, '@').replace(/M/g, 'm').replace(/@/g, 'M');
-                                                }
-
-                                               	value = Graph.prototype.formatDate(date, /* replaceAll */ 'UTC:' + format.replace(new RegExp("\\{|\\}", 'g'), ""));
-                                            }
-                                            catch (e) {
-                                            }
-                                            ;
-                                            /* put */ (this.fields[ix] = value);
+                                            /* put */ (this.fields[ix] = this.formatFieldDate(value, format));
                                         }
                                     }
                                 }
@@ -9515,6 +11080,57 @@ var com;
                         }
                         else {
                             _super.prototype.parseSection.call(this, elem);
+                        }
+                    };
+                    /**
+                     * Formats a date value of a Field row with the given Format cell value.
+                     * @param {string} value ISO date or number of days since 1899-12-30
+                     * @param {string} format Visio date format
+                     * @return {string} The formatted date, or the value if it cannot be formatted.
+                     */
+                    Shape.prototype.formatFieldDate = function (value, format) {
+                        try {
+                        	// Visio dates have no time zone: read and format them as UTC
+                        	var date = isNaN(value)? new Date(/^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?$/.test(value) ? value + 'Z' : value) :
+                        		new Date(Shape.VSDX_START_TIME + Math.floor((parseFloat(value) * 24 * 60 * 60 * 1000)));
+
+							if (format == 'c')
+							{
+								if (date.getUTCHours() + date.getUTCMinutes() + date.getUTCSeconds() + date.getUTCMilliseconds() == 0)
+								{
+									format = 'm/d/yyyy';
+								}
+								else
+								{
+									format = 'm/d/yyyy h:MM:ss tt';
+								}
+							}
+							else if (format == 'ddddd')
+							{
+								format = 'm/d/yyyy';
+							}
+							else if (format == 'dddddd')
+							{
+								format = 'dddd, mmmm dd, yyyy';
+							}
+							else if (format == 'C')
+							{
+								format = 'dddd, mmmm dd, yyyy h:MM:ss tt';
+							}
+							else if (format == 'T')
+							{
+								format = 'h:MM:ss tt';
+							}
+							else
+							{
+                            	//Our date format function swaps M/m meaning
+                            	format = format.replace(/am\/pm/g, 'tt').replace(/m/g, '@').replace(/M/g, 'm').replace(/@/g, 'M');
+                            }
+
+                           	return Graph.prototype.formatDate(date, /* replaceAll */ 'UTC:' + format.replace(new RegExp("\\{|\\}", 'g'), ""));
+                        }
+                        catch (e) {
+                        	return value;
                         }
                     };
                     /**
@@ -9718,24 +11334,8 @@ var com;
                      * @return {string} The direction of the text.
                      */
                     Shape.prototype.getTextDirection = function (index) {
-                        var direction = this.getFlags(index);
-                        if ((function (o1, o2) { if (o1 && o1.equals) {
-                            return o1.equals(o2);
-                        }
-                        else {
-                            return o1 === o2;
-                        } })(direction, "0")) {
-                            direction = "ltr";
-                        }
-                        else if ((function (o1, o2) { if (o1 && o1.equals) {
-                            return o1.equals(o2);
-                        }
-                        else {
-                            return o1 === o2;
-                        } })(direction, "1")) {
-                            direction = "rtl";
-                        }
-                        return direction;
+                        // The value goes into the paragraph style, anything but 1 (right to left) is left to right
+                        return (this.getFlags(index) === "1") ? "rtl" : "ltr";
                     };
                     /**
                      * Returns the space between lines in a paragraph.<br/>
@@ -9799,24 +11399,8 @@ var com;
                      */
                     Shape.prototype.getRtlText = function (index) {
                         var rtlElem = this.getCellElement$java_lang_String$java_lang_String$java_lang_String(com.mxgraph.io.vsdx.mxVsdxConstants.RTL_TEXT, index, com.mxgraph.io.vsdx.mxVsdxConstants.PARAGRAPH);
-                        var direction = this.getValue(rtlElem, "ltr");
-                        if ((function (o1, o2) { if (o1 && o1.equals) {
-                            return o1.equals(o2);
-                        }
-                        else {
-                            return o1 === o2;
-                        } })(direction, "0")) {
-                            direction = "ltr";
-                        }
-                        else if ((function (o1, o2) { if (o1 && o1.equals) {
-                            return o1.equals(o2);
-                        }
-                        else {
-                            return o1 === o2;
-                        } })(direction, "1")) {
-                            direction = "rtl";
-                        }
-                        return direction;
+                        // The value goes into the label markup, anything but 1 (right to left) is left to right
+                        return (this.getValue(rtlElem, "0") === "1") ? "rtl" : "ltr";
                     };
                     /**
                      * Checks if the style property of the Char element of index = 'index'
@@ -10227,6 +11811,17 @@ var com;
                                 if (_this.childShapes.entries.length == 1)
                                 {
                                     var child = _this.childShapes.entries[0].value;
+
+                                    // A shape without any text element cannot be the
+                                    // edge-with-label pattern: keep the group (this is the
+                                    // same outcome the null text produced via the catch
+                                    // below, minus the console noise)
+                                    if ((!_this.fields && _this.text == null) ||
+                                        (!child.fields && child.text == null))
+                                    {
+                                        return hasChildren;
+                                    }
+
                                     var edgeTxt = _this.fields? Object.values(_this.fields).join('') : _this.text.textContent;
                                     var childTxt = child.fields? Object.values(child.fields).join('') : child.text.textContent;
 
@@ -10591,7 +12186,14 @@ var com;
                                 /* put */ (this.styleMap[mxConstants.STYLE_ALIGN] = this.getHorizontalAlign("0", false));
                                 if (!noOverflow)
                                 {
-                                    this.styleMap['overflow'] = 'width';
+                                    // Keeps the width of the text block, so paragraphs align in it as
+                                    // in Visio, which never clips text: it overflows below top aligned,
+                                    // above bottom aligned and evenly around middle aligned text
+                                    // (jgraph/drawio#5813). The key is a literal, as an older core
+                                    // has no constant for it: it ignores the key and shows taller middle
+                                    // aligned text top aligned, unclipped (see mxConstants.STYLE_BLOCK_OVERFLOW)
+                                    this.styleMap['overflow'] = 'block';
+                                    this.styleMap['blockOverflow'] = 'both';
                                 }
                                 return this.getHtmlTextContent(txtChildren);
                             }
@@ -10612,11 +12214,61 @@ var com;
                         return (ix.length === 0) ? "0" : ix;
                     };
                     /**
+                     * Returns the text of a fld element. Visio writes the formatted display
+                     * text of the field (dates, units, percentages) as the element's content.
+                     * The value computed from the Field row is only used if the element is
+                     * empty, or if the text is inherited from the master while this shape has
+                     * its own Field row (the element then shows the master's value).
+                     * @param {*} elem the fld element
+                     * @return {string} Text of the field or null.
+                     */
+                    VsdxShape.prototype.getFieldText = function (elem) {
+                        var ix = this.getIndex(elem);
+                        var text = elem.textContent;
+                        var own = (this.fieldCells != null) ? this.fieldCells[ix] : null;
+
+                        if (text && (elem.parentNode == this.text || own == null)) {
+                            return text;
+                        }
+
+                        return this.getFieldValue(ix);
+                    };
+                    /**
+                     * Returns the value of the Field row with the given index for display, or
+                     * null if it is empty. Cells that this shape's row does not have come from
+                     * the master's row: an instance that overrides a field only writes the
+                     * Value, and the Format stays inherited. Only dates are formatted, other
+                     * values and unsupported formats (esc(n), MSO formats {<n>}) are returned
+                     * as they are.
+                     * @param {string} ix the index of the Field row
+                     * @return {string} Text of the field or null.
+                     */
+                    VsdxShape.prototype.getFieldValue = function (ix) {
+                        var own = (this.fieldCells != null) ? this.fieldCells[ix] : null;
+                        var inherited = (this.masterShape != null && this.masterShape.fieldCells != null) ?
+                            this.masterShape.fieldCells[ix] : null;
+                        var row = (own != null && own.value != null) ? own : inherited;
+                        var value = (row != null && row.value != null) ? row.value : "";
+                        var format = (own != null && own.format != null) ? own.format :
+                            ((inherited != null && inherited.format != null) ? inherited.format : "");
+
+                        if (value.length == 0) {
+                            return null;
+                        }
+                        // Visio formats are short: a long one would be formatted for every fld element
+                        else if (row.unit == "DATE" && format.length > 0 && format.length <= 256 &&
+                            !/^esc\(\d+\)$/.test(format) && !/^\{<\d+>\}$/.test(format)) {
+                            return this.formatFieldDate(value, format);
+                        }
+
+                        return value;
+                    };
+                    /**
                      * Initialises the text labels
                      * @param {*} children the text Elements
                      */
                     VsdxShape.prototype.initLabels = function (children) {
-                        this.paragraphs = ({});
+                        this.paragraphs = (Object.create(null));
                         var ch = null;
                         var pg = null;
                         var fld = null;
@@ -10650,12 +12302,15 @@ var com;
                                     {
                                         var elem = node;
                                         fld = this.getIndex(elem);
-                                        break;
+                                        // Added as a text run, empty if the field has no text
+                                        value = this.getFieldText(elem) || "";
                                     }
-                                    ;
+                                    // falls through
                                 case "#text":
                                     {
-                                        value = node.textContent;
+                                        if (value == null) {
+                                            value = node.textContent;
+                                        }
                                         var para = (function (m, k) { return m[k] ? m[k] : null; })(this.paragraphs, pg);
                                         if (para == null) {
                                             para = new com.mxgraph.io.vsdx.Paragraph(value, ch, pg, fld);
@@ -10815,13 +12470,7 @@ var com;
                                 } })(node.nodeName, "fld")) {
                                     var elem = node;
                                     this.fld = this.getIndex(elem);
-                                    var text = null;
-                                    if (this.fields != null) {
-                                        text = (function (m, k) { return m[k] ? m[k] : null; })(this.fields, this.fld);
-                                    }
-                                    if (text == null && this.masterShape != null && this.masterShape.fields != null) {
-                                        text = (function (m, k) { return m[k] ? m[k] : null; })(this.masterShape.fields, this.fld);
-                                    }
+                                    var text = this.getFieldText(elem);
                                     if (text != null)
                                         ret += processLblTxt.call(this, text);
                                 }
@@ -10919,12 +12568,25 @@ var com;
                         var x = px - lpx;
                         var y = parentHeight - ((py) + (h - lpy));
                         if (rotation && (lpy !== h / 2 || lpx !== w / 2)) {
-                            if (this.rotation !== 0) {
-                                var vecX = w / 2 - lpx;
-                                var vecY = lpy - h / 2;
-                                var cos = Math.cos(/* toRadians */ (function (x) { return x * Math.PI / 180; })(360 - this.rotation));
-                                var sin = Math.sin(/* toRadians */ (function (x) { return x * Math.PI / 180; })(360 - this.rotation));
-                                return new mxPoint(x + vecX - (vecX * cos - vecY * sin), (vecX * sin + vecY * cos) + y - vecY);
+                            // Visio turns and flips a shape around its pin, draw.io around the
+                            // center of its box, so the center goes where the shape's own
+                            // transform puts it. Own angle: addGroup turns the members of a
+                            // rotated group itself, while propagateRotation adds the rotation
+                            // of the group to this.rotation.
+                            var own = this.calcRotation() % 360;
+                            own = isFinite(own) ? own : 0;
+                            var flipX = '1' == this.getValue(this.getCellElement$java_lang_String(com.mxgraph.io.vsdx.mxVsdxConstants.FLIP_X), '0');
+                            var flipY = '1' == this.getValue(this.getCellElement$java_lang_String(com.mxgraph.io.vsdx.mxVsdxConstants.FLIP_Y), '0');
+                            if (own !== 0 || flipX || flipY) {
+                                // Center relative to the pin (y down), flipped, then turned by
+                                // Visio's angle (counterclockwise)
+                                var vecX = (w / 2 - lpx) * (flipX ? -1 : 1);
+                                var vecY = (lpy - h / 2) * (flipY ? -1 : 1);
+                                var a = (360 - own) * Math.PI / 180;
+                                var cos = Math.cos(a);
+                                var sin = Math.sin(a);
+                                return new mxPoint(px + vecX * cos + vecY * sin - w / 2,
+                                    parentHeight - py - vecX * sin + vecY * cos - h / 2);
                             }
                         }
                         return new mxPoint(x, y);
@@ -10993,18 +12655,15 @@ var com;
                      * @private
                      */
                     /*private*/ VsdxShape.prototype.getGradient = function () {
-                        var fillGradientEnabled = this.getValue(this.getCellElement$java_lang_String(com.mxgraph.io.vsdx.mxVsdxConstants.FILL_GRADIENT_ENABLED), "0");
-                        if ((function (o1, o2) { if (o1 && o1.equals) {
-                            return o1.equals(o2);
-                        }
-                        else {
-                            return o1 === o2;
-                        } })("1", fillGradientEnabled)) {
+                        // Only explicit gradients: the colors of themed ones (theme stops
+                        // with modifiers) come out too strong (see isFillGradientEnabled)
+                        if (this.getValue(this.getCellElement$java_lang_String(com.mxgraph.io.vsdx.mxVsdxConstants.FILL_GRADIENT_ENABLED), "0") == "1") {
                             var fillGradient = this.sections["FillGradient"] || (this.masterShape != null ? this.masterShape.sections["FillGradient"] : null);
                             if (fillGradient != null) {
                                 var rows = com.mxgraph.io.vsdx.mxVsdxUtils.getDirectChildNamedElements(fillGradient.elem, "Row");
-                                var color = this.getColor(fillGradient.getIndexedCell(/* get */ rows[rows.length - 1].getAttribute("IX"), "GradientStopColor"));
-                                if (color != null && !(color.length === 0))
+                                var color = (rows.length > 0) ? this.getColor(fillGradient.getIndexedCell(/* get */ rows[rows.length - 1].getAttribute("IX"), "GradientStopColor")) : null;
+                                // Themed stops take the theme's gradient below
+                                if (color != null && !(color.length === 0) && color != "Themed")
                                     return color;
                             }
                             
@@ -11085,9 +12744,37 @@ var com;
                      * @param {number} parentRotation the rotation of the parent
                      */
                     VsdxShape.prototype.propagateRotation = function (parentRotation) {
+                        // A parent with one flip (a mirror image) turns its members the
+                        // other way: Flip * Rotate(a) = Rotate(-a) * Flip
+                        if (!!this.parentFlipX != !!this.parentFlipY) {
+                            this.rotation = 360 - this.rotation;
+                        }
                         this.rotation += parentRotation;
                         this.rotation %= 360;
                         this.rotation = this.rotation * 100 / 100;
+                    };
+                    /**
+                     * Takes the absolute flips of the parent group, which Visio applies to
+                     * its members (draw.io does not flip the children of a cell). Call
+                     * before propagateRotation.
+                     * @param {com.mxgraph.io.vsdx.VsdxShape} parent the parent group shape
+                     */
+                    VsdxShape.prototype.propagateFlip = function (parent) {
+                        this.parentFlipX = parent.isFlippedX();
+                        this.parentFlipY = parent.isFlippedY();
+                    };
+                    /**
+                     * Returns whether the shape is flipped horizontally on the page: its own
+                     * FlipX combined with the flips of its parent groups.
+                     */
+                    VsdxShape.prototype.isFlippedX = function () {
+                        return (this.getValue(this.getCellElement$java_lang_String(com.mxgraph.io.vsdx.mxVsdxConstants.FLIP_X), '0') == '1') != !!this.parentFlipX;
+                    };
+                    /**
+                     * Returns whether the shape is flipped vertically on the page (see isFlippedX).
+                     */
+                    VsdxShape.prototype.isFlippedY = function () {
+                        return (this.getValue(this.getCellElement$java_lang_String(com.mxgraph.io.vsdx.mxVsdxConstants.FLIP_Y), '0') == '1') != !!this.parentFlipY;
                     };
                     /**
                      * Returns the top spacing of the label in pixels.<br/>
@@ -11319,22 +13006,11 @@ var com;
                         if (direction !== mxConstants.DIRECTION_EAST) {
                             /* put */ (this.styleMap[mxConstants.STYLE_DIRECTION] = direction);
                         }
-                        var flibX = this.getValue(this.getCellElement$java_lang_String(com.mxgraph.io.vsdx.mxVsdxConstants.FLIP_X), "0");
-                        var flibY = this.getValue(this.getCellElement$java_lang_String(com.mxgraph.io.vsdx.mxVsdxConstants.FLIP_Y), "0");
-                        if ((function (o1, o2) { if (o1 && o1.equals) {
-                            return o1.equals(o2);
-                        }
-                        else {
-                            return o1 === o2;
-                        } })("1", flibX)) {
+                        // Flips on the page (own flips combined with those of the parent groups)
+                        if (this.isFlippedX()) {
                             /* put */ (this.styleMap[mxConstants.STYLE_FLIPH] = "1");
                         }
-                        if ((function (o1, o2) { if (o1 && o1.equals) {
-                            return o1.equals(o2);
-                        }
-                        else {
-                            return o1 === o2;
-                        } })("1", flibY)) {
+                        if (this.isFlippedY()) {
                             /* put */ (this.styleMap[mxConstants.STYLE_FLIPV] = "1");
                         }
 
@@ -11456,7 +13132,22 @@ var com;
                         if (lWeight < 1) {
                             lWeight *= 2;
                         }
+                        // A custom line pattern (USE() of a pattern master, above the 23
+                        // built-in ones) repeats the drawing of the pattern along the line at
+                        // the size of the line weight. draw.io has no such patterns, and a
+                        // line that wide covers everything around it (a flexible duct is
+                        // 24 in wide), so it is drawn thin
+                        if (this.isCustomLinePattern()) {
+                            lWeight = Math.min(lWeight, 1);
+                        }
                         return lWeight;
+                    };
+                    /**
+                     * Returns whether the line uses a custom pattern (a pattern master).
+                     */
+                    VsdxShape.prototype.isCustomLinePattern = function () {
+                        var linePattern = this.getValue(this.getCellElement$java_lang_String(com.mxgraph.io.vsdx.mxVsdxConstants.LINE_PATTERN), "0");
+                        return linePattern != "Themed" && parseInt(linePattern) >= 24;
                     };
                     /**
                      * Returns the start arrow size.<br/>
@@ -11878,9 +13569,17 @@ var com;
                                     var imgHeight = parseFloat(this.getValue(this.getCellElement$java_lang_String('ImgHeight'), "0"));
                                     var width = parseFloat(this.getValue(this.getCellElement$java_lang_String('Width'), "0"));
                                     var height = parseFloat(this.getValue(this.getCellElement$java_lang_String('Height'), "0"));
-                                    
-                                    if (imgOffsetX != 0 || imgOffsetY != 0 ||
-                                        imgWidth != width || imgHeight != height)
+
+                                    // Values are inches: stencils in the wild carry FP noise (e.g.
+                                    // ImgHeight differing from Height in the 13th decimal), and an
+                                    // exact compare sends those into the async crop path, which
+                                    // degrades the image and never runs at all for library masters.
+                                    // Zero/negative image extents cannot be cropped (div by zero).
+                                    var cropEps = 1e-6;
+
+                                    if (imgWidth > 0 && imgHeight > 0 &&
+                                        (Math.abs(imgOffsetX) > cropEps || Math.abs(imgOffsetY) > cropEps ||
+                                        Math.abs(imgWidth - width) > cropEps || Math.abs(imgHeight - height) > cropEps))
                                 	{
                                     	this.toBeCroppedImg = {
                                 			imgOffsetX: imgOffsetX, 
@@ -12202,7 +13901,18 @@ var com;
                      */
                     VsdxShape.prototype.getRoutingPoints = function (parentHeight, startPoint, rotation) {
                         if (this.geomList != null) {
-                            return this.geomList.getRoutingPoints(parentHeight, startPoint, rotation);
+                            var consts = com.mxgraph.io.vsdx.mxVsdxConstants;
+                            var self = this;
+                            var cell = function (name) {
+                                return self.getScreenNumericalValue$org_w3c_dom_Element$double(self.getCellElement$java_lang_String(name), 0);
+                            };
+                            var xform = {pinX: this.getPinX(), pinY: this.getPinY(),
+                                locPinX: this.getLocPinX(), locPinY: this.getLocPinY(),
+                                beginX: cell(consts.BEGIN_X), beginY: cell(consts.BEGIN_Y),
+                                endX: cell(consts.END_X), endY: cell(consts.END_Y),
+                                flipX: '1' == this.getValue(this.getCellElement$java_lang_String(consts.FLIP_X), '0'),
+                                flipY: '1' == this.getValue(this.getCellElement$java_lang_String(consts.FLIP_Y), '0')};
+                            return this.geomList.getRoutingPoints(parentHeight, startPoint, rotation, xform);
                         }
                         return null;
                     };
@@ -12212,230 +13922,607 @@ var com;
                      * @return {Object} Object with {points: mxPoint[], isBezier: boolean}
                      */
                     VsdxShape.prototype.getControlPoints = function (parentHeight) {
-                        if (this.geomList == null || this.geomList.geomList == null || 
+                        if (this.geomList == null || this.geomList.geomList == null ||
                             this.geomList.geomList.length === 0)
                         {
                             return null;
                         }
-                        
-                        var rows = this.geomList.geomList[0].rows;
-                        
+
+                        var geometry = com.mxgraph.io.vsdx.geometry;
+
+                        // Use the first geometry section that needs a curve conversion:
+                        // NURBS, elliptical arcs and bezier rows always do; a lone ArcTo
+                        // (nothing else drawn) is a plain arc edge, while ArcTo mixed
+                        // into a longer path is Visio's baked-in line jump
+                        // representation, which stays on the jumpStyle=arc heuristic
+                        var rows = null;
+
+                        for (var g = 0; g < this.geomList.geomList.length && rows == null; g++)
+                        {
+                            var geomObj = this.geomList.geomList[g];
+                            var geomRows = geomObj.rows;
+
+                            // Hidden sections are not rendered (matches getRoutingPoints)
+                            if (geomRows == null || geomObj.isNoShow())
+                            {
+                                continue;
+                            }
+
+                            var drawRows = 0;
+                            var arcRows = 0;
+                            var curveRows = 0;
+
+                            for (var i = 0; i < geomRows.length; i++)
+                            {
+                                var r = geomRows[i];
+
+                                // Some files have null rows
+                                if (r == null || r instanceof geometry.DelRow || r instanceof geometry.Ellipse ||
+                                    r instanceof geometry.InfiniteLine ||
+                                    r instanceof geometry.MoveTo || r instanceof geometry.RelMoveTo)
+                                {
+                                    continue;
+                                }
+
+                                drawRows++;
+
+                                // RelEllipticalArcTo extends EllipticalArcTo
+                                if (r instanceof geometry.NURBSTo || r instanceof geometry.EllipticalArcTo ||
+                                    r instanceof geometry.RelCubBezTo || r instanceof geometry.RelQuadBezTo)
+                                {
+                                    curveRows++;
+                                }
+                                else if (r instanceof geometry.ArcTo)
+                                {
+                                    arcRows++;
+                                }
+                            }
+
+                            if (curveRows > 0 || (arcRows === 1 && drawRows === 1))
+                            {
+                                rows = geomRows;
+                            }
+                        }
+
+                        if (rows == null)
+                        {
+                            return null;
+                        }
+
+                        // Get edge endpoints in screen coordinates
+                        var startXY = this.getStartXY(parentHeight);
+                        var endXY = this.getEndXY(parentHeight);
+
+                        // Conversion factor (VSDX inches to pixels)
+                        var cf = com.mxgraph.io.vsdx.mxVsdxUtils.conversionFactor_$LI$();
+
+                        // Shape XForm in pixels: geometry coordinates are in the shape's
+                        // local frame (Y-up, origin at the shape's bottom-left) and map to
+                        // the page as Pin + R(Angle) * Flip * (local - LocPin)
+                        var dims = this.getDimensions();
+                        var geoWidth = dims.x;
+                        var geoHeight = dims.y;
+                        var pinX = this.getPinX();
+                        var pinY = this.getPinY();
+                        var locPinX = this.getLocPinX();
+                        var locPinY = this.getLocPinY();
+                        var angle = parseFloat(this.getValue(this.getCellElement$java_lang_String(com.mxgraph.io.vsdx.mxVsdxConstants.ANGLE), "0")) || 0;
+                        var flipX = '1' == this.getValue(this.getCellElement$java_lang_String(com.mxgraph.io.vsdx.mxVsdxConstants.FLIP_X), "0") ? -1 : 1;
+                        var flipY = '1' == this.getValue(this.getCellElement$java_lang_String(com.mxgraph.io.vsdx.mxVsdxConstants.FLIP_Y), "0") ? -1 : 1;
+                        var cosA = Math.cos(angle);
+                        var sinA = Math.sin(angle);
+
+                        // Maps a point in the shape's local frame (in pixels) to screen
+                        // coordinates (page Y flipped via parentHeight)
+                        function localToScreen(lx, ly) {
+                            var dx = (lx - locPinX) * flipX;
+                            var dy = (ly - locPinY) * flipY;
+
+                            return {x: pinX + dx * cosA - dy * sinA,
+                                y: parentHeight - (pinY + dx * sinA + dy * cosA)};
+                        }
+
+                        // Inverse of localToScreen (flips are their own inverse)
+                        function screenToLocal(sx, sy) {
+                            var dxs = sx - pinX;
+                            var dys = (parentHeight - sy) - pinY;
+
+                            return {x: (dxs * cosA + dys * sinA) * flipX + locPinX,
+                                y: (-dxs * sinA + dys * cosA) * flipY + locPinY};
+                        }
+
+                        // Pixel tolerance when joining path pieces to the edge terminals
+                        // (getStartXY/getEndXY are quantized to whole pixels)
+                        var JOIN_EPS = 2;
+
+                        // Cubic bezier segments accumulated over all rows of the path.
+                        // current is tracked in screen coordinates, currentLocal in the
+                        // shape's local frame (needed for arc geometry)
+                        var current = {x: startXY.x, y: startXY.y};
+                        var currentLocal = screenToLocal(startXY.x, startXY.y);
+                        var segments = [];
+
+                        function curveSegTo(cp1, cp2, pt) {
+                            segments.push({cp1: cp1, cp2: cp2, anchor: pt});
+                            current = pt;
+                        }
+
+                        function lineSegTo(pt) {
+                            curveSegTo(
+                                {x: current.x + (pt.x - current.x) / 3, y: current.y + (pt.y - current.y) / 3},
+                                {x: current.x + (pt.x - current.x) * 2 / 3, y: current.y + (pt.y - current.y) * 2 / 3},
+                                pt);
+                        }
+
+                        function lineSegToLocal(lp) {
+                            lineSegTo(localToScreen(lp.x, lp.y));
+                            currentLocal = lp;
+                        }
+
+                        function curveSegToLocal(c1L, c2L, eL) {
+                            curveSegTo(localToScreen(c1L.x, c1L.y), localToScreen(c2L.x, c2L.y),
+                                localToScreen(eL.x, eL.y));
+                            currentLocal = eL;
+                        }
+
+                        // Appends bezier segments for an elliptical arc from the current
+                        // point through thruL to endL (local px). axisAngle = rotation of
+                        // the ellipse's major axis vs the local x-axis (radians),
+                        // axisRatio = major/minor axis ratio. Circular arcs use
+                        // axisAngle 0, axisRatio 1. The arc direction is the one that
+                        // passes through thruL, so no sweep/large-arc flags are needed.
+                        // Falls back to a straight segment when degenerate.
+                        function arcSegsTo(thruL, endL, axisAngle, axisRatio) {
+                            if (!isFinite(axisAngle) || !isFinite(axisRatio) || axisRatio <= 0)
+                            {
+                                lineSegToLocal(endL);
+                                return;
+                            }
+
+                            var ca = Math.cos(axisAngle);
+                            var sa = Math.sin(axisAngle);
+
+                            // Work frame: rotate by -axisAngle and scale y by the axis
+                            // ratio so the ellipse becomes a circle. Both maps are
+                            // affine, so bezier control points transform exactly.
+                            function toWork(pt) {
+                                return {x: pt.x * ca + pt.y * sa, y: (-pt.x * sa + pt.y * ca) * axisRatio};
+                            }
+
+                            function fromWork(pt) {
+                                var wy = pt.y / axisRatio;
+                                return {x: pt.x * ca - wy * sa, y: pt.x * sa + wy * ca};
+                            }
+
+                            var s = toWork(currentLocal);
+                            var m = toWork(thruL);
+                            var e = toWork(endL);
+
+                            // Circumcenter of the three points
+                            var den = 2 * ((s.x - m.x) * (m.y - e.y) - (m.x - e.x) * (s.y - m.y));
+
+                            if (Math.abs(den) < 1e-7)
+                            {
+                                // Collinear or repeated points
+                                lineSegToLocal(endL);
+                                return;
+                            }
+
+                            var s2 = s.x * s.x + s.y * s.y;
+                            var m2 = m.x * m.x + m.y * m.y;
+                            var e2 = e.x * e.x + e.y * e.y;
+                            var cx = ((s2 - m2) * (m.y - e.y) - (m2 - e2) * (s.y - m.y)) / den;
+                            var cy = ((m2 - e2) * (s.x - m.x) - (s2 - m2) * (m.x - e.x)) / den;
+                            var r = Math.sqrt((s.x - cx) * (s.x - cx) + (s.y - cy) * (s.y - cy));
+
+                            var thS = Math.atan2(s.y - cy, s.x - cx);
+                            var thM = Math.atan2(m.y - cy, m.x - cx);
+                            var thE = Math.atan2(e.y - cy, e.x - cx);
+
+                            // Sweep from start to end in the direction that passes
+                            // through the through-point
+                            var TWO_PI = 2 * Math.PI;
+                            var ccwE = (thE - thS + TWO_PI) % TWO_PI;
+                            var ccwM = (thM - thS + TWO_PI) % TWO_PI;
+                            var sweep = (ccwM <= ccwE) ? ccwE : ccwE - TWO_PI;
+
+                            if (sweep === 0)
+                            {
+                                lineSegToLocal(endL);
+                                return;
+                            }
+
+                            // One cubic per quarter-circle slice at most (max radial
+                            // error ~0.027% of the radius)
+                            var nSegs = Math.max(1, Math.ceil(Math.abs(sweep) / (Math.PI / 2)));
+                            var delta = sweep / nSegs;
+                            var kf = 4 / 3 * Math.tan(delta / 4);
+
+                            for (var si = 0; si < nSegs; si++)
+                            {
+                                var a0 = thS + si * delta;
+                                var a1 = a0 + delta;
+                                var c0x = Math.cos(a0), s0y = Math.sin(a0);
+                                var c1x = Math.cos(a1), s1y = Math.sin(a1);
+
+                                var cp1 = fromWork({x: cx + r * (c0x - kf * s0y), y: cy + r * (s0y + kf * c0x)});
+                                var cp2 = fromWork({x: cx + r * (c1x + kf * s1y), y: cy + r * (s1y - kf * c1x)});
+                                var pe = (si === nSegs - 1) ? endL : fromWork({x: cx + r * c1x, y: cy + r * s1y});
+
+                                curveSegToLocal(cp1, cp2, pe);
+                            }
+                        }
+
+                        // Converts one NURBSTo row to bezier segments. The control points
+                        // are the current point, the points in the NURBS formula and the
+                        // row's X,Y cells; the knot vector is the C cell, the formula's
+                        // per-point knots, the A cell and the formula's first argument
+                        // repeated degree + 1 times.
+                        function nurbsSegsTo(row) {
+                            if (row.formulaE == null || row.x == null || row.y == null)
+                            {
+                                return false;
+                            }
+
+                            var eValue = row.formulaE.replace(/NURBS\s*\(/i, '').replace(/\)\s*$/, '');
+                            var values = eValue.split(/\s*,\s*/);
+
+                            if (values.length < 8)
+                            {
+                                return false;
+                            }
+
+                            var knotLast = parseFloat(values[0]);
+                            var degree = Math.round(parseFloat(values[1]));
+                            var xType = parseFloat(values[2]);
+                            var yType = parseFloat(values[3]);
+
+                            if (!isFinite(knotLast) || !isFinite(degree) || degree < 1)
+                            {
+                                return false;
+                            }
+
+                            // xType/yType 0 = relative (fraction of Width/Height),
+                            // otherwise local coordinates in inches
+                            var ctrlPts = [{x: current.x, y: current.y, w: row.d || 1}]; // D = first weight
+                            var innerKnots = [];
+
+                            for (var j = 4; j + 3 < values.length; j += 4) {
+                                var rawX = parseFloat(values[j]);
+                                var rawY = parseFloat(values[j + 1]);
+
+                                var pt = localToScreen((xType === 0) ? rawX * geoWidth : rawX * cf,
+                                    (yType === 0) ? rawY * geoHeight : rawY * cf);
+                                innerKnots.push(parseFloat(values[j + 2]) || 0);
+                                ctrlPts.push({x: pt.x, y: pt.y, w: parseFloat(values[j + 3]) || 1});
+                            }
+
+                            // The row's X,Y cells are the last control point (local coords)
+                            var endPt = localToScreen(row.x * cf, row.y * cf);
+                            ctrlPts.push({x: endPt.x, y: endPt.y, w: row.b || 1}); // B = last weight
+
+                            var n = ctrlPts.length - 1; // n = number of ctrl pts - 1
+                            var p = Math.max(1, Math.min(degree, n)); // degree
+
+                            // Real knot vector as stored in the file
+                            var knots = [row.c || 0]; // C = first knot
+
+                            for (var k = 0; k < innerKnots.length; k++) {
+                                knots.push(innerKnots[k]);
+                            }
+
+                            knots.push(row.a || 0); // A = second to last knot
+
+                            for (var k = 0; k <= p; k++) {
+                                knots.push(knotLast);
+                            }
+
+                            // Validity: non-decreasing and no knot multiplicity above p+1
+                            var usable = true;
+
+                            for (var k = 1; k < knots.length && usable; k++) {
+                                usable = knots[k] >= knots[k - 1];
+                            }
+
+                            for (var k = 0; k <= n && usable; k++) {
+                                usable = knots[k] < knots[k + p + 1];
+                            }
+
+                            // Fall back to a uniform clamped knot vector if the stored
+                            // values are unusable
+                            if (!usable) {
+                                knots = [];
+
+                                for (var k = 0; k <= p; k++) {
+                                    knots.push(0);
+                                }
+
+                                for (var k = 1; k <= n - p; k++) {
+                                    knots.push(k / (n - p + 1));
+                                }
+
+                                for (var k = 0; k <= p; k++) {
+                                    knots.push(1);
+                                }
+                            }
+
+                            var uStart = knots[p];
+                            var uEnd = knots[n + 1];
+
+                            if (!(uEnd > uStart))
+                            {
+                                return false;
+                            }
+
+                            // De Boor's algorithm for B-spline evaluation
+                            function findSpan(u) {
+                                if (u >= knots[n + 1]) return n;
+                                if (u <= knots[p]) return p;
+
+                                var low = p, high = n + 1;
+                                while (high - low > 1) {
+                                    var mid = Math.floor((low + high) / 2);
+                                    if (u < knots[mid]) high = mid;
+                                    else low = mid;
+                                }
+                                return low;
+                            }
+
+                            function evaluateNURBS(u) {
+                                var span = findSpan(u);
+
+                                // Initialize with weighted control points
+                                var d = [];
+                                for (var j = 0; j <= p; j++) {
+                                    var idx = span - p + j;
+                                    idx = Math.max(0, Math.min(idx, n));
+                                    var pt = ctrlPts[idx];
+                                    d.push({x: pt.x * pt.w, y: pt.y * pt.w, w: pt.w});
+                                }
+
+                                // De Boor recursion
+                                for (var r = 1; r <= p; r++) {
+                                    for (var j = p; j >= r; j--) {
+                                        var ii = span - p + j;
+                                        var denom = knots[ii + p + 1 - r] - knots[ii];
+                                        var alpha = (denom > 1e-10) ? (u - knots[ii]) / denom : 0;
+
+                                        d[j] = {
+                                            x: (1 - alpha) * d[j-1].x + alpha * d[j].x,
+                                            y: (1 - alpha) * d[j-1].y + alpha * d[j].y,
+                                            w: (1 - alpha) * d[j-1].w + alpha * d[j].w
+                                        };
+                                    }
+                                }
+
+                                var w = Math.abs(d[p].w) > 1e-10 ? d[p].w : 1;
+                                return {x: d[p].x / w, y: d[p].y / w};
+                            }
+
+                            // One bezier segment per knot span: between consecutive
+                            // distinct knots the spline is a single polynomial arc, so a
+                            // cubic through its points at t = 0, 1/3, 2/3, 1 reproduces it
+                            // exactly (up to rational weights)
+                            var eps = (uEnd - uStart) * 1e-6;
+                            var breaks = [uStart];
+
+                            for (var k = p + 1; k <= n + 1; k++) {
+                                if (knots[k] > breaks[breaks.length - 1] + eps) {
+                                    breaks.push(Math.min(knots[k], uEnd));
+                                }
+                            }
+
+                            // If the spline does not start at the current point (start not
+                            // clamped), join with a straight segment
+                            var first = evaluateNURBS(uStart);
+
+                            if (Math.abs(first.x - current.x) > JOIN_EPS || Math.abs(first.y - current.y) > JOIN_EPS)
+                            {
+                                lineSegTo(first);
+                            }
+
+                            for (var seg = 0; seg < breaks.length - 1; seg++) {
+                                var uA = breaks[seg];
+                                var uB = breaks[seg + 1];
+
+                                var s0 = evaluateNURBS(uA);
+                                var s1 = evaluateNURBS(uA + (uB - uA) / 3);
+                                var s2 = evaluateNURBS(uA + (uB - uA) * 2 / 3);
+                                var s3 = evaluateNURBS(uB);
+
+                                // Exact cubic interpolation of the points at
+                                // t = 0, 1/3, 2/3, 1
+                                curveSegTo(
+                                    {x: (-5 * s0.x + 18 * s1.x - 9 * s2.x + 2 * s3.x) / 6,
+                                        y: (-5 * s0.y + 18 * s1.y - 9 * s2.y + 2 * s3.y) / 6},
+                                    {x: (2 * s0.x - 9 * s1.x + 18 * s2.x - 5 * s3.x) / 6,
+                                        y: (2 * s0.y - 9 * s1.y + 18 * s2.y - 5 * s3.y) / 6},
+                                    s3);
+                            }
+
+                            return true;
+                        }
+
+                        // Walk the full row list so paths mixing curve rows with other
+                        // row types keep their overall shape
                         for (var i = 0; i < rows.length; i++)
                         {
                             var row = rows[i];
-                            
-                            if (row instanceof com.mxgraph.io.vsdx.geometry.NURBSTo)
+
+                            // Some files have null rows
+                            if (row == null || row instanceof geometry.DelRow || row instanceof geometry.Ellipse ||
+                                row instanceof geometry.InfiniteLine || row.x == null || row.y == null)
                             {
-                                var formulaE = row.formulaE;
-                                
-                                if (formulaE == null)
+                                continue;
+                            }
+
+                            if (row instanceof geometry.MoveTo || row instanceof geometry.RelMoveTo)
+                            {
+                                if (segments.length > 0)
+                                {
+                                    // A second subpath cannot be represented on an edge
+                                    break;
+                                }
+
+                                var mvLocal = (row instanceof geometry.RelMoveTo) ?
+                                    {x: row.x * geoWidth, y: row.y * geoHeight} :
+                                    {x: row.x * cf, y: row.y * cf};
+                                var mv = localToScreen(mvLocal.x, mvLocal.y);
+                                currentLocal = mvLocal;
+
+                                // Keep the edge terminal as the path start if the move is
+                                // (up to rounding) the begin point
+                                if (Math.abs(mv.x - current.x) > JOIN_EPS || Math.abs(mv.y - current.y) > JOIN_EPS)
+                                {
+                                    lineSegTo(mv);
+                                }
+                            }
+                            else if (row instanceof geometry.NURBSTo)
+                            {
+                                if (!nurbsSegsTo(row))
                                 {
                                     return null;
                                 }
-                                
-                                // Get edge endpoints in screen coordinates
-                                var startXY = this.getStartXY(parentHeight);
-                                var endXY = this.getEndXY(parentHeight);
-                                
-                                // Edge vector
-                                var edgeWidth = endXY.x - startXY.x;
-                                var edgeHeight = endXY.y - startXY.y;
-                                
-                                // Conversion factor (VSDX inches to pixels)
-                                var cf = com.mxgraph.io.vsdx.mxVsdxUtils.conversionFactor_$LI$();
-                                
-                                // Get knot values from NURBSTo cells
-                                var knotFirst = row.c || 0;      // C = first knot
-                                var knotSecondLast = row.a || 0; // A = second to last knot
-                                var weightFirst = row.d || 1;    // D = first weight
-                                var weightLast = row.b || 1;     // B = last weight
-                                
-                                // Parse NURBS formula
-                                var eValue = formulaE.replace(/NURBS\s*\(/i, '').replace(/\)$/, '');
-                                var values = eValue.split(/\s*,\s*/);
-                                
-                                if (values.length < 8)
+
+                                currentLocal = {x: row.x * cf, y: row.y * cf};
+                            }
+                            else if (row instanceof geometry.EllipticalArcTo &&
+                                row.a != null && row.b != null && row.c != null && row.d != null)
+                            {
+                                // A,B = point on the arc, C = major axis angle,
+                                // D = major/minor axis ratio (RelEllipticalArcTo extends
+                                // EllipticalArcTo with Width/Height fractions)
+                                var eaRel = row instanceof geometry.RelEllipticalArcTo;
+
+                                arcSegsTo(
+                                    eaRel ? {x: row.a * geoWidth, y: row.b * geoHeight} :
+                                        {x: row.a * cf, y: row.b * cf},
+                                    eaRel ? {x: row.x * geoWidth, y: row.y * geoHeight} :
+                                        {x: row.x * cf, y: row.y * cf},
+                                    row.c, row.d);
+                            }
+                            else if (row instanceof geometry.ArcTo)
+                            {
+                                // Circular arc; A = bow (arc midpoint to chord midpoint).
+                                // A positive bow bulges to the right of begin->end travel
+                                // in the Y-up local frame (matches ArcTo.handle's
+                                // sweep-flag convention)
+                                var arcEnd = {x: row.x * cf, y: row.y * cf};
+                                var bow = (row.a != null) ? row.a * cf : 0;
+                                var cdx = arcEnd.x - currentLocal.x;
+                                var cdy = arcEnd.y - currentLocal.y;
+                                var chord = Math.sqrt(cdx * cdx + cdy * cdy);
+
+                                if (Math.abs(bow) < 0.01 || chord < 0.01)
                                 {
-                                    return null;
+                                    lineSegToLocal(arcEnd);
                                 }
-                                
-                                var knotLast = parseFloat(values[0]);
-                                var degree = Math.round(parseFloat(values[1]));
-                                var xType = parseFloat(values[2]);
-                                var yType = parseFloat(values[3]);
-                                
-                                
-                                // Function to convert raw VSDX coords to screen coords
-                                function toScreen(rawX, rawY) {
-                                    var screenX, screenY;
-                                    
-                                    if (xType === 0) { // Relative (0-1 of edge width)
-                                        screenX = startXY.x + rawX * edgeWidth;
-                                    } else { // Absolute (inches from start)
-                                        screenX = startXY.x + rawX * cf;
-                                    }
-                                    
-                                    if (yType === 0) { // Relative (0-1 of edge height)
-                                        screenY = startXY.y + rawY * edgeHeight;
-                                    } else { // Absolute (inches, VSDX Y-up so negate)
-                                        screenY = startXY.y - rawY * cf;
-                                    }
-                                    
-                                    return {x: screenX, y: screenY};
+                                else
+                                {
+                                    arcSegsTo(
+                                        {x: (currentLocal.x + arcEnd.x) / 2 + bow * cdy / chord,
+                                            y: (currentLocal.y + arcEnd.y) / 2 - bow * cdx / chord},
+                                        arcEnd, 0, 1);
                                 }
-                                
-                                // Build control points array with weights
-                                var ctrlPts = [];
-                                ctrlPts.push({x: startXY.x, y: startXY.y, w: weightFirst});
-                                
-                                // Extract interior control points from formula
-                                for (var j = 4; j + 3 < values.length; j += 4) {
-                                    var rawX = parseFloat(values[j]);
-                                    var rawY = parseFloat(values[j + 1]);
-                                    var weight = parseFloat(values[j + 3]) || 1;
-                                    
-                                    var pt = toScreen(rawX, rawY);
-                                    ctrlPts.push({x: pt.x, y: pt.y, w: weight});
-                                }
-                                
-                                ctrlPts.push({x: endXY.x, y: endXY.y, w: weightLast});
-                                
-                                var n = ctrlPts.length - 1; // n = number of ctrl pts - 1
-                                var p = Math.min(degree, n); // degree
-                                
-                                // Build clamped knot vector
-                                // For n+1 control points, degree p: need n+p+2 knots
-                                // Clamped: first p+1 knots = knotFirst, last p+1 knots = knotLast
-                                // Interior knots: n+p+2 - 2*(p+1) = n-p knots
-                                var knots = [];
-                                
-                                // First p+1 knots = knotFirst (for clamped start)
-                                for (var k = 0; k <= p; k++) {
-                                    knots.push(knotFirst);
-                                }
-                                
-                                // Interior knots
-                                // For 5 ctrl pts (n=4), p=3: need 1 interior knot = knotSecondLast
-                                // For more ctrl pts, we'd need more interior knots from the formula
-                                var numInterior = n - p;
-                                if (numInterior === 1) {
-                                    knots.push(knotSecondLast);
-                                } else if (numInterior > 1) {
-                                    // Interpolate between knotFirst and knotLast
-                                    for (var k = 1; k <= numInterior; k++) {
-                                        var t = k / (numInterior + 1);
-                                        knots.push(knotFirst + t * (knotLast - knotFirst));
-                                    }
-                                }
-                                
-                                // Last p+1 knots = knotLast (for clamped end)
-                                for (var k = 0; k <= p; k++) {
-                                    knots.push(knotLast);
-                                }
-                                
-                                // De Boor's algorithm for B-spline evaluation
-                                function findSpan(u) {
-                                    if (u >= knots[n + 1]) return n;
-                                    if (u <= knots[p]) return p;
-                                    
-                                    var low = p, high = n + 1;
-                                    while (high - low > 1) {
-                                        var mid = Math.floor((low + high) / 2);
-                                        if (u < knots[mid]) high = mid;
-                                        else low = mid;
-                                    }
-                                    return low;
-                                }
-                                
-                                function evaluateNURBS(u) {
-                                    var span = findSpan(u);
-                                    
-                                    // Initialize with weighted control points
-                                    var d = [];
-                                    for (var j = 0; j <= p; j++) {
-                                        var idx = span - p + j;
-                                        idx = Math.max(0, Math.min(idx, n));
-                                        var pt = ctrlPts[idx];
-                                        d.push({x: pt.x * pt.w, y: pt.y * pt.w, w: pt.w});
-                                    }
-                                    
-                                    // De Boor recursion
-                                    for (var r = 1; r <= p; r++) {
-                                        for (var j = p; j >= r; j--) {
-                                            var ii = span - p + j;
-                                            var denom = knots[ii + p + 1 - r] - knots[ii];
-                                            var alpha = (denom > 1e-10) ? (u - knots[ii]) / denom : 0;
-                                            
-                                            d[j] = {
-                                                x: (1 - alpha) * d[j-1].x + alpha * d[j].x,
-                                                y: (1 - alpha) * d[j-1].y + alpha * d[j].y,
-                                                w: (1 - alpha) * d[j-1].w + alpha * d[j].w
-                                            };
+                            }
+                            else if (row instanceof geometry.RelCubBezTo &&
+                                row.a != null && row.b != null && row.c != null && row.d != null)
+                            {
+                                curveSegToLocal({x: row.a * geoWidth, y: row.b * geoHeight},
+                                    {x: row.c * geoWidth, y: row.d * geoHeight},
+                                    {x: row.x * geoWidth, y: row.y * geoHeight});
+                            }
+                            else if (row instanceof geometry.RelQuadBezTo &&
+                                row.a != null && row.b != null)
+                            {
+                                // Degree elevation of the quadratic control point
+                                var q = {x: row.a * geoWidth, y: row.b * geoHeight};
+                                var qEnd = {x: row.x * geoWidth, y: row.y * geoHeight};
+
+                                curveSegToLocal(
+                                    {x: currentLocal.x + (q.x - currentLocal.x) * 2 / 3,
+                                        y: currentLocal.y + (q.y - currentLocal.y) * 2 / 3},
+                                    {x: qEnd.x + (q.x - qEnd.x) * 2 / 3, y: qEnd.y + (q.y - qEnd.y) * 2 / 3},
+                                    qEnd);
+                            }
+                            else if (row instanceof geometry.PolylineTo && row.formulaA != null)
+                            {
+                                // POLYLINE(xType, yType, x1, y1, ...): type 0 = fraction
+                                // of Width/Height, otherwise local coordinates
+                                var pv = row.formulaA.replace(/\s/g, '').replace(/POLYLINE\(/i, '')
+                                    .replace(/\)$/, '').split(',');
+
+                                if (pv.length >= 2)
+                                {
+                                    var pxType = parseFloat(pv[0]);
+                                    var pyType = parseFloat(pv[1]);
+
+                                    for (var pj = 2; pj + 1 < pv.length; pj += 2)
+                                    {
+                                        var prX = parseFloat(pv[pj]);
+                                        var prY = parseFloat(pv[pj + 1]);
+
+                                        if (isFinite(prX) && isFinite(prY))
+                                        {
+                                            lineSegToLocal({x: (pxType === 0) ? prX * geoWidth : prX * cf,
+                                                y: (pyType === 0) ? prY * geoHeight : prY * cf});
                                         }
                                     }
-                                    
-                                    var w = Math.abs(d[p].w) > 1e-10 ? d[p].w : 1;
-                                    return {x: d[p].x / w, y: d[p].y / w};
                                 }
-                                
-                                // Sample the NURBS curve
-                                var numSamples = Math.max(30, ctrlPts.length * 8);
-                                var samples = [];
-                                
-                                for (var s = 0; s <= numSamples; s++) {
-                                    var u = knotFirst + (knotLast - knotFirst) * s / numSamples;
-                                    var pt = evaluateNURBS(u);
-                                    samples.push(pt);
-                                }
-                                
-                                // Fit cubic Bezier segments to samples
-                                // For draw.io bezier=1 edges:
-                                // - Source terminal is set separately (NOT in geo.points)
-                                // - Target terminal is set separately (NOT in geo.points)
-                                // - geo.points = [cp1, cp2, anchor, cp1, cp2, anchor, ..., cp1, cp2]
-                                //   where anchors are intermediate points, and last segment has no anchor (target is the anchor)
-                                
-                                var numSegments = Math.max(1, Math.ceil((ctrlPts.length - 1) / 2));
-                                var pointsPerSegment = Math.floor(numSamples / numSegments);
-                                
-                                var pointList = [];
-                                
-                                for (var seg = 0; seg < numSegments; seg++) {
-                                    var startIdx = seg * pointsPerSegment;
-                                    var endIdx = (seg === numSegments - 1) ? numSamples : (seg + 1) * pointsPerSegment;
-                                    
-                                    var s0 = samples[startIdx];
-                                    var s3 = samples[endIdx];
-                                    
-                                    // Get points at 1/3 and 2/3 for fitting
-                                    var idx1 = startIdx + Math.floor((endIdx - startIdx) / 3);
-                                    var idx2 = startIdx + Math.floor(2 * (endIdx - startIdx) / 3);
-                                    var s1 = samples[idx1];
-                                    var s2 = samples[idx2];
-                                    
-                                    // Fit Bezier control points using cubic Bezier interpolation
-                                    // Given points on curve at t=0 (s0), t=1/3 (s1), t=2/3 (s2), t=1 (s3)
-                                    // Solve for control points CP1, CP2
-                                    var cp1x = s0.x + (s1.x - s0.x) * 3 / 2 - (s3.x - s0.x) / 6;
-                                    var cp1y = s0.y + (s1.y - s0.y) * 3 / 2 - (s3.y - s0.y) / 6;
-                                    var cp2x = s3.x + (s2.x - s3.x) * 3 / 2 - (s0.x - s3.x) / 6;
-                                    var cp2y = s3.y + (s2.y - s3.y) * 3 / 2 - (s0.y - s3.y) / 6;
-                                    
-                                    pointList.push(new mxPoint(Math.round(cp1x * 100) / 100, Math.round(cp1y * 100) / 100));
-                                    pointList.push(new mxPoint(Math.round(cp2x * 100) / 100, Math.round(cp2y * 100) / 100));
-                                    
-                                    // Add anchor point for all segments except the last
-                                    // (last segment's anchor is the target terminal)
-                                    if (seg < numSegments - 1) {
-                                        pointList.push(new mxPoint(Math.round(s3.x * 100) / 100, Math.round(s3.y * 100) / 100));
-                                    }
-                                }
-                                
-                                return {points: pointList, isBezier: true};
+
+                                lineSegToLocal({x: row.x * cf, y: row.y * cf});
+                            }
+                            else if (row instanceof geometry.RelLineTo ||
+                                row instanceof geometry.RelCubBezTo ||
+                                row instanceof geometry.RelQuadBezTo ||
+                                row instanceof geometry.RelEllipticalArcTo)
+                            {
+                                // Relative coordinates (straight best effort for bezier
+                                // and arc rows with missing cells)
+                                lineSegToLocal({x: row.x * geoWidth, y: row.y * geoHeight});
+                            }
+                            else
+                            {
+                                // LineTo exactly and, as a straight best effort,
+                                // spline rows
+                                lineSegToLocal({x: row.x * cf, y: row.y * cf});
                             }
                         }
-                        
-                        return null;
+
+                        if (segments.length === 0)
+                        {
+                            return null;
+                        }
+
+                        // Close any gap to the edge end terminal (normally the path
+                        // already ends there up to rounding)
+                        if (Math.abs(current.x - endXY.x) > JOIN_EPS || Math.abs(current.y - endXY.y) > JOIN_EPS)
+                        {
+                            lineSegTo({x: endXY.x, y: endXY.y});
+                        }
+
+                        // For draw.io bezier=1 edges:
+                        // - Source terminal is set separately (NOT in geo.points)
+                        // - Target terminal is set separately (NOT in geo.points)
+                        // - geo.points = [cp1, cp2, anchor, cp1, cp2, anchor, ..., cp1, cp2]
+                        //   where anchors are intermediate points, and last segment has no anchor (target is the anchor)
+                        var pointList = [];
+
+                        for (var i = 0; i < segments.length; i++)
+                        {
+                            var s = segments[i];
+                            pointList.push(new mxPoint(Math.round(s.cp1.x * 100) / 100, Math.round(s.cp1.y * 100) / 100));
+                            pointList.push(new mxPoint(Math.round(s.cp2.x * 100) / 100, Math.round(s.cp2.y * 100) / 100));
+
+                            // Add anchor point for all segments except the last
+                            // (last segment's anchor is the target terminal)
+                            if (i < segments.length - 1)
+                            {
+                                pointList.push(new mxPoint(Math.round(s.anchor.x * 100) / 100, Math.round(s.anchor.y * 100) / 100));
+                            }
+                        }
+
+                        return {points: pointList, isBezier: true};
                     };
                     /**
                      * Analyzes a edge shape and returns a string with the style.
@@ -12639,7 +14726,14 @@ var com;
                         var txtPinXV = this.getScreenNumericalValue$org_w3c_dom_Element$double(this.getShapeNode(com.mxgraph.io.vsdx.mxVsdxConstants.TXT_PIN_X), txtLocPinXV);
                         var txtPinYV = this.getScreenNumericalValue$org_w3c_dom_Element$double(this.getShapeNode(com.mxgraph.io.vsdx.mxVsdxConstants.TXT_PIN_Y), txtLocPinYV);
                         var txtAngleV = this.getValueAsDouble(this.getShapeNode(com.mxgraph.io.vsdx.mxVsdxConstants.TXT_ANGLE), 0);
-                        var textLabel = this.getTextLabel(txtWV < 1 || txtHV < 1);
+                        if (!isFinite(txtAngleV)) {
+                            txtAngleV = 0;
+                        }
+                        var pinAngle = txtAngleV;
+                        // A text block of zero width or height (getWidth and getHeight return 1 for
+                        // 0, as for the Height of 1D shapes) gets no overflow: its label fits the text
+                        // like an edge label, so a text background only covers the text, as in Visio
+                        var textLabel = this.getTextLabel(txtWV <= 1 || txtHV <= 1);
                         if (textLabel != null && !(textLabel.length === 0)) {
                         	var styleMap = mxUtils.clone(this.getStyleMap()) || {};
                             /* put */ (styleMap[mxConstants.STYLE_FILLCOLOR] = mxConstants.NONE);
@@ -12654,7 +14748,16 @@ var com;
                             /* remove */ delete styleMap["shape"];
                             /* remove */ delete styleMap["image"];
                             /* remove */ delete styleMap["points"];
-                            
+                            // Visio never mirrors text: one flip mirrors the text angle, two
+                            // flips cancel out (draw.io ignores the flips of the label cell)
+                            var flipH = styleMap[mxConstants.STYLE_FLIPH] == '1';
+                            var flipV = styleMap[mxConstants.STYLE_FLIPV] == '1';
+
+                            if (flipH != flipV)
+                            {
+                                txtAngleV = -txtAngleV;
+                            }
+
                             if (this.isVerticalLabel())
                         	{
                             	txtAngleV += Math.PI + 0.01; //TODO Added 0.01 since we don't override the parent rotation if labRot is zero. Why?
@@ -12670,11 +14773,31 @@ var com;
                                 }
                             }
                             var style = "text;" + com.mxgraph.io.vsdx.mxVsdxUtils.getStyleString(styleMap, "=");
-                            var y = parent.getGeometry().height - (txtPinYV + txtHV - txtLocPinYV);
-                            var x = txtPinXV - txtLocPinXV;
+                            // Visio rotates the text block by TxtAngle around TxtPin (the
+                            // TxtLocPin point), draw.io rotates the label around its center,
+                            // so the center is placed where the rotation around the pin puts it
+                            var pgeo = parent.getGeometry();
+                            var dx = txtWV / 2 - txtLocPinXV;
+                            var dy = txtHV / 2 - txtLocPinYV;
+                            var cos = Math.cos(pinAngle);
+                            var sin = Math.sin(pinAngle);
+                            var cx = txtPinXV + dx * cos - dy * sin;
+                            var cy = pgeo.height - (txtPinYV + dx * sin + dy * cos);
+                            // draw.io does not mirror children with a flipped parent
+                            if (flipH) {
+                                cx = pgeo.width - cx;
+                            }
+                            if (flipV) {
+                                cy = pgeo.height - cy;
+                            }
+                            var x = cx - txtWV / 2;
+                            var y = cy - txtHV / 2;
+                			//FIXME one file has txtPinX/Y values extremely high which cause draw.io to hang (see getLblEdgeOffset)
+                            // Written to also reject NaN (e.g. an infinite pin times a zero sine)
+                            if (!(Math.abs(x) <= 1.0E11 && Math.abs(y) <= 1.0E11))
+                                return null;
                             if (rotation > 0) {
                                 var tmpGeo = new mxGeometry(x, y, txtWV, txtHV);
-                                var pgeo = parent.getGeometry();
                                 var hw = pgeo.width / 2;
                                 var hh = pgeo.height / 2;
                                 com.mxgraph.online.Utils.rotatedGeometry(tmpGeo, rotation, hw, hh);
@@ -12689,29 +14812,76 @@ var com;
                         }
                         return null;
                     };
-                    VsdxShape.prototype.getLblEdgeOffset = function (view, points) {
+                    /**
+                     * Returns the offset of the edge label from the label position of the
+                     * given points. groupTransform holds the flips and the rotation of the
+                     * parent group that were applied to the points (rotateChildEdge, see
+                     * mxVsdxCodec.getGroupTransform): the label is placed in the frame of
+                     * the group's members and its offset is mirrored and turned with the group.
+                     */
+                    VsdxShape.prototype.getLblEdgeOffset = function (view, points, groupTransform) {
+                        var codec = com.mxgraph.io.mxVsdxCodec;
                         if (points != null && points.length > 1) {
+                            if (groupTransform != null) {
+                                points = points.map(function (p) {
+                                    return codec.transformGroupVector(p, groupTransform, true);
+                                });
+                            }
                 			//find mxGraph label offset
                 			var state = new mxCellState();
                 			state.absolutePoints = (points);
                 			view.updateEdgeBounds(state);
                 			var mxOffset = view.getPoint(state);
                             var p0 = points[0];
-                            var pe = points[points.length - 1];
                             var txtWV = this.getScreenNumericalValue$org_w3c_dom_Element$double(this.getShapeNode(com.mxgraph.io.vsdx.mxVsdxConstants.TXT_WIDTH), this.getWidth());
                             var txtHV = this.getScreenNumericalValue$org_w3c_dom_Element$double(this.getShapeNode(com.mxgraph.io.vsdx.mxVsdxConstants.TXT_HEIGHT), this.getHeight());
                             var txtLocPinXV = this.getScreenNumericalValue$org_w3c_dom_Element$double(this.getShapeNode(com.mxgraph.io.vsdx.mxVsdxConstants.TXT_LOC_PIN_X), 0);
                             var txtLocPinYV = this.getScreenNumericalValue$org_w3c_dom_Element$double(this.getShapeNode(com.mxgraph.io.vsdx.mxVsdxConstants.TXT_LOC_PIN_Y), 0);
                             var txtPinXV = this.getScreenNumericalValue$org_w3c_dom_Element$double(this.getShapeNode(com.mxgraph.io.vsdx.mxVsdxConstants.TXT_PIN_X), 0);
                             var txtPinYV = this.getScreenNumericalValue$org_w3c_dom_Element$double(this.getShapeNode(com.mxgraph.io.vsdx.mxVsdxConstants.TXT_PIN_Y), 0);
-                            var y = (this.getHeight() - (p0.y - pe.y)) / 2 + p0.y - mxOffset.y - (txtPinYV - txtLocPinYV + txtHV / 2);
-                            var x = txtPinXV - txtLocPinXV + txtWV / 2 + (p0.x - mxOffset.x);
+                            var txtAngle = this.getValueAsDouble(this.getShapeNode(com.mxgraph.io.vsdx.mxVsdxConstants.TXT_ANGLE), 0);
+                            // Center of the text block in local coordinates (y up), rotated
+                            // by TxtAngle around its pin (see createLabelSubShape)
+                            var cx = txtPinXV - txtLocPinXV + txtWV / 2;
+                            var cy = txtPinYV - txtLocPinYV + txtHV / 2;
+                            if (txtAngle !== 0 && isFinite(txtAngle)) {
+                                var dx = txtWV / 2 - txtLocPinXV;
+                                var dy = txtHV / 2 - txtLocPinYV;
+                                cx = txtPinXV + dx * Math.cos(txtAngle) - dy * Math.sin(txtAngle);
+                                cy = txtPinYV + dx * Math.sin(txtAngle) + dy * Math.cos(txtAngle);
+                            }
+                            var flipX = '1' == this.getValue(this.getCellElement$java_lang_String(com.mxgraph.io.vsdx.mxVsdxConstants.FLIP_X), '0');
+                            var flipY = '1' == this.getValue(this.getCellElement$java_lang_String(com.mxgraph.io.vsdx.mxVsdxConstants.FLIP_Y), '0');
+                            var rotation = this.getRotation();
+                            var x, y;
+                            if (rotation !== 0 || flipX || flipY) {
+                                // A rotated or flipped 1D shape transforms its local frame, so
+                                // the center is placed with Pin, LocPin, Angle and the flips,
+                                // relative to the begin point (the first routing point)
+                                var lx = (cx - this.getLocPinX()) * (flipX ? -1 : 1);
+                                var ly = (cy - this.getLocPinY()) * (flipY ? -1 : 1);
+                                var angle = -rotation * Math.PI / 180;
+                                var bx = this.getScreenNumericalValue$org_w3c_dom_Element$double(this.getCellElement$java_lang_String(com.mxgraph.io.vsdx.mxVsdxConstants.BEGIN_X), 0);
+                                var by = this.getScreenNumericalValue$org_w3c_dom_Element$double(this.getCellElement$java_lang_String(com.mxgraph.io.vsdx.mxVsdxConstants.BEGIN_Y), 0);
+                                x = p0.x + this.getPinX() + lx * Math.cos(angle) - ly * Math.sin(angle) - bx - mxOffset.x;
+                                y = p0.y - (this.getPinY() + lx * Math.sin(angle) + ly * Math.cos(angle) - by) - mxOffset.y;
+                            }
+                            else {
+                                // The local frame starts at the begin point and its box is
+                                // centered between the end points (lines and connectors)
+                                var pe = points[points.length - 1];
+                                y = (this.getHeight() - (p0.y - pe.y)) / 2 + p0.y - mxOffset.y - cy;
+                                x = cx + (p0.x - mxOffset.x);
+                            }
                 			//FIXME one file has txtPinX/Y values extremely high which cause draw.io to hang
                 			//			<Cell N='TxtPinX' V='-1.651384506429589E199' F='SETATREF(Controls.TextPosition)'/>
                 			//			<Cell N='TxtPinY' V='1.183491078740126E185' F='SETATREF(Controls.TextPosition.Y)'/>
-                            if (Math.abs(x) > 1.0E11)
+                            // Written to also reject NaN
+                            if (!(Math.abs(x) <= 1.0E11 && Math.abs(y) <= 1.0E11))
                                 return null;
-                            return new mxPoint(Math.floor(Math.round(x * 100) / 100), Math.floor(Math.round(y * 100) / 100));
+                            x = Math.floor(Math.round(x * 100) / 100);
+                            y = Math.floor(Math.round(y * 100) / 100);
+                            return codec.transformGroupVector(new mxPoint(x, y), groupTransform);
                         }
                         else {
                             return null;

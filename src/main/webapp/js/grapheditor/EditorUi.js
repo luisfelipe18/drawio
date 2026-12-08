@@ -38,12 +38,6 @@ EditorUi = function(editor, container, lightbox)
 		return bounds;
 	};
 
-	// Faster scrollwheel zoom is possible with CSS transforms
-	if (graph.useCssTransforms)
-	{
-		this.lazyZoomDelay = 0;
-	}
-	
 	// Installs selection state listener
 	this.selectionStateListener = mxUtils.bind(this, function(sender, evt)
 	{
@@ -104,17 +98,35 @@ EditorUi = function(editor, container, lightbox)
 		{
 			try
 			{
-				if (graph.getModel().isEdge(cell))
+				var model = graph.getModel();
+
+				// Edge labels (text or edgeLabel children of edges) only update the
+				// text styles of the edge default so they stay consistent with the
+				// edge's own label and never touch the vertex default (see
+				// pasteCellStyles). Other children of edges, such as symbols, set
+				// the vertex default.
+				var pairs = (typeof cell.style === 'string') ? cell.style.split(';') : [];
+				var isEdgeLabel = model.isVertex(cell) && model.isEdge(model.getParent(cell)) &&
+					(mxUtils.indexOf(pairs, 'text') >= 0 || mxUtils.indexOf(pairs, 'edgeLabel') >= 0);
+
+				if (model.isEdge(cell) || isEdgeLabel)
 				{
-					graph.pasteEdgeStyle = false;
 					edgeStyleIgnored = false;
+
+					if (model.isEdge(cell))
+					{
+						graph.pasteEdgeStyle = false;
+					}
 				}
 				else
 				{
 					vertexStyleIgnored = false;
+					graph.pasteStylesToText = false;
 				}
 
-				var style = graph.getCellStyle(cell, false);
+				// Text styles that edge labels inherit are taken from the edge
+				var style = graph.resolveInheritedLabelStyles(cell,
+					graph.getCellStyle(cell, false));
 				var values = [];
 				var keys = [];
 
@@ -125,30 +137,40 @@ EditorUi = function(editor, container, lightbox)
 				}
 
 				// Resets current style
-				if (graph.getModel().isEdge(cell))
+				if (model.isEdge(cell))
 				{
 					graph.currentEdgeStyle = {};
 				}
-				else
+				else if (!isEdgeLabel)
 				{
 					graph.currentVertexStyle = {}
 				}
-	
+
 				this.fireEvent(new mxEventObject('styleChanged',
-					'keys', keys, 'values', values,
-					'cells', [cell], 'force', true));
-				
+					'keys', keys, 'values', values, 'cells', [cell],
+					'force', true, 'edgeLabel', isEdgeLabel));
+
 				// Blocks update of default style with style changes
 				// and allows change of edge style if default style
 				// was changed using this function via app UI
-				if (graph.getModel().isEdge(cell))
+				if (model.isEdge(cell) || isEdgeLabel)
 				{
-					graph.pasteEdgeStyle = true;
 					edgeStyleIgnored = true;
+
+					if (model.isEdge(cell))
+					{
+						graph.pasteEdgeStyle = true;
+					}
 				}
 				else
 				{
 					vertexStyleIgnored = true;
+
+					// Applies all styles to inserted text cells if the default
+					// style was set from a text cell (see pasteCellStyles)
+					var cellStyle = model.getStyle(cell);
+					graph.pasteStylesToText = typeof cellStyle === 'string' &&
+						mxUtils.indexOf(cellStyle.split(';'), 'text') >= 0;
 				}
 			}
 			catch (e)
@@ -162,6 +184,7 @@ EditorUi = function(editor, container, lightbox)
 			graph.currentEdgeStyle = mxUtils.clone(graph.defaultEdgeStyle);
 			graph.currentVertexStyle = mxUtils.clone(graph.defaultVertexStyle);
 			graph.pasteEdgeStyle = false;
+			graph.pasteStylesToText = false;
 			edgeStyleIgnored = false;
 			vertexStyleIgnored = false;
 			
@@ -171,12 +194,12 @@ EditorUi = function(editor, container, lightbox)
 		
 		graph.addListener('cellsInserted', function(sender, evt)
 		{
-			graph.pasteCellStyles(graph.includeDescendants(evt.getProperty('cells')));
+			ui.pasteNewCellStyles(graph.includeDescendants(evt.getProperty('cells')));
 		});
 		
 		graph.addListener('textInserted', function(sender, evt)
 		{
-			graph.pasteCellStyles(evt.getProperty('cells'));
+			ui.pasteNewCellStyles(evt.getProperty('cells'));
 		});
 		
 		this.createDivs();
@@ -199,7 +222,7 @@ EditorUi = function(editor, container, lightbox)
 		// browser extend a native selection out to document.body, which sits outside the
 		// per-container onselectstart handlers below. The editor never selects the page
 		// chrome, so cancel any selectstart that targets the body/root element.
-		document.addEventListener('selectstart', function(evt)
+		var selectStartHandler = function(evt)
 		{
 			var src = mxEvent.getSource(evt);
 
@@ -207,7 +230,14 @@ EditorUi = function(editor, container, lightbox)
 			{
 				evt.preventDefault();
 			}
-		}, true);
+		};
+
+		document.addEventListener('selectstart', selectStartHandler, true);
+
+		this.destroyFunctions.push(function()
+		{
+			document.removeEventListener('selectstart', selectStartHandler, true);
+		});
 
 		// Disables text selection while not editing and no dialog visible
 		if (this.container == document.body && (!this.editor.chromeless ||
@@ -325,9 +355,12 @@ EditorUi = function(editor, container, lightbox)
 		// Creates hover icons
 		this.hoverIcons = this.createHoverIcons();
 
-		// Creates inline toolbar
-		this.inlineToolbar = (Editor.enableInlineToolbar) ?
-			this.createInlineToolbar() : null;
+		// Creates the inline toolbar unless enableInlineToolbar switches it off
+		// (a switch of the theme without a restart may change the default of
+		// shapes, see Editor.isInlineToolbarEnabled and
+		// Editor.isShapeInlineToolbarEnabled)
+		this.inlineToolbar = (Editor.getInlineToolbarConfig() !== false ||
+			Editor.isInlineToolbarEnabled()) ? this.createInlineToolbar() : null;
 
 		// Zoom Preview
 		this.editor.graph.addListener('zoomPreview', mxUtils.bind(this, function(sender, evt)
@@ -341,11 +374,16 @@ EditorUi = function(editor, container, lightbox)
 			{
 				this.inlineToolbar.hide();
 			}
+
+			this.editor.graph.cellEditor.previewZoom(evt.getProperty('factor'),
+				evt.getProperty('x'), evt.getProperty('y'));
 		}));
 
 		// Zoom Preview Complete
 		this.editor.graph.addListener('zoomPreviewComplete', mxUtils.bind(this, function(sender, evt)
 		{
+			this.editor.graph.cellEditor.previewZoom(null);
+
 			if (this.inlineToolbar != null)
 			{
 				this.inlineToolbar.updateSelection();
@@ -385,53 +423,43 @@ EditorUi = function(editor, container, lightbox)
 			};
 		}
 
-		// Hides inline toolbar when handles are being dragged
-		var vertexHandlerStart = mxVertexHandler.prototype.start;
+		// Hides inline toolbar when handles are being dragged. The handlers
+		// of this graph are changed, as changing the prototypes in each
+		// instance would keep all instances, eg. of presentations.
+		var graphCreateHandler = graph.createHandler;
 
-		mxVertexHandler.prototype.start = function()
+		graph.createHandler = function(state)
 		{
-			if (ui.inlineToolbar != null)
+			var handler = graphCreateHandler.apply(this, arguments);
+
+			if (handler instanceof mxVertexHandler || handler instanceof mxEdgeHandler)
 			{
-				ui.inlineToolbar.hide();
+				var handlerStart = handler.start;
+
+				handler.start = function()
+				{
+					if (ui.inlineToolbar != null)
+					{
+						ui.inlineToolbar.hide();
+					}
+
+					handlerStart.apply(this, arguments);
+				};
+
+				var handlerMouseUp = handler.mouseUp;
+
+				handler.mouseUp = function()
+				{
+					handlerMouseUp.apply(this, arguments);
+
+					if (ui.inlineToolbar != null)
+					{
+						ui.inlineToolbar.updateSelection();
+					}
+				};
 			}
 
-			vertexHandlerStart.apply(this, arguments);
-		};
-
-		var vertexHandlerMouseUp2 = mxVertexHandler.prototype.mouseUp;
-
-		mxVertexHandler.prototype.mouseUp = function()
-		{
-			vertexHandlerMouseUp2.apply(this, arguments);
-
-			if (ui.inlineToolbar != null)
-			{
-				ui.inlineToolbar.updateSelection();
-			}
-		};
-
-		var edgeHandlerStart = mxEdgeHandler.prototype.start;
-
-		mxEdgeHandler.prototype.start = function()
-		{
-			if (ui.inlineToolbar != null)
-			{
-				ui.inlineToolbar.hide();
-			}
-
-			edgeHandlerStart.apply(this, arguments);
-		};
-
-		var edgeHandlerMouseUp2 = mxEdgeHandler.prototype.mouseUp;
-
-		mxEdgeHandler.prototype.mouseUp = function()
-		{
-			edgeHandlerMouseUp2.apply(this, arguments);
-
-			if (ui.inlineToolbar != null)
-			{
-				ui.inlineToolbar.updateSelection();
-			}
+			return handler;
 		};
 
 		// Adds tooltip when mouse is over scrollbars to show space-drag panning option
@@ -463,12 +491,15 @@ EditorUi = function(editor, container, lightbox)
 			// In passive scroll mode, only handle keyboard events when the
 			// graph container or one of its children has focus.  This prevents
 			// the embedded editor from capturing keystrokes meant for the host.
+			// F10 also moves the focus to the top bar from the other controls
+			// of the editor, eg. its toolbar (see focusTopBar).
 			if (Editor.passiveScroll)
 			{
 				var src = mxEvent.getSource(evt);
 
 				if (graph.container == null || (src != graph.container && !graph.container.contains(src) &&
-					!graph.isEditing()))
+					!graph.isEditing() && (evt.keyCode != 121 /* F10 */ ||
+					!mxUtils.isAncestorNode(this.container, src))))
 				{
 					return;
 				}
@@ -482,8 +513,12 @@ EditorUi = function(editor, container, lightbox)
 			{
 				var source = mxEvent.getSource(evt);
 
+				// Space pans the diagram, but controls outside of it, eg. buttons,
+				// keep Space for clicking them
 				if (source.nodeName != 'INPUT' && source.nodeName != 'TEXTAREA' &&
-					source.nodeName != 'SELECT' && !source.isContentEditable)
+					source.nodeName != 'SELECT' && !source.isContentEditable &&
+					(source == document.body || source == document.documentElement ||
+					mxUtils.isAncestorNode(graph.container, source)))
 				{
 					this.spaceDown = true;
 					this.hoverIcons.reset();
@@ -498,12 +533,116 @@ EditorUi = function(editor, container, lightbox)
 			}
 			else if (!mxEvent.isConsumed(evt) && evt.keyCode == 27 /* Escape */)
 			{
-				this.hideDialog(null, true);
+				// Closes closable tooltips (eg. template preview) before dialogs
+				if (this.sidebar != null && this.sidebar.tooltip != null &&
+					this.sidebar.tooltip.style.display != 'none' &&
+					this.sidebar.tooltipCloseImage != null &&
+					this.sidebar.tooltipCloseImage.style.display != 'none')
+				{
+					this.sidebar.hideTooltip();
+					mxEvent.consume(evt);
+				}
+				else if (this.dialog != null)
+				{
+					this.hideDialog(null, true);
+				}
+				// Returns the focus to the diagram from other parts of the user
+				// interface, eg. after Escape closed a menu (see mxPopupMenu.keyDown),
+				// and closes the window with the focus, eg. Layers, except from text
+				// areas, eg. a comment that is being written
+				else if (graph.container != null && graph.container.style.visibility != 'hidden' &&
+					!mxUtils.isAncestorNode(graph.container, document.activeElement))
+				{
+					var wnd = this.getToolWindow(document.activeElement);
+
+					if (wnd != null && wnd.window.isClosable() &&
+						document.activeElement.nodeName != 'TEXTAREA' &&
+						!document.activeElement.isContentEditable)
+					{
+						wnd.window.close(evt);
+					}
+
+					graph.container.focus();
+				}
+			}
+			// F10 moves the focus to the top bar, the convention of menu bars
+			// (Shift+F10 opens the context menu), not over a dialog or another
+			// modal element, eg. a presentation, whose keys stay in it (see
+			// focusTopBar)
+			else if (!mxEvent.isConsumed(evt) && evt.keyCode == 121 /* F10 */ && this.dialog == null &&
+				!mxEvent.isShiftDown(evt) && !mxEvent.isControlDown(evt) && !mxEvent.isMetaDown(evt) &&
+				!mxEvent.isAltDown(evt) && this.focusTopBar())
+			{
+				mxEvent.consume(evt);
+			}
+			// Tab and Shift+Tab follow the reading order of the user interface,
+			// not the order of the DOM (see getTabStops, onKeyDown for the diagram)
+			else if (!mxEvent.isConsumed(evt) && evt.keyCode == 9 /* Tab */ && this.dialog == null &&
+				!mxEvent.isControlDown(evt) && !mxEvent.isMetaDown(evt) && !mxEvent.isAltDown(evt) &&
+				this.moveTabFocus(mxEvent.isShiftDown(evt), mxUtils.bind(this, function()
+				{
+					var start = this.getTabStart();
+
+					// Leaves Tab to the browser at the ends of the order in a frame
+					if (this.isTabOrderEnd(start, mxEvent.isShiftDown(evt)))
+					{
+						this.focusFrameExit(mxEvent.isShiftDown(evt));
+
+						return false;
+					}
+
+					return this.focusAdjacentTabStop(start, mxEvent.isShiftDown(evt));
+				})))
+			{
+				mxEvent.consume(evt);
+			}
+			// Shift+arrow keys move the focus between the controls outside of the
+			// diagram, where they move and select cells (see focusTabStopInDirection,
+			// isArrowKeyEvent), also on from the focus that a closed menu restored
+			// (see getKeySource), and arrow keys without Shift outside of areas that
+			// scroll, where they are left to the browser (see isInScrollArea)
+			else if (!mxEvent.isConsumed(evt) && evt.keyCode >= 37 && evt.keyCode <= 40 &&
+				!mxEvent.isControlDown(evt) && !mxEvent.isMetaDown(evt) &&
+				!mxEvent.isAltDown(evt) && !this.isArrowKeyEvent(this.getKeySource(evt), evt) &&
+				!mxUtils.isAncestorNode(graph.container, this.getKeySource(evt)) &&
+				(mxEvent.isShiftDown(evt) || !this.isInScrollArea(this.getKeySource(evt))) &&
+				this.focusTabStopInDirection(this.getKeySource(evt), evt.keyCode))
+			{
+				mxEvent.consume(evt);
 			}
 		});
-	   	
+
 		mxEvent.addListener(document, 'keydown', this.keydownHandler);
-		
+		this.installEllipsisTitles();
+
+		// Tab continues from the last click, also if it did not move the focus,
+		// eg. on a toolbar button, until another key is pressed (see getTabStart)
+		this.tabStartHandler = mxUtils.bind(this, function(evt)
+		{
+			if (evt.type == 'keydown')
+			{
+				if (mxUtils.indexOf(['Tab', 'Shift', 'Control', 'Alt', 'Meta'], evt.key) < 0)
+				{
+					this.tabStart = null;
+					this.tabHistory = null;
+					this.tabEndOfDiagram = false;
+				}
+			}
+			else
+			{
+				this.tabStart = mxEvent.getSource(evt);
+				this.tabHistory = null;
+				this.tabEndOfDiagram = false;
+			}
+		});
+
+		this.tabStartEvents = [(window.PointerEvent != null) ? 'pointerdown' : 'mousedown', 'keydown'];
+
+		for (var i = 0; i < this.tabStartEvents.length; i++)
+		{
+			document.addEventListener(this.tabStartEvents[i], this.tabStartHandler, true);
+		}
+
 		this.keyupHandler = mxUtils.bind(this, function(evt)
 		{
 			if (graph.container != null)
@@ -516,6 +655,21 @@ EditorUi = function(editor, container, lightbox)
 		});
 	
 		mxEvent.addListener(document, 'keyup', this.keyupHandler);
+
+		// Blocks pinch gestures outside of the diagram which show
+		// the tab overview in Safari on macOS (pinch gestures in
+		// the diagram are handled in mxEvent.addMouseWheelListener)
+		// if the UI owns the page (eg. not for viewer lightboxes)
+		if (mxClient.IS_SF && !mxClient.IS_TOUCH && container == null)
+		{
+			this.pinchGestureHandler = function(evt)
+			{
+				evt.preventDefault();
+			};
+
+			mxEvent.addListener(document, 'gesturestart', this.pinchGestureHandler);
+			mxEvent.addListener(document, 'gesturechange', this.pinchGestureHandler);
+		}
 	    
 	    // Forces panning for middle and right mouse buttons
 		var panningHandlerIsForcePanningEvent = graph.panningHandler.isForcePanningEvent;
@@ -635,6 +789,7 @@ EditorUi = function(editor, container, lightbox)
 		this.addListener('languageChanged', mxUtils.bind(this, function()
 		{
 			this.destroyWindows(true);
+			this.rebuildPanels();
 			this.descriptorChanged();
 			this.updateStatusAgain();
 			updateToolbar();
@@ -643,6 +798,11 @@ EditorUi = function(editor, container, lightbox)
 		this.addListener('currentThemeChanged', hideToolbarElements);
 		mxEvent.addListener(window, 'resize', hideToolbarElements);
 		hideToolbarElements();
+
+		this.destroyFunctions.push(function()
+		{
+			mxEvent.removeListener(window, 'resize', hideToolbarElements);
+		});
 
 		// Blocks popup menu on touch devices when dialogs are showing
 		graph.isTouchPopupMenuEnabled = function()
@@ -773,10 +933,17 @@ EditorUi = function(editor, container, lightbox)
 		}
 		
 		// Hides context menu
-		mxEvent.addGestureListeners(document, mxUtils.bind(this, function(evt)
+		var hideMenuHandler = function(evt)
 		{
 			graph.popupMenuHandler.hideMenu();
-		}));
+		};
+
+		mxEvent.addGestureListeners(document, hideMenuHandler);
+
+		this.destroyFunctions.push(function()
+		{
+			mxEvent.removeGestureListeners(document, hideMenuHandler);
+		});
 	
 	    // Create handler for key events
 		this.keyHandler = this.createKeyHandler(editor);
@@ -804,10 +971,12 @@ EditorUi = function(editor, container, lightbox)
 				}, 0);
 			}
 			
-			graph.pasteCellStyles(cells);
+			ui.pasteNewCellStyles(cells);
 		});
 
-		// Shows current edge style and shape in toolbar
+		// Shows current edge style and shape in toolbar. The images are computed
+		// lazily as the first update may come before the first styleChanged event
+		// and Format.js is not available in the viewer (lightbox without toolbar)
 		var edgeStyleImage = null;
 		var edgeShapeImage = null;
 
@@ -841,12 +1010,22 @@ EditorUi = function(editor, container, lightbox)
 				{
 					if (this.toolbar.edgeStyleMenu != null)
 					{
+						if (edgeStyleImage == null)
+						{
+							edgeStyleImage = this.getImageForEdgeStyle(graph.currentEdgeStyle);
+						}
+
 						this.toolbar.edgeStyleMenu.style.backgroundImage =
 							'url(' + edgeStyleImage + ')';
 					}
 
 					if (this.toolbar.edgeShapeMenu != null)
 					{
+						if (edgeShapeImage == null)
+						{
+							edgeShapeImage = this.getImageForEdgeShape(graph.currentEdgeStyle);
+						}
+
 						this.toolbar.edgeShapeMenu.style.backgroundImage ='url(' + edgeShapeImage + ')';
 					}
 				}
@@ -866,7 +1045,28 @@ EditorUi = function(editor, container, lightbox)
 				graph.copyCellStyles(evt.getProperty('cells'),
 					evt.getProperty('keys'), evt.getProperty('values'),
 					graph.currentVertexStyle, graph.currentEdgeStyle,
-					vertexStyleIgnored, edgeStyleIgnored);
+					vertexStyleIgnored, edgeStyleIgnored, evt.getProperty('edgeLabel'),
+					force);
+
+				// A font color written into the current vertex style of a named
+				// theme with textDefault (Teal or Navy of Simple) ends the default
+				// font color of new text, also if it is the font color of the theme:
+				// a picked font color stays (pasteTextDefaultFontColor). Undo and redo
+				// of the theme keep it, as they swap the marker with the current
+				// styles (Format.CurrentStyleChange). Fusion has its own listener
+				// (installSimpleCalm in SimpleCalm.js)
+				var keys = evt.getProperty('keys');
+				var values = evt.getProperty('values');
+				var index = (keys != null) ? mxUtils.indexOf(keys, mxConstants.STYLE_FONTCOLOR) : -1;
+				var current = graph.currentVertexStyle;
+
+				if (index >= 0 && values != null && current != null &&
+					graph.textDefaultVertexStyle === current &&
+					current[mxConstants.STYLE_FONTCOLOR] == values[index])
+				{
+					graph.textDefaultVertexStyle = null;
+					graph.textDefaultFontColor = null;
+				}
 			}
 
 			if (this.toolbar != null)
@@ -1077,8 +1277,8 @@ EditorUi = function(editor, container, lightbox)
 	 {
 		 var bytes = fread(d, 4);
 		 
-		 return bytes.charCodeAt(3) + (bytes.charCodeAt(2) << 8) +
-			 (bytes.charCodeAt(1) << 16) + (bytes.charCodeAt(0) << 24);
+		 return (bytes.charCodeAt(3) + (bytes.charCodeAt(2) << 8) +
+			 (bytes.charCodeAt(1) << 16) + (bytes.charCodeAt(0) << 24)) >>> 0;
 	 };
 	 
 	 // Checks signature
@@ -1120,7 +1320,7 @@ EditorUi = function(editor, container, lightbox)
 			 }
 		 }
 		 
-		 value = fread(f,n);
+		 var value = fread(f,n);
 		 fread(f,4);
 		 
 		 if (type == 'IEND')
@@ -1187,6 +1387,108 @@ EditorUi.prototype.hsplitClickEnabled = false;
 EditorUi.prototype.updateDefaultStyle = false;
 
 /**
+ * Applies the current default styles to the given new cells: inserted cells
+ * (cellsInserted), typed text (textInserted) and connections with the cells
+ * they insert. Only the keys the cells do not set are written (see
+ * Graph.pasteCellStyles). The optional target is the graph of the cells if
+ * they are not in the diagram (the clones of a drag preview of the sidebar),
+ * which gets the default styles of the diagram. New free text gets the
+ * default font color of a named theme with textDefault
+ * (pasteTextDefaultFontColor).
+ */
+EditorUi.prototype.pasteNewCellStyles = function(cells, target)
+{
+	var graph = this.editor.graph;
+
+	this.pasteTextDefaultFontColor(cells, target, function()
+	{
+		if (target != null)
+		{
+			target.pasteCellStyles(cells, graph.currentVertexStyle, graph.currentEdgeStyle,
+				null, graph.pasteEdgeStyle, graph.pasteStylesToText);
+		}
+		else
+		{
+			graph.pasteCellStyles(cells);
+		}
+	});
+};
+
+/**
+ * Runs fn, which pastes the current styles to the given new cells, and then
+ * gives the new free text without a font color of its own the default font
+ * color while the current vertex style is that of a named theme with
+ * textDefault (Teal and Navy, whose light font is for their dark fills;
+ * graph.textDefaultVertexStyle, kept by identity, see
+ * DiagramStylePanel.applyNamedGraphStyle) with the font color of the theme
+ * (graph.textDefaultFontColor: a font color picked since with
+ * updateDefaultStyle stays, and a pick of any font color drops the marker,
+ * see the listener of styleChanged), as the text of the page got it:
+ * pasteNewCellStyles and the shapes of the shape picker. The optional target
+ * is the graph of the cells if they are not in the diagram. Fusion has its
+ * own (pasteTextDefaultStyles in SimpleCalm.js).
+ */
+EditorUi.prototype.pasteTextDefaultFontColor = function(cells, target, fn)
+{
+	var graph = this.editor.graph;
+	var current = graph.currentVertexStyle;
+	var g = (target != null) ? target : graph;
+	var texts = [];
+
+	if (current != null && graph.textDefaultVertexStyle === current &&
+		current[mxConstants.STYLE_FONTCOLOR] != null &&
+		current[mxConstants.STYLE_FONTCOLOR] == graph.textDefaultFontColor &&
+		typeof g.isFreeTextCell === 'function')
+	{
+		for (var i = 0; i < cells.length; i++)
+		{
+			if (g.isFreeTextCell(cells[i]) && !/(^|;)fontColor=/.test(g.model.getStyle(cells[i])))
+			{
+				texts.push(cells[i]);
+			}
+		}
+	}
+
+	if (texts.length > 0)
+	{
+		g.model.beginUpdate();
+	}
+
+	try
+	{
+		fn();
+
+		for (var i = 0; i < texts.length; i++)
+		{
+			var style = g.model.getStyle(texts[i]);
+			var match = /(?:^|;)fontColor=([^;]*)/.exec(style);
+
+			if (match != null && match[1] == current[mxConstants.STYLE_FONTCOLOR])
+			{
+				g.model.setStyle(texts[i], mxUtils.setStyle(style,
+					mxConstants.STYLE_FONTCOLOR, 'default'));
+			}
+		}
+	}
+	finally
+	{
+		if (texts.length > 0)
+		{
+			g.model.endUpdate();
+		}
+	}
+};
+
+/**
+ * Hook for the cell that a shape picker without a callback has just added to
+ * the diagram with addCell (the double-click picker, its search and Insert >
+ * Shape...), inside the model update of the insert. addCell fires no
+ * cellsInserted, so the cell does not get pasteNewCellStyles. This
+ * implementation does nothing.
+ */
+EditorUi.prototype.shapePickerCellAdded = function(cell) { };
+
+/**
  * Whether the default styles should be updated when styles are changed. Default is true.
  */
 EditorUi.prototype.spaceDown = false;
@@ -1209,8 +1511,12 @@ EditorUi.prototype.init = function()
 		{
 			this.installShapePicker();
 		}
+
+		this.installLineMarkerMenu();
 		
 		// Hides tooltips and connection points when scrolling
+		var pageBreaksUpdate = null;
+
 		mxEvent.addListener(graph.container, 'scroll', mxUtils.bind(this, function()
 		{
 			graph.tooltipHandler.hide();
@@ -1218,6 +1524,25 @@ EditorUi.prototype.init = function()
 			if (graph.connectionHandler != null && graph.connectionHandler.constraintHandler != null)
 			{
 				graph.connectionHandler.constraintHandler.reset();
+			}
+
+			// Redraws the clipped page breaks if the visible area is no
+			// longer within the area covered by the last update
+			if (graph.pageBreakCoverage != null && pageBreaksUpdate == null)
+			{
+				var b = graph.pageBreakCoverage;
+				var c = graph.container;
+
+				if (c.scrollLeft < b.x || c.scrollTop < b.y ||
+					c.scrollLeft + c.clientWidth > b.x + b.width ||
+					c.scrollTop + c.clientHeight > b.y + b.height)
+				{
+					pageBreaksUpdate = window.requestAnimationFrame(function()
+					{
+						pageBreaksUpdate = null;
+						graph.updatePageBreaks(graph.pageBreaksVisible, 0, 0);
+					});
+				}
 			}
 		}));
 		
@@ -1239,10 +1564,39 @@ EditorUi.prototype.init = function()
 			this.onKeyPress(evt);
 		}));
 
+		// Shows a focus ring if the diagram gets the focus from another control
+		// with the keyboard (eg. Tab) until the next click or until a selected
+		// cell takes the focus (the typing shim shows the cell handles instead)
+		mxEvent.addListener(graph.container, 'focus', function(evt)
+		{
+			try
+			{
+				if (document.activeElement == graph.container && evt.relatedTarget != null &&
+					!mxUtils.isAncestorNode(graph.container, evt.relatedTarget) &&
+					graph.container.matches(':focus-visible'))
+				{
+					graph.container.classList.add('geFocusVisible');
+				}
+			}
+			catch (e)
+			{
+				// ignores unsupported :focus-visible
+			}
+		});
+
+		var removeFocusRing = function()
+		{
+			graph.container.classList.remove('geFocusVisible');
+		};
+
+		mxEvent.addListener(graph.container, 'blur', removeFocusRing);
+		mxEvent.addGestureListeners(graph.container, removeFocusRing);
+
 		// Hidden textarea that captures keyboard input (including IME) when a
 		// cell is selected but not being edited. This ensures the OS engages
 		// IME from the very first keystroke on CJK and other input methods.
 		this.installTypingShim();
+		this.installScreenReaderSupport();
 
 		// Updates action states
 		this.addUndoListener();
@@ -1307,7 +1661,8 @@ EditorUi.prototype.getSelectionState = function()
 {
 	if (this.selectionState == null)
 	{
-		this.selectionState = this.createSelectionState();
+		this.selectionState = this.editor.graph.cacheLockedStates(
+			mxUtils.bind(this, this.createSelectionState));
 	}
 	
 	return this.selectionState;
@@ -1338,7 +1693,9 @@ EditorUi.prototype.createSelectionState = function()
 
 	if (Editor.enableCustomProperties)
 	{
-		result.customProperties = {};
+		// Null prototype: keyed by property names taken from the customProperties
+		// attribute of a user object, and later deleted from during intersection
+		result.customProperties = Object.create(null);
 		var vertices = result.vertices;
 		var edges = result.edges;
 		
@@ -1413,7 +1770,9 @@ EditorUi.prototype.findCommonProperties = function(cell, properties, addAll, sst
 		if (!state.shape.commonCustomPropAdded)
 		{
 			state.shape.commonCustomPropAdded = true;
-			state.shape.customProperties = state.shape.customProperties || [];
+
+			// Copies the array of the shape prototype which is shared by all instances
+			state.shape.customProperties = (state.shape.customProperties || []).slice();
 			
 			// Adds custom colors from stencils
 			if (state.shape != null && state.shape.stencil != null &&
@@ -1431,7 +1790,8 @@ EditorUi.prototype.findCommonProperties = function(cell, properties, addAll, sst
 					{
 						var name = nodes[i].getAttribute('color');
 
-						if (!mxUtils.isValidColor(name) && !handledKeys[name] &&
+						// A node without a color attribute defines no custom property
+						if (name != null && !mxUtils.isValidColor(name) && !handledKeys[name] &&
 							name != 'fill' && name != 'stroke' && name != 'font')
 						{
 							handledKeys[name] = true;
@@ -1698,6 +2058,18 @@ EditorUi.prototype.removeUserDefinedDarkColors = function(cells, includeLabels, 
 	cells = (cells != null) ? cells : graph.getSelectionCells();
 	var keys = Graph.colorStyles;
 
+	// Label colors in styles follow the labels option like
+	// the colors in HTML labels below
+	if (!includeLabels)
+	{
+		keys = keys.filter(function(key)
+		{
+			return key != mxConstants.STYLE_FONTCOLOR &&
+				key != mxConstants.STYLE_LABEL_BORDERCOLOR &&
+				key != mxConstants.STYLE_LABEL_BACKGROUNDCOLOR;
+		});
+	}
+
 	// Element for parsing HTML labels and implementing dark mode colors
 	var tempDiv = document.createElement('div');
 	
@@ -1787,7 +2159,7 @@ EditorUi.prototype.updateSelectionStateForCell = function(result, cell, cells, i
 	
 	if (graph.getModel().isVertex(cell))
 	{
-		result.connections = graph.model.getEdgeCount(cell) > 0;
+		result.connections = result.connections || graph.model.getEdgeCount(cell) > 0;
 		result.unlocked = result.unlocked && !graph.isCellLocked(cell);
 		result.resizable = result.resizable && graph.isCellResizable(cell);
 		result.rotatable = result.rotatable && graph.isCellRotatable(cell);
@@ -1896,6 +2268,255 @@ EditorUi.prototype.updateSelectionStateForCell = function(result, cell, cells, i
 };
 
 /**
+ * Returns true if the given cells can show the fine-tuning of their flow
+ * animation (the flow rows of the Format panel and of More in every theme):
+ * one or more connectors that are not locked and that all have the
+ * animation on.
+ */
+EditorUi.prototype.isFlowAnimationCells = function(cells)
+{
+	var graph = this.editor.graph;
+	var result = cells != null && cells.length > 0;
+
+	for (var i = 0; result && i < cells.length; i++)
+	{
+		result = graph.model.isEdge(cells[i]) && !graph.isCellLocked(cells[i]) &&
+			mxUtils.getValue(graph.getCurrentCellStyle(cells[i]), 'flowAnimation', '0') == '1';
+	}
+
+	return result;
+};
+
+/**
+ * Returns the values and the changes of the flow animation of the given
+ * connectors, which the flow rows of the Format panel and of More show in
+ * every theme with the rules of the flow rows of Fusion: the type (off,
+ * dash, dot or ring), the speed as a step from -2 (four times slower) to 2
+ * (four times faster than the default duration of the type), the direction
+ * (normal, reverse or alternate), the repeat of dots and rings ('1' for
+ * loop, '0' for once), their count and their size. A value that differs
+ * between the connectors is null, but the speed and the size, which are
+ * those of the first connector (hasSize checks the size of each). Each set
+ * function changes the keys of the flow animation (flowAnimation,
+ * flowAnimationType, flowAnimationDuration, flowAnimationDirection,
+ * flowAnimationLoop, flowAnimationCount and flowAnimationSize) of each
+ * connector that can be changed in one edit, defaults left out, and fires
+ * styleChanged.
+ */
+EditorUi.prototype.createFlowAnimationModel = function(cells)
+{
+	var ui = this;
+	var graph = this.editor.graph;
+
+	var getTypeKey = function(style)
+	{
+		var type = mxUtils.getValue(style, 'flowAnimationType', 'dash');
+
+		return (type == 'dot' || type == 'ring') ? type : 'dash';
+	};
+
+	var getType = function(style)
+	{
+		return (mxUtils.getValue(style, 'flowAnimation', '0') != '1') ? 'off' : getTypeKey(style);
+	};
+
+	// Default duration of a type (see Editor.commonEdgeProperties)
+	var getDefaultDuration = function(type)
+	{
+		return (type == 'dot' || type == 'ring') ? Graph.defaultFlowRingDuration : 500;
+	};
+
+	// The speed as a step: the duration is the default of the type times 2^-step
+	var getStep = function(style)
+	{
+		var duration = parseFloat(mxUtils.getValue(style, 'flowAnimationDuration', NaN));
+
+		return (isFinite(duration) && duration > 0) ? -Math.log(duration /
+			getDefaultDuration(getTypeKey(style))) / Math.LN2 : 0;
+	};
+
+	var getSize = function(style)
+	{
+		var size = parseFloat(mxUtils.getValue(style, 'flowAnimationSize', NaN));
+		var sw = mxUtils.getNumber(style, mxConstants.STYLE_STROKEWIDTH, 1);
+		sw = (isFinite(sw)) ? sw : 1;
+
+		return (isFinite(size) && size >= 0) ? size : ((getTypeKey(style) == 'dot') ?
+			Math.max(Graph.defaultFlowDotSize, 3 * sw) :
+			Math.max(Graph.defaultFlowRingSize, 4 * sw));
+	};
+
+	// The value of all connectors or null if they differ
+	var common = function(fn)
+	{
+		var result = null;
+
+		for (var i = 0; i < cells.length; i++)
+		{
+			var value = fn(graph.getCurrentCellStyle(cells[i]));
+
+			if (i > 0 && value !== result)
+			{
+				return null;
+			}
+
+			result = value;
+		}
+
+		return result;
+	};
+
+	var first = function(fn)
+	{
+		return (cells.length > 0) ? fn(graph.getCurrentCellStyle(cells[0])) : null;
+	};
+
+	// One edit with the keys that fn returns for each connector
+	var edit = function(fn)
+	{
+		graph.stopEditing(false);
+		graph.getModel().beginUpdate();
+
+		try
+		{
+			var edges = graph.getEditableCells(cells);
+			var keys = [];
+			var values = [];
+
+			for (var i = 0; i < edges.length; i++)
+			{
+				var change = fn(graph.getCurrentCellStyle(edges[i]));
+
+				for (var key in change)
+				{
+					graph.setCellStyles(key, change[key], [edges[i]]);
+
+					if (i == 0)
+					{
+						keys.push(key);
+						values.push(change[key]);
+					}
+				}
+			}
+
+			ui.fireEvent(new mxEventObject('styleChanged', 'keys', keys,
+				'values', values, 'cells', edges));
+		}
+		finally
+		{
+			graph.getModel().endUpdate();
+		}
+	};
+
+	return {
+		getType: function()
+		{
+			return common(getType);
+		},
+		getSpeed: function()
+		{
+			return first(getStep);
+		},
+		getDirection: function()
+		{
+			return common(function(style)
+			{
+				return mxUtils.getValue(style, 'flowAnimationDirection', 'normal');
+			});
+		},
+		getLoop: function()
+		{
+			return common(function(style)
+			{
+				return (mxUtils.getValue(style, 'flowAnimationLoop', '1') == '0') ? '0' : '1';
+			});
+		},
+		getCount: function()
+		{
+			return common(function(style)
+			{
+				return String(parseInt(mxUtils.getValue(style, 'flowAnimationCount', 1)));
+			});
+		},
+		getSize: function()
+		{
+			return first(getSize);
+		},
+		// True if each connector has the given size, so a size that only the
+		// first one has applies to the others (Codex's review of #1679)
+		hasSize: function(value)
+		{
+			return common(getSize) === value;
+		},
+		// Off ends the animation; a type keeps the speed of each connector
+		setType: function(type)
+		{
+			edit(function(style)
+			{
+				if (type == 'off')
+				{
+					return {flowAnimation: '0'};
+				}
+				else
+				{
+					var step = getStep(style);
+					var change = {flowAnimation: '1', flowAnimationType: (type == 'dash') ? null : type};
+
+					if (mxUtils.getValue(style, 'flowAnimationDuration', null) != null)
+					{
+						change.flowAnimationDuration = (step == 0) ? null :
+							Math.round(getDefaultDuration(type) * Math.pow(2, -step));
+					}
+
+					return change;
+				}
+			});
+		},
+		// The duration of each connector from the default of its own type
+		setSpeed: function(step)
+		{
+			edit(function(style)
+			{
+				return {flowAnimationDuration: (step == 0) ? null :
+					Math.round(getDefaultDuration(getTypeKey(style)) * Math.pow(2, -step))};
+			});
+		},
+		setDirection: function(value)
+		{
+			edit(function()
+			{
+				return {flowAnimationDirection: (value == 'normal') ? null : value};
+			});
+		},
+		setLoop: function(value)
+		{
+			edit(function()
+			{
+				return {flowAnimationLoop: (value == '1') ? null : '0'};
+			});
+		},
+		setCount: function(value)
+		{
+			value = Math.max(1, Math.min(Graph.maxFlowRingCount, Math.round(value)));
+
+			edit(function()
+			{
+				return {flowAnimationCount: (value == 1) ? null : String(value)};
+			});
+		},
+		setSize: function(value)
+		{
+			value = Math.max(0, Math.min(Graph.maxFlowRingSize, value));
+
+			edit(function()
+			{
+				return {flowAnimationSize: value};
+			});
+		}
+	};
+};
+
+/**
  * Returns true if the given event should start editing. This implementation returns true.
  */
 EditorUi.prototype.installShapePicker = function()
@@ -1939,6 +2560,14 @@ EditorUi.prototype.installShapePicker = function()
 	{
 		if (this.isEnabled())
 		{
+			// Offers a shape to connect when double clicking an unconnected edge
+			// terminal (edge line or an orthogonal/elbow terminal handle, which
+			// routes here; straight-edge handles are handled via the edge handler)
+			var terminal = (cell != null && ui.sidebar != null && !mxEvent.isShiftDown(evt) &&
+				!graph.isCellLocked(cell) && graph.getLockedGroupAncestor(
+				graph.model.getParent(cell)) == null) ?
+				ui.getDoubleClickTerminalForEvent(evt, cell) : null;
+
 			if (cell == null && ui.sidebar != null && !mxEvent.isShiftDown(evt) &&
 				!graph.isCellLocked(graph.getDefaultParent()))
 			{
@@ -1951,6 +2580,16 @@ EditorUi.prototype.installShapePicker = function()
 					ui.showShapePicker(pt.x, pt.y);
 				}), 30);
 			}
+			else if (terminal != null)
+			{
+				mxEvent.consume(evt);
+
+				// Asynchronous to avoid direct insert after double tap
+				window.setTimeout(mxUtils.bind(this, function()
+				{
+					ui.showShapePickerForEdgeTerminal(cell, terminal.source, terminal.point);
+				}), 30);
+			}
 			else
 			{
 				graphDblClick.apply(this, arguments);
@@ -1958,10 +2597,45 @@ EditorUi.prototype.installShapePicker = function()
 		}
 	};
 
+	// Shows the shape picker for double click on a straight-edge terminal handle
+	// (fired by mxEdgeHandler.removePoint for unconnected terminals)
+	graph.addListener('doubleClickEdgeTerminal', mxUtils.bind(this, function(sender, evt)
+	{
+		var cell = evt.getProperty('cell');
+		var point = evt.getProperty('point');
+
+		if (cell != null && point != null && !graph.isCellLocked(cell) &&
+			graph.getLockedGroupAncestor(graph.model.getParent(cell)) == null)
+		{
+			var source = evt.getProperty('source');
+
+			// Asynchronous to avoid direct insert after double tap
+			window.setTimeout(mxUtils.bind(this, function()
+			{
+				ui.showShapePickerForEdgeTerminal(cell, source, point);
+			}), 30);
+		}
+	}));
+
 	if (this.hoverIcons != null)
 	{
+		// Shows the shape picker after hovering an arrow
+		var thread = null;
+
+		var cancelHoverPicker = function()
+		{
+			if (thread != null)
+			{
+				window.clearTimeout(thread);
+				thread = null;
+			}
+		};
+
 		this.hoverIcons.addListener('reset', mxUtils.bind(this, function()
 		{
+			// Removed arrows fire no mouseleave
+			cancelHoverPicker();
+
 			if (this.hoverIcons.shapePickerHoverDiv != null)
 			{
 				this.hoverIcons.shapePickerHoverDiv = null;
@@ -1972,6 +2646,9 @@ EditorUi.prototype.installShapePicker = function()
 		
 		this.hoverIcons.drag = function()
 		{
+			// Not all browsers fire mouseleave for the arrow that is hidden
+			// on mouse down, and the picker would replace the one of the click
+			cancelHoverPicker();
 			ui.hideShapePicker();
 			hoverIconsDrag.apply(this, arguments);
 		};
@@ -1981,8 +2658,14 @@ EditorUi.prototype.installShapePicker = function()
 		this.hoverIcons.execute = function(state, dir, me)
 		{
 			var evt = me.getEvent();
-			
-			if (!this.graph.isCloneEvent(evt) && !mxEvent.isShiftDown(evt))
+
+			// Nothing for arrows shown before the icons were suspended (eg. a
+			// locked diagram, see HoverIcons.execute)
+			if (this.isSuspended())
+			{
+				this.reset();
+			}
+			else if (!this.graph.isCloneEvent(evt) && !mxEvent.isShiftDown(evt))
 			{
 				this.graph.connectVertex(state.cell, dir, this.graph.defaultEdgeLength, evt, null, null, mxUtils.bind(this, function(x, y, execute)
 				{
@@ -1992,7 +2675,7 @@ EditorUi.prototype.installShapePicker = function()
 					
 					while (temp != null && graph.model.isVertex(temp) && geo != null && geo.relative)
 					{
-						cell = temp;
+						var cell = temp;
 						temp = graph.model.getParent(cell)
 						geo = graph.getCellGeometry(temp);
 					}
@@ -2022,20 +2705,23 @@ EditorUi.prototype.installShapePicker = function()
 			}
 		};
 
-		var thread = null;
-
 		this.hoverIcons.addListener('focus', mxUtils.bind(this, function(sender, evt)
 		{
-			if (thread != null)
-			{
-				window.clearTimeout(thread);
-			}
+			cancelHoverPicker();
 
 			thread = window.setTimeout(mxUtils.bind(this, function()
 			{
+				thread = null;
 				var arrow = evt.getProperty('arrow');
 				var dir = evt.getProperty('direction');
 				var mouseEvent = evt.getProperty('event');
+
+				// Hidden or removed arrows have no position for the picker
+				if (arrow.parentNode == null || arrow.style.display == 'none' ||
+					this.hoverIcons.currentState == null)
+				{
+					return;
+				}
 
 				var rect = arrow.getBoundingClientRect();
 				var offset = mxUtils.getOffset(graph.container);
@@ -2048,18 +2734,16 @@ EditorUi.prototype.installShapePicker = function()
 				{
 					if (cell != null)
 					{
-						graph.connectVertex(temp, dir, graph.defaultEdgeLength, mouseEvent, true, false, function(x, y, execute)
+						graph.connectVertex(temp, dir, graph.defaultEdgeLength,
+							mouseEvent, true, false, null, function(cells)
 						{
-							execute(cell);
-								
+							graph.selectCellsForConnectVertex(cells);
+
 							if (ui.hoverIcons != null)
 							{
 								ui.hoverIcons.update(graph.view.getState(cell));
 							}
-						}, function(cells)
-						{
-							graph.selectCellsForConnectVertex(cells);
-						}, mouseEvent, this.hoverIcons);
+						}, cell);
 					}
 				}), dir, true);
 
@@ -2082,13 +2766,7 @@ EditorUi.prototype.installShapePicker = function()
 			}), Editor.shapePickerHoverDelay);
 		}));
 
-		this.hoverIcons.addListener('blur', mxUtils.bind(this, function(sender, evt)
-		{
-			if (thread != null)
-			{
-				window.clearTimeout(thread);
-			}
-		}));
+		this.hoverIcons.addListener('blur', cancelHoverPicker);
 	}
 
 	// Shows shape picker when connect handle is clicked (not dragged)
@@ -2114,7 +2792,9 @@ EditorUi.prototype.installShapePicker = function()
 			var state = graph.connectHandleClickState;
 			graph.connectHandleClickState = null;
 
-			if (state != null && !connectHandleDragged)
+			// Not if the graph was disabled between the press and the release
+			// (eg. a locked diagram, jgraph/drawio#5865)
+			if (state != null && !connectHandleDragged && graph.isEnabled())
 			{
 				var evt = me.getEvent();
 
@@ -2162,6 +2842,115 @@ EditorUi.prototype.installShapePicker = function()
 };
 
 /**
+ * Returns {point, source} for an unconnected terminal of the given edge cell
+ * that is within tolerance of the given double click event, otherwise null.
+ * The point is in absolute (scaled) coordinates as used by the shape picker.
+ */
+EditorUi.prototype.getDoubleClickTerminalForEvent = function(evt, cell)
+{
+	var graph = this.editor.graph;
+
+	if (evt != null && cell != null && graph.model.isEdge(cell))
+	{
+		var state = graph.view.getState(cell);
+
+		if (state != null && state.absolutePoints != null &&
+			state.absolutePoints.length >= 2)
+		{
+			var pt = mxUtils.convertPoint(graph.container,
+				mxEvent.getClientX(evt), mxEvent.getClientY(evt));
+			var tol = graph.tolerance + mxConstants.HANDLE_SIZE;
+
+			for (var i = 0; i < 2; i++)
+			{
+				var source = (i == 0);
+
+				if (graph.model.getTerminal(cell, source) == null)
+				{
+					var abs = state.absolutePoints[source ? 0 :
+						state.absolutePoints.length - 1];
+
+					if (abs != null && Math.abs(abs.x - pt.x) <= tol &&
+						Math.abs(abs.y - pt.y) <= tol)
+					{
+						return {point: abs.clone(), source: source};
+					}
+				}
+			}
+		}
+	}
+
+	return null;
+};
+
+/**
+ * Shows the shape picker at an unconnected edge terminal and connects the
+ * picked shape to that terminal. Replaces the default insert-label / remove-
+ * point behaviour for double clicks on a dangling edge endpoint or its handle.
+ * The point is in absolute (scaled) coordinates.
+ */
+EditorUi.prototype.showShapePickerForEdgeTerminal = function(edge, source, point)
+{
+	var ui = this;
+	var graph = this.editor.graph;
+
+	this.showShapePicker(point.x, point.y, null, mxUtils.bind(this, function(clone)
+	{
+		if (clone != null)
+		{
+			var geo = clone.geometry;
+
+			if (geo != null)
+			{
+				// Centers the new shape on the edge terminal point
+				geo.x = graph.snap(Math.round(point.x / graph.view.scale) -
+					graph.view.translate.x - geo.width / 2);
+				geo.y = graph.snap(Math.round(point.y / graph.view.scale) -
+					graph.view.translate.y - geo.height / 2);
+			}
+
+			graph.model.beginUpdate();
+			try
+			{
+				graph.addCell(clone);
+
+				if (graph.model.isVertex(clone) && graph.isAutoSizeCell(clone))
+				{
+					graph.updateCellSize(clone);
+				}
+
+				// Connects the unconnected edge terminal to the new shape
+				graph.model.setTerminal(edge, clone, source);
+
+				// Clears the now obsolete fixed terminal point
+				var egeo = graph.getCellGeometry(edge);
+
+				if (egeo != null && egeo.getTerminalPoint(source) != null)
+				{
+					egeo = egeo.clone();
+					egeo.setTerminalPoint(null, source);
+					graph.model.setGeometry(edge, egeo);
+				}
+			}
+			finally
+			{
+				graph.model.endUpdate();
+			}
+
+			graph.setSelectionCell(clone);
+			graph.scrollCellToVisible(clone);
+			graph.startEditing(clone);
+
+			if (ui.hoverIcons != null)
+			{
+				ui.hoverIcons.update(graph.view.getState(clone));
+			}
+		}
+	}), null, false, null, false, false,
+		this.getCellsForShapePicker(null, false, false), {cell: edge, source: source});
+};
+
+/**
  * Creates a temporary graph instance for rendering off-screen content.
  */
 EditorUi.prototype.centerShapePicker = function(div, rect, x, y, dir)
@@ -2202,19 +2991,20 @@ EditorUi.prototype.centerShapePicker = function(div, rect, x, y, dir)
  * Creates a temporary graph instance for rendering off-screen content.
  */
 EditorUi.prototype.showShapePicker = function(x, y, source, callback, direction, hovering,
-	getInsertLocationFn, showEdges, startEditing)
+	getInsertLocationFn, showEdges, startEditing, cells, connectEdge)
 {
 	var div = null;
 
 	if (!this.editor.graph.freehand.isDrawing())
 	{
 		showEdges = showEdges || source == null;
+		cells = (cells != null) ? cells :
+			this.getCellsForShapePicker(source, hovering, showEdges);
 
 		div = this.createShapePicker(x, y, source, callback, direction, mxUtils.bind(this, function()
-		{	
+		{
 			this.hideShapePicker();
-		}), this.getCellsForShapePicker(source, hovering, showEdges), hovering,
-			getInsertLocationFn, showEdges, startEditing);
+		}), cells, hovering, getInsertLocationFn, showEdges, startEditing, connectEdge);
 		
 		if (div != null)
 		{
@@ -2231,6 +3021,13 @@ EditorUi.prototype.showShapePicker = function(x, y, source, callback, direction,
 			
 			this.shapePickerCallback = callback;
 			this.shapePicker = div;
+
+			// Hides the inline toolbar while a shape picker that was opened
+			// with a click is shown, eg. after a click on a hover icon
+			if (!hovering && this.inlineToolbar != null)
+			{
+				this.inlineToolbar.setSuspended(true);
+			}
 		}
 	}
 
@@ -2241,7 +3038,7 @@ EditorUi.prototype.showShapePicker = function(x, y, source, callback, direction,
  * Creates a temporary graph instance for rendering off-screen content.
  */
 EditorUi.prototype.createShapePicker = function(x, y, source, callback, direction,
-	afterClick, cells, hovering, getInsertLocationFn, showEdges, startEditing)
+	afterClick, cells, hovering, getInsertLocationFn, showEdges, startEditing, connectEdge)
 {
 	startEditing = (startEditing != null) ? startEditing : true;
 	var graph = this.editor.graph;
@@ -2270,7 +3067,9 @@ EditorUi.prototype.createShapePicker = function(x, y, source, callback, directio
 			graph.snap(Math.round(y / graph.view.scale) - graph.view.translate.y - h));
 	};
 	
-	if (cells != null && cells.length > 0)
+	// The entries are styled and rendered with the sidebar's scratch graph,
+	// so a chromeless editor without a sidebar has no shape picker
+	if (cells != null && cells.length > 0 && this.sidebar != null)
 	{
 		var ui = this;
 		var graph = this.editor.graph;
@@ -2298,7 +3097,10 @@ EditorUi.prototype.createShapePicker = function(x, y, source, callback, directio
 		}
 		
 		graph.container.appendChild(div);
-		
+
+		// Items and click handlers of the shapes (see insertShapeForTyping)
+		var items = [];
+
 		var addCell = mxUtils.bind(this, function(cell)
 		{
 			// Wrapper needed to catch events
@@ -2306,7 +3108,9 @@ EditorUi.prototype.createShapePicker = function(x, y, source, callback, directio
 			div.appendChild(node);
 
 			var fixed = cell.shapePickerKeepStyle;
+			var styleOnly = cell.shapePickerStyleOnly;
 			delete cell.shapePickerKeepStyle;
+			delete cell.shapePickerStyleOnly;
 
 			if (!fixed)
 			{
@@ -2316,9 +3120,16 @@ EditorUi.prototype.createShapePicker = function(x, y, source, callback, directio
 				}
 				else
 				{
-					this.sidebar.graph.pasteCellStyles([cell],
-						graph.currentVertexStyle,
-						graph.currentEdgeStyle);
+					// New free text of a named theme with textDefault gets the
+					// default font color here too, as addCell fires no
+					// cellsInserted (see shapePickerCellAdded)
+					this.pasteTextDefaultFontColor([cell], this.sidebar.graph, mxUtils.bind(this, function()
+					{
+						this.sidebar.graph.pasteCellStyles([cell],
+							graph.currentVertexStyle,
+							graph.currentEdgeStyle, null, null,
+							graph.pasteStylesToText);
+					}));
 				}
 			}
 
@@ -2332,18 +3143,36 @@ EditorUi.prototype.createShapePicker = function(x, y, source, callback, directio
 			
 			if (geo != null)
 			{
-				var temp = this.sidebar.createVertexTemplateFromCells([cell],
-					geo.width, geo.height, '', true, false, null, true,
-					mxUtils.bind(this, function(evt)
+				// Typed is true for a keystroke that types the label of the shape,
+				// which inserts it like a click without the modifier keys and lets
+				// the browser type the character (see insertShapeForTyping)
+				var click = mxUtils.bind(this, function(evt, typed)
 				{
-					if (!mxEvent.isAltDown(evt) || graph.getSelectionCount() != 1)
+					// A picker shown before the graph was disabled (eg. a locked
+					// diagram) closes and inserts nothing, and the click does not
+					// reach Sidebar.itemClicked (jgraph/drawio#5865)
+					if (!graph.isEnabled())
 					{
-						if (mxEvent.isShiftDown(evt) && (source != null ||
+						this.hideShapePicker();
+
+						if (!typed)
+						{
+							mxEvent.consume(evt);
+						}
+					}
+					else if (typed || !mxEvent.isAltDown(evt) || graph.getSelectionCount() != 1)
+					{
+						this.sidebar.addRecentShapes([cell]);
+
+						if (!typed && mxEvent.isShiftDown(evt) && (source != null ||
 							!graph.isSelectionEmpty()))
 						{
 							var temp = graph.getEditableCells((source != null) ?
 								[source] : graph.getSelectionCells());
-							graph.updateShapes(cell, temp);
+							// Shapes that replace only the style keep the children
+							// and the size of the shapes (see Graph.updateShapes)
+							graph.updateShapes((styleOnly) ? graph.model.cloneCell(cell, false) : cell,
+								temp, false, (styleOnly) ? Graph.cellStyles : null);
 						}
 						else
 						{
@@ -2371,6 +3200,7 @@ EditorUi.prototype.createShapePicker = function(x, y, source, callback, directio
 								try
 								{
 									graph.addCell(clone);
+									ui.shapePickerCellAdded(clone);
 
 									if (graph.model.isVertex(clone) &&
 										graph.isAutoSizeCell(clone))
@@ -2403,9 +3233,31 @@ EditorUi.prototype.createShapePicker = function(x, y, source, callback, directio
 							afterClick(evt);
 						}
 
-						mxEvent.consume(evt);
+						if (!typed)
+						{
+							mxEvent.consume(evt);
+						}
 					}
-				}), 25, 25, null, null, source);
+				});
+
+				var temp = this.sidebar.createVertexTemplateFromCells([cell],
+					geo.width, geo.height, '', true, false, null, true,
+					click, 25, 25, null, null, source, connectEdge);
+				items.push({elt: temp, click: click});
+
+				// Name for screen readers, eg. Ellipse, or the text of the label, eg. Text
+				var label = graph.getIndexableText([cell]);
+
+				if (label.length == 0)
+				{
+					var shape = mxUtils.getValue(graph.getCellStyle(cell),
+						mxConstants.STYLE_SHAPE, mxConstants.SHAPE_RECTANGLE);
+					shape = (graph.model.isEdge(cell)) ? 'connection' :
+						((shape == mxConstants.SHAPE_LABEL) ? mxConstants.SHAPE_RECTANGLE : shape);
+					label = mxResources.get(shape, null, Editor.getLabelForStylename(shape));
+				}
+
+				temp.setAttribute('aria-label', label);
 				temp.style.display = 'flex';
 				temp.style.alignItems = 'center';
 				temp.style.justifyContent = 'center';
@@ -2417,6 +3269,63 @@ EditorUi.prototype.createShapePicker = function(x, y, source, callback, directio
 		{
 			addCell(cells[i]);
 		}
+
+		// Inserts the focused or else the first shape for a keystroke that types
+		// its label (see typeIntoShapePicker). Editing that starts here gets the focus
+		// before the browser types the character (see mxCellEditor.editByTyping),
+		// else the inserted shape is selected and the typing shim gets it.
+		div.insertShapeForTyping = function(evt)
+		{
+			var item = (items.length > 0) ? items[0] : null;
+
+			for (var i = 0; i < items.length; i++)
+			{
+				if (mxUtils.isAncestorNode(items[i].elt, document.activeElement))
+				{
+					item = items[i];
+					break;
+				}
+			}
+
+			if (item != null)
+			{
+				graph.cellEditor.editByTyping = true;
+
+				try
+				{
+					item.click(evt, true);
+				}
+				finally
+				{
+					graph.cellEditor.editByTyping = false;
+				}
+			}
+		};
+
+		// Tab and Shift+Tab move between the shapes and Escape closes the picker
+		// (see Sidebar.addClickHandler for the arrow keys, Enter and Space)
+		mxEvent.addListener(div, 'keydown', mxUtils.bind(this, function(evt)
+		{
+			if (evt.keyCode == 9 /* Tab */ && !mxEvent.isAltDown(evt) &&
+				!mxEvent.isControlDown(evt) && !mxEvent.isMetaDown(evt))
+			{
+				var items = this.sidebar.getKeyboardItems(div);
+				var index = mxUtils.indexOf(items, document.activeElement);
+
+				if (items.length > 0)
+				{
+					items[mxUtils.mod(index + ((mxEvent.isShiftDown(evt)) ?
+						-1 : 1), items.length)].focus();
+				}
+
+				mxEvent.consume(evt);
+			}
+			else if (evt.keyCode == 27 /* Escape */)
+			{
+				this.hideShapePicker();
+				mxEvent.consume(evt);
+			}
+		}));
 		
 		var b = graph.container.scrollTop + graph.container.offsetHeight;
 		var dy = div.offsetTop + div.clientHeight - b;
@@ -2560,25 +3469,28 @@ EditorUi.prototype.getCellsForShapePicker = function(cell, hovering, showEdges)
 		return cells;
 	}
 
+	// Shapes of the palette of the given shape or basic shapes
+	var shapes = (cell != null) ? this.getPaletteCellsForShapePicker(cell) : null;
+
 	if (cell == null)
 	{
 		cell = createVertex(graph.appendFontSize(Editor.defaultTextStyle,
 			graph.vertexFontSize), 60, 30, 'Text');
 	}
 
-	var cells = [cell, createVertex('whiteSpace=wrap;html=1;'),
-		createVertex('ellipse;whiteSpace=wrap;html=1;', 80, 80),
-		createVertex('rhombus;whiteSpace=wrap;html=1;', 80, 80),
+	var cells = (shapes != null) ? [cell].concat(shapes) : [cell, createVertex('whiteSpace=wrap;html=1;'),
+		createVertex('ellipse;whiteSpace=wrap;html=1;shapeInside=1;', 80, 80),
+		createVertex('rhombus;whiteSpace=wrap;html=1;shapeInside=1;', 80, 80),
 		createVertex('rounded=1;whiteSpace=wrap;html=1;'),
-		createVertex('shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;fixedSize=1;'),
-		createVertex('shape=trapezoid;perimeter=trapezoidPerimeter;whiteSpace=wrap;html=1;fixedSize=1;', 120, 60),
-		createVertex('shape=hexagon;perimeter=hexagonPerimeter2;whiteSpace=wrap;html=1;fixedSize=1;', 120, 80),
-		createVertex('shape=step;perimeter=stepPerimeter;whiteSpace=wrap;html=1;fixedSize=1;', 120, 80),
+		createVertex('shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;shapeInside=1;fixedSize=1;'),
+		createVertex('shape=trapezoid;perimeter=trapezoidPerimeter;whiteSpace=wrap;html=1;shapeInside=1;fixedSize=1;', 120, 60),
+		createVertex('shape=hexagon;perimeter=hexagonPerimeter2;whiteSpace=wrap;html=1;shapeInside=1;fixedSize=1;', 120, 80),
+		createVertex('shape=step;perimeter=stepPerimeter;whiteSpace=wrap;html=1;shapeInside=1;fixedSize=1;', 120, 80),
 		createVertex('shape=process;whiteSpace=wrap;html=1;backgroundOutline=1;'),
-		createVertex('triangle;whiteSpace=wrap;html=1;', 60, 80),
+		createVertex('triangle;whiteSpace=wrap;html=1;shapeInside=1;', 60, 80),
 		createVertex('shape=document;whiteSpace=wrap;html=1;boundedLbl=1;', 120, 80),
 		createVertex('shape=tape;whiteSpace=wrap;html=1;', 120, 100),
-		createVertex('ellipse;shape=cloud;whiteSpace=wrap;html=1;', 120, 80),
+		createVertex('ellipse;shape=cloud;whiteSpace=wrap;html=1;perimeter=cloudPerimeter;', 120, 80),
 		createVertex('shape=singleArrow;whiteSpace=wrap;html=1;arrowWidth=0.4;arrowSize=0.4;', 80, 60),
 		createVertex('shape=waypoint;sketch=0;size=6;pointerEvents=1;points=[];fillColor=none;resizable=0;' +
 			'rotatable=0;perimeter=centerPerimeter;snapToPoint=1;', 20, 20)];
@@ -2598,11 +3510,431 @@ EditorUi.prototype.getCellsForShapePicker = function(cell, hovering, showEdges)
 };
 
 /**
- * Creates a temporary graph instance for rendering off-screen content.
+ * Maximum number of shapes of a palette after the given shape in the shape
+ * picker (see getPaletteCellsForShapePicker). Default is 15, which fills four
+ * rows of four shapes with the given shape.
+ */
+EditorUi.prototype.maxShapePickerPaletteCells = 15;
+
+/**
+ * Returns the cells for the shape picker after the given shape if it is a
+ * shape of a palette of the sidebar other than the basic shapes (see
+ * getShapePickerMatch and Sidebar.isBasicLibrary), else null: the shapes of
+ * the library of the shape on the current page, the most used first (see
+ * getUsedShapeStyles), the recent shapes of the library (see
+ * Sidebar.getRecentShapes) and the shapes of the library for the shape
+ * picker (see Sidebar.getPickerShapes), without the given shape. The cells
+ * have the size and style of their palette with the formatting of the given
+ * shape (see getPaletteStyle), which the shape picker keeps and sets as it is
+ * on the shapes that the cells replace, which keep their children and size,
+ * eg. the attributes of classes (see Graph.updateShapes).
+ */
+EditorUi.prototype.getPaletteCellsForShapePicker = function(cell)
+{
+	var graph = this.editor.graph;
+	var sidebar = this.sidebar;
+	var style = graph.model.getStyle(cell);
+	var matches = (sidebar != null && graph.model.isVertex(cell)) ?
+		sidebar.getShapeMatches(style) : null;
+	var result = [];
+
+	// Shapes that are only in the basic library have the basic shapes
+	if (matches != null && matches.some(function(match) { return !sidebar.isBasicLibrary(match.lib.id); }))
+	{
+		var used = this.getUsedShapeStyles();
+		var match = this.getShapePickerMatch(matches, used);
+		var lib = match.lib;
+
+		if (!sidebar.isBasicLibrary(lib.id))
+		{
+			var previous = sidebar.getPaletteShape(style, function(temp)
+			{
+				return temp === lib;
+			});
+
+			// Shapes of the library on the page by the number of shapes
+			var counts = new mxDictionary();
+			var usedShapes = [];
+
+			for (var i = 0; i < used.styles.length; i++)
+			{
+				var entry = sidebar.getPaletteShape(used.styles[i], function(temp)
+				{
+					return temp.id == lib.id;
+				});
+
+				if (entry != null)
+				{
+					if (counts.get(entry) == null)
+					{
+						usedShapes.push(entry);
+					}
+
+					counts.put(entry, (counts.get(entry) || 0) + used.counts[used.styles[i]]);
+				}
+			}
+
+			usedShapes.sort(function(a, b)
+			{
+				return mxUtils.compareNumbers(counts.get(b), counts.get(a));
+			});
+
+			var entries = [];
+
+			var addEntries = mxUtils.bind(this, function(list)
+			{
+				for (var i = 0; i < list.length && entries.length <
+					this.maxShapePickerPaletteCells; i++)
+				{
+					if ((list[i].name != match.name || list[i].key != match.key) &&
+						mxUtils.indexOf(entries, list[i]) < 0)
+					{
+						entries.push(list[i]);
+					}
+				}
+			});
+
+			addEntries(usedShapes);
+			addEntries(sidebar.getRecentShapes(lib.id));
+			addEntries(sidebar.getPickerShapes(lib, previous));
+
+			for (var i = 0; i < entries.length; i++)
+			{
+				var clone = graph.cloneCell(entries[i].cell);
+				clone.style = this.getPaletteStyle(cell, entries[i], previous);
+				clone.shapePickerKeepStyle = true;
+				clone.shapePickerStyleOnly = true;
+				result.push(clone);
+			}
+		}
+	}
+
+	return (result.length > 0) ? result : null;
+};
+
+/**
+ * Returns the match of a shape (see Sidebar.getShapeMatches) whose library
+ * has the most shapes on the current page, where each shape counts for the
+ * libraries of all its matches (see getUsedShapeStyles), or the first match.
+ * Shapes may be in several libraries, eg. the classes of UML are lists of the
+ * General palette and of ER.
+ */
+EditorUi.prototype.getShapePickerMatch = function(matches, used)
+{
+	var counts = Object.create(null);
+
+	for (var i = 0; i < used.styles.length; i++)
+	{
+		var temp = this.sidebar.getShapeMatches(used.styles[i]);
+		var seen = Object.create(null);
+
+		for (var j = 0; temp != null && j < temp.length; j++)
+		{
+			var id = temp[j].lib.id;
+
+			if (seen[id] == null)
+			{
+				seen[id] = true;
+				counts[id] = (counts[id] || 0) + used.counts[used.styles[i]];
+			}
+		}
+	}
+
+	var result = matches[0];
+
+	for (var i = 1; i < matches.length; i++)
+	{
+		if ((counts[matches[i].lib.id] || 0) > (counts[result.lib.id] || 0))
+		{
+			result = matches[i];
+		}
+	}
+
+	return result;
+};
+
+/**
+ * Maximum number of styles of the shapes on the current page for the shape
+ * picker (see getUsedShapeStyles). Default is 1000.
+ */
+EditorUi.prototype.maxShapePickerStyles = 1000;
+
+/**
+ * Returns the styles of the shapes on the current page, the most used first
+ * and at most maxShapePickerStyles, and the number of shapes for each style
+ * as an object with styles and counts. Edges and their labels, rows and
+ * cells of tables, children of stack layouts, eg. the attributes of classes,
+ * and other parts of shapes are not counted.
+ */
+EditorUi.prototype.getUsedShapeStyles = function()
+{
+	var graph = this.editor.graph;
+	var model = graph.model;
+	var counts = Object.create(null);
+	var styles = [];
+	var queue = [model.getRoot()];
+
+	for (var i = 0; i < queue.length; i++)
+	{
+		var parent = queue[i];
+		var childCount = model.getChildCount(parent);
+		var parts = childCount > 0 && model.isVertex(parent) && (graph.isStack(parent) ||
+			graph.isTable(parent) || graph.isTableRow(parent));
+
+		for (var j = 0; j < childCount; j++)
+		{
+			var child = model.getChildAt(parent, j);
+
+			if (!model.isEdge(child))
+			{
+				var style = model.getStyle(child);
+
+				if (model.isVertex(child) && !parts && typeof style === 'string' &&
+					mxUtils.getValue(graph.getCurrentCellStyle(child), 'part', '0') != '1')
+				{
+					if (counts[style] == null)
+					{
+						counts[style] = 0;
+						styles.push(style);
+					}
+
+					counts[style]++;
+				}
+
+				queue.push(child);
+			}
+		}
+	}
+
+	styles.sort(function(a, b)
+	{
+		return mxUtils.compareNumbers(counts[b], counts[a]);
+	});
+
+	if (styles.length > this.maxShapePickerStyles)
+	{
+		styles.length = this.maxShapePickerStyles;
+	}
+
+	return {styles: styles, counts: counts};
+};
+
+/**
+ * Returns the style of the given entry of a palette (see
+ * Sidebar.getPaletteShapes) for the given shape: the style of the entry with
+ * its label perimeter (see Graph.addLabelPerimeters), the HTML labels of the
+ * shape, and the values of Graph.cellStyles, word wrap, perimeter, eg. the
+ * outline perimeter of an image, and label position that the shape changed
+ * from its previous entry, or all of these values that the shape sets if
+ * there is no previous entry. Values are compared with the values of named
+ * styles and the default style. Values of a group in
+ * Graph.cellStyleGroups are kept together. A changed label position is kept
+ * with the alignment and the label perimeter, which the Format panel sets
+ * together, while a changed alignment alone keeps the label position of the
+ * entry and is kept only where the label of the entry is centered or placed as
+ * in the shape. The colors of a palette, such as the colors of the AWS
+ * categories, are not kept, and the values of the palette are ignored when
+ * shapes are found in palettes (see Sidebar.getKeyStyle).
+ */
+EditorUi.prototype.getPaletteStyle = function(cell, entry, previous)
+{
+	var graph = this.editor.graph;
+
+	// Returns the style of the entry as inserted from the sidebar
+	var getEntryStyle = function(entry, values)
+	{
+		var clone = graph.model.cloneCell(entry.cell);
+
+		for (var key in values)
+		{
+			clone.style = mxUtils.setStyle(clone.style, key, values[key]);
+		}
+
+		graph.addLabelPerimeters([clone]);
+
+		return clone.style;
+	};
+
+	var parse = function(style)
+	{
+		var result = {};
+		var tokens = (typeof style === 'string') ? style.split(';') : [];
+
+		for (var i = 0; i < tokens.length; i++)
+		{
+			var index = tokens[i].indexOf('=');
+
+			if (index > 0)
+			{
+				result[tokens[i].substring(0, index)] = tokens[i].substring(index + 1);
+			}
+		}
+
+		return result;
+	};
+
+	// Effective styles with the values of named styles and the default style,
+	// where label positions and alignments are centered if they are not set
+	var defaultStyle = graph.stylesheet.getDefaultVertexStyle();
+	var position = [mxConstants.STYLE_LABEL_POSITION, mxConstants.STYLE_VERTICAL_LABEL_POSITION];
+	var align = [mxConstants.STYLE_ALIGN, mxConstants.STYLE_VERTICAL_ALIGN];
+	var centered = [mxConstants.ALIGN_CENTER, mxConstants.ALIGN_MIDDLE];
+
+	var resolve = function(style)
+	{
+		var result = mxUtils.clone(graph.stylesheet.getCellStyle(style, defaultStyle));
+
+		for (var i = 0; i < position.length; i++)
+		{
+			result[position[i]] = mxUtils.getValue(result, position[i], centered[i]);
+			result[align[i]] = mxUtils.getValue(result, align[i], centered[i]);
+		}
+
+		return result;
+	};
+
+	var style = graph.model.getStyle(cell);
+	var values = parse(style);
+	var current = resolve(style);
+	var before = (previous != null) ? resolve(getEntryStyle(previous, {})) : null;
+	var after = resolve(getEntryStyle(entry, {}));
+
+	// Changed from the previous entry or set if there is no previous entry
+	var changed = function(key)
+	{
+		return (before != null) ? current[key] != before[key] : values[key] != null;
+	};
+
+	var keys = Graph.cellStyles.concat([mxConstants.STYLE_WHITE_SPACE, mxConstants.STYLE_PERIMETER]);
+	var kept = ['html'];
+
+	for (var i = 0; i < keys.length; i++)
+	{
+		if (mxUtils.indexOf(align, keys[i]) < 0 && changed(keys[i]))
+		{
+			kept.push(keys[i]);
+		}
+	}
+
+	for (var i = 0; i < Graph.cellStyleGroups.length; i++)
+	{
+		var group = Graph.cellStyleGroups[i];
+
+		for (var j = 0; j < group.length; j++)
+		{
+			if (mxUtils.indexOf(kept, group[j]) >= 0)
+			{
+				kept = kept.concat(group);
+				break;
+			}
+		}
+	}
+
+	var result = {};
+
+	for (var i = 0; i < kept.length; i++)
+	{
+		result[kept[i]] = values[kept[i]];
+	}
+
+	// A moved label keeps its position, alignment and label perimeter, which
+	// the Format panel sets together. A changed alignment alone is kept on the
+	// axes where the label of the entry is centered or placed as in the shape.
+	if (changed(position[0]) || changed(position[1]))
+	{
+		for (var i = 0; i < position.length; i++)
+		{
+			result[position[i]] = current[position[i]];
+			result[align[i]] = current[align[i]];
+		}
+
+		result[mxConstants.STYLE_LABEL_PERIMETER] = values[mxConstants.STYLE_LABEL_PERIMETER];
+	}
+	else
+	{
+		for (var i = 0; i < align.length; i++)
+		{
+			if (changed(align[i]) && (after[position[i]] == centered[i] ||
+				after[position[i]] == current[position[i]]))
+			{
+				result[align[i]] = current[align[i]];
+			}
+		}
+	}
+
+	return getEntryStyle(entry, result);
+};
+
+/**
+ * Returns true if searchShapePickerCells searches the shapes of all
+ * libraries like the search of the shape picker. This implementation
+ * returns false (the app adds the search, see diagramly/EditorUi.js).
+ */
+EditorUi.prototype.canSearchShapePickerCells = function()
+{
+	return false;
+};
+
+/**
+ * Searches the shapes of all libraries for the given term and calls the given
+ * function once with the cells and titles found and more, which is true if
+ * there are more shapes ({cells, titles, more}), see
+ * canSearchShapePickerCells. The optional isCurrent function returns false
+ * once the answer is no longer needed, the optional accept function false
+ * for cells that are skipped. The optional count is the number of shapes to
+ * find, the optional from the result of a previous search for the same term,
+ * after whose shapes the search goes on; with the optional quick, the shapes
+ * found are returned at once instead of waiting for more. Returns true if the
+ * function is called later. This implementation finds nothing.
+ */
+EditorUi.prototype.searchShapePickerCells = function(term, fn, isCurrent, accept, count, from, quick)
+{
+	fn({cells: [], titles: [], more: false});
+
+	return false;
+};
+
+/**
+ * Searches the next page of shapes for More Results of the shape picker
+ * (addShapePickerSearch in diagramly/EditorUi.js) and of the Shape popover
+ * of the inline toolbar: like searchShapePickerCells with quick, the given
+ * count of shapes after the given result of the search before (null for the
+ * first shapes), and calls the given function once with them. Pages with no
+ * shapes that can be shown (connectors, groups, cells that accept skips) end
+ * a search of searchShapePickerCells after a few pages: this search goes on
+ * after them while there are more, so it never ends with no shapes while
+ * later pages have some (No Results without More Results, or More Results
+ * that adds nothing). Returns true if the function is called later.
+ */
+EditorUi.prototype.searchShapePickerPage = function(term, fn, isCurrent, accept, count, from)
+{
+	var called = false;
+
+	var handle = mxUtils.bind(this, function(found)
+	{
+		if (found.cells.length == 0 && found.more && (isCurrent == null || isCurrent()))
+		{
+			this.searchShapePickerCells(term, handle, isCurrent, accept, count, found, true);
+		}
+		else
+		{
+			called = true;
+			fn(found);
+		}
+	});
+
+	this.searchShapePickerCells(term, handle, isCurrent, accept, count, from, true);
+
+	return !called;
+};
+
+/**
+ * Returns true if a shape picker is shown. A picker that was removed with the
+ * contents of its container is not (see hideShapePicker).
  */
 EditorUi.prototype.isShapePickerVisible = function(cancel)
 {
-	return this.shapePicker != null;
+	return this.shapePicker != null && this.shapePicker.parentNode != null;
 };
 
 /**
@@ -2612,8 +3944,21 @@ EditorUi.prototype.hideShapePicker = function(cancel)
 {
 	if (this.shapePicker != null)
 	{
-		this.shapePicker.parentNode.removeChild(this.shapePicker);
+		var focused = mxUtils.isAncestorNode(this.shapePicker, document.activeElement);
+
+		// The picker may already have been removed with the contents of its container
+		if (this.shapePicker.parentNode != null)
+		{
+			this.shapePicker.parentNode.removeChild(this.shapePicker);
+		}
+
 		this.shapePicker = null;
+
+		// Returns the focus from the picker to the diagram, eg. after Escape
+		if (focused && document.activeElement == document.body)
+		{
+			this.editor.graph.container.focus();
+		}
 
 		if (this.hoverIcons != null &&
 			this.hoverIcons.shapePickerHoverDiv != null)
@@ -2625,9 +3970,761 @@ EditorUi.prototype.hideShapePicker = function(cancel)
 		{
 			this.shapePickerCallback();
 		}
-		
+
 		this.shapePickerCallback = null;
+
+		if (this.inlineToolbar != null && this.inlineToolbar.suspended)
+		{
+			this.inlineToolbar.setSuspended(false);
+		}
 	}
+};
+
+/**
+ * Specifies if the Hand tool is on (see setPanMode). Default is false.
+ */
+EditorUi.prototype.panMode = false;
+
+/**
+ * Set while a mouse down is dispatched to the handlers of the graph in the
+ * Hand tool: the graph is disabled for them, so none of them starts a gesture
+ * (see installHandTool). Default is false.
+ */
+EditorUi.prototype.handDown = false;
+
+/**
+ * True while a chain of steps of custom links runs that started where the
+ * Hand tool selects nothing, so its steps change only this view (see
+ * installHandTool).
+ */
+EditorUi.prototype.handToolActions = false;
+
+/**
+ * Returns true if the Hand tool is offered: in the Simple theme (the button
+ * of the top bar, else View › Hand, and the key H, next to View › Read-only)
+ * and in Fusion (its tool pill and H, where the app makes it Read-only of the
+ * window, see updateHandReadOnly in diagramly/EditorUi.js). Classic, Sketch
+ * and Minimal keep Read-only in the View menu only. Not in chromeless views
+ * and inline embedding.
+ */
+EditorUi.prototype.isHandToolEnabled = function()
+{
+	return Editor.currentTheme == 'simple' && !this.editor.chromeless &&
+		urlParams['embedInline'] != '1';
+};
+
+/**
+ * Returns true if the Hand tool is on (see setPanMode).
+ */
+EditorUi.prototype.isPanMode = function()
+{
+	return this.panMode == true;
+};
+
+/**
+ * Returns true if a drawing tool is drawing, which the Hand tool leaves the
+ * mouse to (see diagramly/EditorUi.js). This implementation returns false.
+ */
+EditorUi.prototype.isDrawing = function()
+{
+	return false;
+};
+
+/**
+ * Stops the drawing tools (see isDrawing). This implementation does nothing.
+ */
+EditorUi.prototype.stopDrawing = function() { };
+
+/**
+ * Returns true if the pointer is coarse (touch), which has no keys for
+ * gestures such as Alt+Shift+drag (formerly in SimpleUi.js, where the tokens
+ * of Fusion use 44 px targets then).
+ */
+EditorUi.prototype.isCoarsePointer = function()
+{
+	return window.matchMedia != null && window.matchMedia('(pointer: coarse)').matches;
+};
+
+/**
+ * Returns true if the given event comes from a finger or a pen, or if the
+ * pointer is coarse (see isCoarsePointer): the primary pointer of a
+ * touchscreen laptop is fine, but a tap there has no keys for gestures
+ * either.
+ */
+EditorUi.prototype.isCoarseEvent = function(evt)
+{
+	return this.isCoarsePointer() || (evt != null &&
+		(mxEvent.isTouchEvent(evt) || mxEvent.isPenEvent(evt)));
+};
+
+/**
+ * Returns true if the mouse is a hand on the canvas: the Hand tool is on and
+ * nothing is drawn (see setPanMode).
+ */
+EditorUi.prototype.isHandTool = function()
+{
+	return this.isPanMode() && !this.isDrawing();
+};
+
+/**
+ * Returns true if a click selects in the Hand tool (see setPanMode). This
+ * implementation returns false: the Hand tool of Simple selects nothing, it
+ * is for panning and zooming, eg. to present a diagram (concept S8, the
+ * driver, 14 November 2026), so a click is that of a read-only diagram
+ * (isHandToolViewOnly). Fusion's is Read-only of the window, which selects
+ * nothing itself (diagramly/EditorUi.js).
+ */
+EditorUi.prototype.isHandToolSelectEnabled = function()
+{
+	return false;
+};
+
+/**
+ * Returns true if the mouse is a hand that selects nothing (isHandTool and
+ * not isHandToolSelectEnabled): a click on a shape opens its link as in a
+ * read-only diagram, also the links in labels, else it clears the
+ * selection, and a right click shows the context menu of the background
+ * (installHandTool).
+ */
+EditorUi.prototype.isHandToolViewOnly = function()
+{
+	return this.isHandTool() && !this.isHandToolSelectEnabled();
+};
+
+/**
+ * Turns the Hand tool on or off. On, a drag with the left button, a pen or
+ * one finger pans, also on shapes and their handles (isPanningTrigger), and
+ * the mouse changes nothing (the driver, 12 November 2026: not read-only,
+ * the menus must work): nothing is moved, resized, connected or framed with
+ * a rubber band, double clicks and tap and hold do nothing, the folding
+ * icons, the move handles of tables, the hover arrows and the highlights of
+ * connections are off, the tooltip icon shows the tooltip and shapes and
+ * files are not dropped on the canvas (installHandTool). Where the tool
+ * selects (isHandToolSelectEnabled) a click selects as with the mouse
+ * (graph.click), so the menus, the Format panel, the inline toolbar, the
+ * keys and the omnibox work on the selection as without the tool, and the
+ * selection stays when the tool is turned on; the app makes Fusion's Hand
+ * Read-only of the window instead (Kym and the driver, 25 November 2026:
+ * it clears the selection and disables the graph, so a click opens links
+ * only, updateHandReadOnly in diagramly/EditorUi.js). Elsewhere (Simple) the
+ * tool selects nothing (isHandToolViewOnly): turning it on clears the
+ * selection, a click opens links as in a read-only diagram (the show, hide,
+ * toggle and style steps of custom links change only the view until the
+ * tool turns off, which ends their chain, resetHandToolView) and the menus
+ * and the keys work as without a selection.
+ * The wheel and pinch zoom as usual. The canvas shows the grab cursor
+ * (grabbing while pressed, gePanMode). Escape, the letter of a tool and
+ * drawing leave it. A read-only diagram stays read-only in Simple, where
+ * Read-only is a state of its own next to the tool. Fires panModeChanged if
+ * the state changes.
+ */
+EditorUi.prototype.setPanMode = function(value)
+{
+	var graph = this.editor.graph;
+	value = value == true;
+	var changed = value != this.isPanMode();
+
+	if (value)
+	{
+		this.installHandTool();
+		this.stopDrawing();
+
+		if (changed)
+		{
+			if (graph.isEditing())
+			{
+				graph.stopEditing(false);
+			}
+
+			// The selection stays where the tool selects, the gestures of the
+			// mouse end
+			this.hideShapePicker();
+
+			if (!this.isHandToolSelectEnabled())
+			{
+				graph.clearSelection();
+			}
+
+			if (this.hoverIcons != null)
+			{
+				this.hoverIcons.reset();
+			}
+
+			if (graph.connectionHandler.first == null)
+			{
+				graph.connectionHandler.marker.reset();
+				graph.connectionHandler.constraintHandler.reset();
+			}
+		}
+	}
+
+	this.panMode = value;
+
+	if (changed)
+	{
+		// The steps of custom links that the tool ran in this view only end
+		// with it
+		if (!value)
+		{
+			this.resetHandToolView();
+		}
+
+		graph.panningHandler.useLeftButtonForPanning = value;
+		graph.container.classList.toggle('gePanMode', value);
+
+		// The move handles of a selected table go and come back with the tool
+		// (mxVertexHandler.isMoveHandlesVisible)
+		if (graph.selectionCellsHandler != null)
+		{
+			graph.selectionCellsHandler.handlers.visit(function(key, handler)
+			{
+				if (handler.refreshMoveHandles != null && handler.state != null &&
+					graph.isTable(handler.state.cell))
+				{
+					handler.refreshMoveHandles();
+					handler.redraw();
+				}
+			});
+		}
+
+		this.fireEvent(new mxEventObject('panModeChanged'));
+	}
+};
+
+/**
+ * Ends the steps of custom links that changed only this view while the Hand
+ * tool selected nothing (graph.isCellViewLocal, installHandTool), once it
+ * does not: when it turns off or a switch of the theme lets it select
+ * (Simple to Fusion). A chain of steps that started in the tool and still
+ * runs (eg. a wait) is stopped as by a second click, so that its remaining
+ * steps run at once and in this view only, and the cells are shown and
+ * styled as stored in the file, unless the view stays local (eg. a locked
+ * file). A chain that still runs after the stop (eg. a fade) shows the
+ * file's state when it ends.
+ */
+EditorUi.prototype.resetHandToolView = function()
+{
+	var graph = this.editor.graph;
+
+	if (this.handToolActions && graph.executingCustomActions &&
+		graph.executeCustomActions != null)
+	{
+		graph.executeCustomActions();
+	}
+
+	if (!graph.isCellViewLocal())
+	{
+		graph.resetCellViewVisibility();
+		graph.resetCellViewStyles();
+	}
+};
+
+/**
+ * Returns true if Escape from the given element leaves the Hand tool: from
+ * the diagram and the page, not from fields, menus and dialogs.
+ */
+EditorUi.prototype.isHandToolEscapeSource = function(source)
+{
+	return source != null && (source == document.body ||
+		source == document.documentElement ||
+		mxUtils.isAncestorNode(this.editor.graph.container, source));
+};
+
+/**
+ * Installs the hooks of the Hand tool once, with the first setPanMode(true),
+ * so they wrap the overrides of the editor and the themes. They do nothing
+ * while the tool is off. The graph stays enabled for the menus, the panels
+ * and the keys: it is disabled only for the handlers of a mouse down
+ * (handDown), so none of them starts a gesture (moves, handles, connections,
+ * rubber bands, the dividers of tables and the hover handling of Graph). A
+ * trigger, not a forced pan, so a click without a drag selects (graph.click).
+ */
+EditorUi.prototype.installHandTool = function()
+{
+	if (this.handToolInstalled)
+	{
+		return;
+	}
+
+	this.handToolInstalled = true;
+	var ui = this;
+	var graph = this.editor.graph;
+	var panningHandler = graph.panningHandler;
+	var graphIsEnabled = graph.isEnabled;
+
+	graph.isEnabled = function()
+	{
+		return graphIsEnabled.apply(this, arguments) && !ui.handDown;
+	};
+
+	// The Hand tool for the code that has the graph but not the window
+	// (HoverIcons.isSuspended, mxVertexHandler.isMoveHandlesVisible,
+	// mxDragSource.graphContainsEvent in Graph.js)
+	graph.isHandTool = function()
+	{
+		return ui.isHandTool();
+	};
+
+	graph.isHandToolViewOnly = function()
+	{
+		return ui.isHandToolViewOnly();
+	};
+
+	// Where the tool selects nothing a click on a custom link is that of a
+	// read-only diagram (graph.click below), so its show, hide, toggle and
+	// style steps change only this view (executeCustomActions in
+	// diagramly/Editor.js), also those that run later: a model change would
+	// mark the file as modified, save and sync it and add an undo step,
+	// while the mouse changes nothing in the tool. resetHandToolView shows the
+	// file's state again when the tool turns off or selects, as the end of a
+	// lock does
+	var graphIsCellViewLocal = graph.isCellViewLocal;
+
+	graph.isCellViewLocal = function()
+	{
+		return ui.isHandToolViewOnly() || (ui.handToolActions == true &&
+			this.executingCustomActions == true) ||
+			graphIsCellViewLocal.apply(this, arguments);
+	};
+
+	// An edit of the file (eg. a fill in the Format panel after Select All)
+	// shows the new state of the cells whose style or visibility it changes,
+	// as a style or visibility that a step set in this view only would hide
+	// it until the tool turns off (the eye of a layer, whose state in the file
+	// may not change, is in setLayersVisible). The view stays where it is
+	// local for the file (eg. a locked file, whose model changes come from
+	// others)
+	graph.model.addListener(mxEvent.CHANGE, function(sender, evt)
+	{
+		var edit = evt.getProperty('edit');
+
+		if (edit != null && (graph.cellViewVisibility != null ||
+			graph.cellViewStyles != null ||
+			graph.suspendedCellViewVisibility != null ||
+			graph.suspendedCellViewStyles != null) &&
+			!graphIsCellViewLocal.apply(graph, []))
+		{
+			var visible = [];
+			var styled = [];
+
+			for (var i = 0; i < edit.changes.length; i++)
+			{
+				var change = edit.changes[i];
+
+				if (change instanceof mxVisibleChange)
+				{
+					visible.push(change.cell);
+				}
+				else if (change instanceof mxStyleChange)
+				{
+					styled.push(change.cell);
+				}
+			}
+
+			graph.removeCellViewEntries(visible, styled);
+		}
+	});
+
+	// A chain of steps that starts where the tool selects nothing stays in
+	// this view until it ends (handToolActions), also the steps after a wait
+	// in which the tool turned off or started to select (resetHandToolView
+	// stops the chain), so that they neither change the file nor stay in
+	// the view: its end shows the file's state if the tool is off or
+	// selects by then. executingCustomActions is false at the end of
+	// a chain and after an error in a step, so a chain that ends without
+	// done keeps nothing local, and each chain sets the flag when it starts
+	var graphExecuteCustomActions = graph.executeCustomActions;
+
+	if (graphExecuteCustomActions != null)
+	{
+		graph.executeCustomActions = function(actions, done, cell)
+		{
+			if (!this.executingCustomActions)
+			{
+				ui.handToolActions = ui.isHandToolViewOnly();
+
+				if (ui.handToolActions)
+				{
+					var callerDone = done;
+
+					done = function()
+					{
+						ui.handToolActions = false;
+
+						if (!ui.isHandToolViewOnly())
+						{
+							ui.resetHandToolView();
+						}
+
+						if (callerDone != null)
+						{
+							callerDone.apply(this, arguments);
+						}
+					};
+				}
+			}
+
+			return graphExecuteCustomActions.call(this, actions, done, cell);
+		};
+	}
+
+	// A switch of the theme that keeps the tool but lets it select (Simple to
+	// Fusion, isHandToolSelectEnabled) ends the steps that it ran in this
+	// view, as turning it off does
+	this.addListener('currentThemeChanged', function()
+	{
+		if (ui.isPanMode() && ui.isHandToolSelectEnabled())
+		{
+			ui.resetHandToolView();
+		}
+	});
+
+	// The states of the actions never follow the mask of a mouse down. The
+	// function of the prototype is looked up for each call, as themes that
+	// load later (fusion.min.js) override it
+	this.updateActionStates = function()
+	{
+		var down = this.handDown;
+		this.handDown = false;
+
+		try
+		{
+			return Object.getPrototypeOf(this).updateActionStates.apply(this, arguments);
+		}
+		finally
+		{
+			this.handDown = down;
+		}
+	};
+
+	// The mask starts where mxGraph.fireMouseEvent hands the mouse down to
+	// the handlers (isEventIgnored), not in the wrapper below, as the wrappers
+	// of the constructor of EditorUi run before that with the graph enabled:
+	// the focus of the container (which applies a field of the Format panel
+	// and keeps the typing shim) and the commit of a move with the arrow
+	// keys, which would otherwise hide the inline toolbar of the selection
+	var down = false;
+	var graphIsEventIgnored = graph.isEventIgnored;
+
+	graph.isEventIgnored = function(evtName)
+	{
+		var ignored = graphIsEventIgnored.apply(this, arguments);
+
+		if (!ignored && down && evtName == mxEvent.MOUSE_DOWN)
+		{
+			ui.handDown = true;
+		}
+
+		return ignored;
+	};
+
+	var graphFireMouseEvent = graph.fireMouseEvent;
+
+	graph.fireMouseEvent = function(evtName)
+	{
+		if (evtName == mxEvent.MOUSE_DOWN && !down && ui.isHandTool())
+		{
+			down = true;
+
+			try
+			{
+				return graphFireMouseEvent.apply(this, arguments);
+			}
+			finally
+			{
+				down = false;
+				ui.handDown = false;
+			}
+		}
+
+		return graphFireMouseEvent.apply(this, arguments);
+	};
+
+	// A click on the tooltip icon of a shape shows the tooltip as in a
+	// read-only diagram: else it opens Edit Tooltip, which is a dialog of the
+	// shape like those of double clicks (Edit Tooltip of the menus works).
+	// The click is not a mouse down of the mask
+	// (mxCellRenderer.installCellOverlayListeners)
+	var graphIsTooltipOverlayEditable = graph.isTooltipOverlayEditable;
+
+	if (graphIsTooltipOverlayEditable != null)
+	{
+		graph.isTooltipOverlayEditable = function()
+		{
+			return !ui.isHandTool() && graphIsTooltipOverlayEditable.apply(this, arguments);
+		};
+	}
+
+	// A mouse down outside of the text editor ends editing as without the
+	// tool (the keys start it in the Hand tool), unmasked so the label is
+	// applied
+	var graphStopEditing = graph.stopEditing;
+
+	graph.stopEditing = function()
+	{
+		var masked = ui.handDown;
+		ui.handDown = false;
+
+		try
+		{
+			return graphStopEditing.apply(this, arguments);
+		}
+		finally
+		{
+			ui.handDown = masked;
+		}
+	};
+
+	// Where the tool selects nothing (isHandToolViewOnly) a click is that of
+	// a read-only diagram (the click of the constructor of Graph): the link of
+	// the shape under the pointer (or of its ancestors, also in locked
+	// layers) opens, else the selection is cleared. Elsewhere a click selects
+	// as without the tool, which selects in the mouse down that the Hand tool
+	// masks (mxGraphHandler.mouseDown and its delayed selection in mouseUp):
+	// the topmost shape that is not in a selected one, the shape under the
+	// pointer in a selected one, and a tap of a finger on a selected shape
+	// keeps the selection. The rest is that of the mouse (a click on the
+	// background clears the selection, links of shapes in locked layers open)
+	var graphClick = graph.click;
+
+	graph.click = function(me)
+	{
+		var evt = me.getEvent();
+		var gh = this.graphHandler;
+
+		if (ui.isHandToolViewOnly())
+		{
+			if (this.isEnabled() && !me.isConsumed() && !mxEvent.isConsumed(evt) &&
+				!mxEvent.isMultiTouchEvent(evt) && !this.popupMenuHandler.isPopupTrigger(me) &&
+				(!mxEvent.isMouseEvent(evt) || mxEvent.isLeftMouseButton(evt)))
+			{
+				var target = me.getCell();
+
+				if (target == null && me.sourceState != null)
+				{
+					target = me.sourceState.cell;
+				}
+
+				var link = (target != null) ? this.getClickableLinkForCell(target) : null;
+
+				if (link != null)
+				{
+					if (this.isCustomLink(link))
+					{
+						this.customLinkClicked(link, target);
+					}
+					else
+					{
+						this.openLink(link);
+					}
+				}
+				else
+				{
+					this.clearSelection();
+				}
+
+				me.consume();
+			}
+		}
+		else if (ui.isHandTool() && this.isEnabled() && !me.isConsumed() &&
+			!mxEvent.isConsumed(evt) && me.getState() != null && gh != null &&
+			gh.isEnabled() && gh.isSelectEnabled() && !mxEvent.isMultiTouchEvent(evt) &&
+			!this.popupMenuHandler.isPopupTrigger(me) &&
+			(!mxEvent.isMouseEvent(evt) || mxEvent.isLeftMouseButton(evt)))
+		{
+			var cell = gh.getInitialCellForEvent(me);
+
+			if (cell != null)
+			{
+				if (!gh.isDelayedSelection(cell, me))
+				{
+					this.selectCellForEvent(cell, evt);
+				}
+				else if (!mxEvent.isTouchEvent(evt) || !this.isCellSelected(cell))
+				{
+					gh.selectDelayed(me);
+				}
+
+				me.consume();
+			}
+		}
+
+		return graphClick.apply(this, arguments);
+	};
+
+	// A right click where the tool selects nothing shows the context menu of
+	// the background and clears the selection, as the shape under the pointer
+	// is not selected (mxPopupMenuHandler.mouseUp)
+	var popupMenuHandler = graph.popupMenuHandler;
+	var getCellForPopupEvent = popupMenuHandler.getCellForPopupEvent;
+
+	popupMenuHandler.getCellForPopupEvent = function(me)
+	{
+		return (ui.isHandToolViewOnly() && this.graph.isEnabled()) ?
+			null : getCellForPopupEvent.apply(this, arguments);
+	};
+
+	// No double clicks (editing, the shape picker, the dialogs of shapes)
+	// and no tap and hold (rubber bands, connections)
+	var graphDblClick = graph.dblClick;
+
+	graph.dblClick = function(evt, cell)
+	{
+		if (ui.isHandTool())
+		{
+			if (evt != null)
+			{
+				mxEvent.consume(evt);
+			}
+		}
+		else
+		{
+			return graphDblClick.apply(this, arguments);
+		}
+	};
+
+	var graphTapAndHold = graph.tapAndHold;
+
+	graph.tapAndHold = function(me)
+	{
+		if (!ui.isHandTool())
+		{
+			return graphTapAndHold.apply(this, arguments);
+		}
+	};
+
+	// No rubber band with Alt and no ties with Alt+Shift (they start before
+	// the handlers of the mouse down, see mxRubberband)
+	var rubberband = (graph.getRubberband != null) ? graph.getRubberband() : null;
+
+	if (rubberband != null)
+	{
+		var isForceRubberbandEvent = rubberband.isForceRubberbandEvent;
+
+		rubberband.isForceRubberbandEvent = function(me)
+		{
+			if (ui.isHandTool())
+			{
+				this.tieGesture = false;
+
+				return false;
+			}
+
+			return isForceRubberbandEvent.apply(this, arguments);
+		};
+	}
+
+	// The folding icons of containers do nothing (the only callers with an
+	// event; Collapse and Expand in the menus and the keys work)
+	var graphFoldCells = graph.foldCells;
+
+	graph.foldCells = function(collapse, recurse, cells, checkFoldable, evt)
+	{
+		if (evt != null && ui.isHandTool())
+		{
+			return [];
+		}
+
+		return graphFoldCells.apply(this, arguments);
+	};
+
+	// No highlights and connection points under the pointer, as no
+	// connection starts there
+	var connectionHandler = graph.connectionHandler;
+	var updateCurrentState = connectionHandler.updateCurrentState;
+
+	connectionHandler.updateCurrentState = function(me, point)
+	{
+		if (this.first == null && ui.isHandTool())
+		{
+			this.marker.reset();
+			this.constraintHandler.reset();
+			this.currentState = null;
+		}
+		else
+		{
+			return updateCurrentState.apply(this, arguments);
+		}
+	};
+
+	// Files, images and text are not dropped on the canvas (the hover arrows
+	// and the shapes of the sidebar, see HoverIcons.isSuspended and
+	// mxDragSource.graphContainsEvent in Graph.js): the drop is refused
+	// before the listeners of the container see it
+	var refuseDrop = function(evt)
+	{
+		if (ui.isHandTool())
+		{
+			if (evt.dataTransfer != null)
+			{
+				evt.dataTransfer.dropEffect = 'none';
+			}
+
+			evt.preventDefault();
+			evt.stopImmediatePropagation();
+		}
+	};
+
+	graph.container.addEventListener('dragenter', refuseDrop, true);
+	graph.container.addEventListener('dragover', refuseDrop, true);
+	graph.container.addEventListener('drop', refuseDrop, true);
+
+	var isPanningTrigger = panningHandler.isPanningTrigger;
+
+	panningHandler.isPanningTrigger = function(me)
+	{
+		var evt = me.getEvent();
+
+		return (ui.isHandTool() && !mxEvent.isMultiTouchEvent(evt) &&
+			!mxEvent.isPopupTrigger(evt) && (!mxEvent.isMouseEvent(evt) ||
+			mxEvent.isLeftMouseButton(evt))) || isPanningTrigger.apply(this, arguments);
+	};
+
+	// Drawing (freehand, polygon, tie) and the Hand tool are one tool at a
+	// time: drawing turns the Hand tool off
+	var drawingChanged = function()
+	{
+		if (ui.isPanMode() && ui.isDrawing())
+		{
+			ui.setPanMode(false);
+		}
+	};
+
+	graph.addListener('freehandStateChanged', drawingChanged);
+	graph.addListener('polygonStateChanged', drawingChanged);
+	graph.addListener('tieToolStateChanged', drawingChanged);
+
+	// Escape leaves the Hand tool where it reaches the diagram or the page
+	// (isHandToolEscapeSource), not in fields, menus and dialogs. Where it
+	// comes from is noted before the key handler sees it, as its Escape clears
+	// the selection, which removes the typing shim that had the focus
+	var escapeEvent = null;
+	var escapeInside = false;
+
+	this.handToolEscapeSourceListener = function(evt)
+	{
+		if (evt.keyCode == 27)
+		{
+			escapeEvent = evt;
+			escapeInside = ui.isHandToolEscapeSource(mxEvent.getSource(evt));
+		}
+	};
+
+	this.handToolEscapeListener = function(evt)
+	{
+		var inside = escapeEvent == evt && escapeInside;
+		escapeEvent = null;
+
+		if (evt.keyCode == 27 && ui.isPanMode() && !mxEvent.isConsumed(evt) &&
+			(ui.dialogs == null || ui.dialogs.length == 0) &&
+			!graph.popupMenuHandler.isMenuShowing() && inside)
+		{
+			ui.setPanMode(false);
+		}
+	};
+
+	document.addEventListener('keydown', this.handToolEscapeSourceListener, true);
+	document.addEventListener('keydown', this.handToolEscapeListener);
 };
 
 /**
@@ -2705,11 +4802,1229 @@ EditorUi.prototype.onKeyDown = function(evt)
 		}
 		else
 		{
-			graph.selectCell(!mxEvent.isShiftDown(evt));
+			var previous = mxEvent.isShiftDown(evt);
+			var leave = false;
+
+			// Moves the focus from the given element or leaves an editor in a
+			// frame at the ends of the order (see isTabOrderEnd)
+			var moveFrom = mxUtils.bind(this, function(elt)
+			{
+				leave = this.isTabOrderEnd(elt, previous);
+
+				return leave || this.focusAdjacentTabStop(elt, previous);
+			});
+
+			this.moveTabFocus(previous, mxUtils.bind(this, function()
+			{
+				var start = this.getTabStart();
+
+				// Continues from a click outside of the diagram that kept the focus
+				// here, eg. on a toolbar button (see getTabStart), or selects the
+				// next cell, which goes into containers (table, row, cell), or the
+				// container or previous cell, which goes out of them, where the
+				// empty selection comes before the first and after the last cell
+				// (see tabEndOfDiagram), and from the empty selection moves the
+				// focus to the next or previous control
+				if (mxUtils.isAncestorNode(graph.container, start) || !moveFrom(start))
+				{
+					if (graph.isSelectionEmpty() && this.tabEndOfDiagram != previous)
+					{
+						moveFrom(graph.container);
+					}
+					else if ((previous) ? graph.selectParentOrPreviousCell() :
+						graph.selectCell(true, null, null, true))
+					{
+						this.tabEndOfDiagram = false;
+					}
+					else if (graph.isSelectionEmpty())
+					{
+						moveFrom(graph.container);
+					}
+					else
+					{
+						graph.clearSelection();
+						this.tabEndOfDiagram = !previous;
+
+						// Shows the focus ring of the diagram, which got the focus from
+						// the selected cell (see installTypingShim)
+						if (document.activeElement == graph.container)
+						{
+							graph.container.classList.add('geFocusVisible');
+						}
+					}
+				}
+
+				if (leave)
+				{
+					this.focusFrameExit(previous);
+				}
+
+				return !leave;
+			}));
+
+			this.tabStart = null;
+
+			// Leaves Tab to the browser (see focusFrameExit)
+			if (leave)
+			{
+				return;
+			}
 		}
-			
+
 		mxEvent.consume(evt);
 	}
+};
+
+/**
+ * Makes the given element, eg. a toolbar button or the title of a collapsible
+ * section, a button for the keyboard (see Editor.initKeyboardButton) that
+ * moves the focus into a window or dialog that it opens, eg. Layers, or to the
+ * next control if it disables itself.
+ */
+EditorUi.prototype.initKeyboardButton = function(elt)
+{
+	Editor.initKeyboardButton(elt, mxUtils.bind(this, function(evt)
+	{
+		var windows = this.getVisibleWindows();
+		var dialog = this.dialog;
+		Editor.clickWithKeyboard(elt, evt);
+
+		// Moves on if the button disabled itself, eg. Delete for the selection
+		if (!this.focusOpenedWindow(windows) && !this.focusOpenedDialog(dialog) &&
+			document.activeElement == elt &&
+			(elt.hasAttribute('disabled') || elt.classList.contains('mxDisabled')))
+		{
+			this.focusAdjacentTabStop(elt, false);
+		}
+	}));
+};
+
+/**
+ * Moves the focus to the search field if it is visible and returns true if
+ * the focus was moved.
+ */
+EditorUi.prototype.focusOmniSearch = function()
+{
+	var omniSearch = document.getElementById('geOmniSearch');
+	var result = omniSearch != null && omniSearch.clientWidth > 30;
+
+	if (result)
+	{
+		omniSearch.focus();
+	}
+
+	return result;
+};
+
+/**
+ * Opens the search of the key /: the omnibox if it is enabled, as its input
+ * shows this key (Omnibox.keyHint), else the search field of the shapes (see
+ * focusOmniSearch). Returns true if a search was opened.
+ */
+EditorUi.prototype.openSearch = function()
+{
+	var action = this.actions.get('searchActions');
+
+	if (action != null && action.isEnabled() && !this.editor.isChromelessView())
+	{
+		this.showOmnibox(null);
+
+		return true;
+	}
+	else
+	{
+		return this.focusOmniSearch();
+	}
+};
+
+/**
+ * Shows the omnibox, the search for actions, menus and the format of the
+ * selection, with the given scope (see Omnibox.show).
+ */
+EditorUi.prototype.showOmnibox = function(scope)
+{
+	var omnibox = this.getOmnibox();
+
+	if (omnibox != null)
+	{
+		omnibox.show(scope);
+	}
+};
+
+/**
+ * Returns the omnibox, eg. to add entries with addProvider, or null if it is
+ * not available.
+ */
+EditorUi.prototype.getOmnibox = function()
+{
+	if (this.omnibox == null)
+	{
+		this.omnibox = this.createOmnibox();
+	}
+
+	return this.omnibox;
+};
+
+/**
+ * Creates the omnibox or returns null if it is not available.
+ */
+EditorUi.prototype.createOmnibox = function()
+{
+	return (typeof Omnibox !== 'undefined') ? new Omnibox(this) : null;
+};
+
+/**
+ * Returns true if the given feature is on in the current theme and on the
+ * platform of this session. This implementation returns
+ * Editor.isFeatureEnabled (the URL, the configuration, the default of the
+ * theme in Editor.featureDefaults).
+ */
+EditorUi.prototype.isFeatureEnabled = function(name)
+{
+	return Editor.isFeatureEnabled(name);
+};
+
+/**
+ * Returns true if the omnibox can be shown (the action searchActions, its
+ * keystroke Ctrl+Alt+P and the search buttons). This implementation returns
+ * true if the omnibox is loaded.
+ */
+EditorUi.prototype.isOmniboxEnabled = function()
+{
+	return typeof Omnibox !== 'undefined';
+};
+
+/**
+ * Returns true if the format panel shows a button that searches its controls
+ * in the omnibox. This implementation returns false.
+ */
+EditorUi.prototype.isFormatSearchVisible = function()
+{
+	return false;
+};
+
+/**
+ * Returns true if the given element takes text input, eg. a text field, where
+ * keystrokes like Slash are typed.
+ */
+EditorUi.prototype.isTextInputElement = function(elt)
+{
+	return elt.isContentEditable || elt.nodeName == 'TEXTAREA' || (elt.nodeName == 'INPUT' &&
+		!/^(button|checkbox|color|file|image|radio|range|reset|submit)$/.test(elt.type));
+};
+
+/**
+ * Returns the parts of the user interface in the order of Tab, which is the
+ * reading order (see getTabStops). This implementation returns the menubar,
+ * toolbar, shapes, diagram, format panel and page tabs.
+ */
+EditorUi.prototype.getTabRegions = function()
+{
+	return [this.menubarContainer, this.toolbarContainer,
+		(this.sidebar != null) ? this.sidebar.container : null,
+		this.editor.graph.container, this.getFormatRegion(),
+		this.tabContainer];
+};
+
+/**
+ * Returns the part of the user interface that is the format panel (see
+ * getTabRegions, focusFormatPanel).
+ */
+EditorUi.prototype.getFormatRegion = function()
+{
+	return this.formatContainer;
+};
+
+/**
+ * Returns the windows of the user interface, eg. Layers, as objects with a
+ * window property (mxWindow). This implementation returns an empty array.
+ */
+EditorUi.prototype.getWindows = function()
+{
+	return [];
+};
+
+/**
+ * Returns the visible windows (see getWindows).
+ */
+EditorUi.prototype.getVisibleWindows = function()
+{
+	var wnds = this.getWindows();
+	var result = [];
+
+	for (var i = 0; i < wnds.length; i++)
+	{
+		if (wnds[i] != null && wnds[i].window != null && wnds[i].window.isVisible())
+		{
+			result.push(wnds[i]);
+		}
+	}
+
+	return result;
+};
+
+/**
+ * Returns the visible window that contains the given element, eg. Layers, or
+ * null if there is none. Windows that are or contain parts of the user
+ * interface (see getTabRegions), eg. the shapes and format windows of the
+ * minimal and sketch themes, are ignored.
+ */
+EditorUi.prototype.getToolWindow = function(elt)
+{
+	var regions = this.getTabRegions();
+	var wnds = this.getVisibleWindows();
+
+	for (var i = 0; i < wnds.length; i++)
+	{
+		if (mxUtils.isAncestorNode(wnds[i].window.div, elt))
+		{
+			for (var j = 0; j < regions.length; j++)
+			{
+				if (regions[j] != null && mxUtils.isAncestorNode(wnds[i].window.div, regions[j]))
+				{
+					return null;
+				}
+			}
+
+			return wnds[i];
+		}
+	}
+
+	return null;
+};
+
+/**
+ * Moves the focus to the first control of a visible window that is not in the
+ * given windows (see getVisibleWindows), ie. a window that was opened since,
+ * eg. Layers from a menu with the keyboard, unless the focus is already in
+ * it. A window without controls, eg. Outline, takes the focus itself so that
+ * Escape closes it. Returns true if such a window has the focus.
+ */
+EditorUi.prototype.focusOpenedWindow = function(windows)
+{
+	var wnds = this.getVisibleWindows();
+
+	for (var i = 0; i < wnds.length; i++)
+	{
+		if (mxUtils.indexOf(windows, wnds[i]) < 0)
+		{
+			var div = wnds[i].window.div;
+
+			if (!mxUtils.isAncestorNode(div, document.activeElement))
+			{
+				var stops = Dialog.getTabStops(div);
+				var first = null;
+
+				// The buttons of the title bar come after the controls
+				for (var j = 0; j < stops.length && first == null; j++)
+				{
+					if (!mxUtils.isAncestorNode(wnds[i].window.title, stops[j]))
+					{
+						first = stops[j];
+					}
+				}
+
+				this.focusTabStop((first != null) ? first : div);
+			}
+
+			if (mxUtils.isAncestorNode(div, document.activeElement))
+			{
+				return true;
+			}
+		}
+	}
+
+	return false;
+};
+
+/**
+ * Moves the focus to the first control of the current dialog if it was opened
+ * since the given dialog, eg. Print from a menu with the keyboard, and does not
+ * have the focus, ie. if it did not focus one of its fields itself. Returns
+ * true if such a dialog has the focus.
+ */
+EditorUi.prototype.focusOpenedDialog = function(dialog)
+{
+	var dlg = this.dialog;
+
+	if (dlg != null && dlg != dialog && dlg.container != null &&
+		dlg.container.parentNode != null)
+	{
+		if (!mxUtils.isAncestorNode(dlg.container, document.activeElement))
+		{
+			dlg.focusTabStop(dlg.getTabStops(), true);
+		}
+
+		return mxUtils.isAncestorNode(dlg.container, document.activeElement);
+	}
+
+	return false;
+};
+
+/**
+ * Moves the focus to the given control (see getTabGroups). A window without
+ * controls, eg. Outline, is focusable only while it has the focus so that a
+ * click into it keeps the focus where it is, eg. in the diagram.
+ */
+EditorUi.prototype.focusTabStop = function(elt)
+{
+	if (!elt.hasAttribute('tabindex') && elt.getAttribute('role') == 'dialog')
+	{
+		var removeTabIndex = function()
+		{
+			elt.removeEventListener('blur', removeTabIndex);
+			elt.removeAttribute('tabindex');
+		};
+
+		elt.setAttribute('tabindex', '-1');
+		elt.addEventListener('blur', removeTabIndex);
+	}
+
+	elt.focus();
+};
+
+/**
+ * Returns the visible parts of the user interface in the order of Tab (see
+ * getTabRegions), each with its controls. The diagram is one control for its
+ * cells (see onKeyDown) and the windows, eg. Layers, follow the diagram that
+ * they float over.
+ */
+EditorUi.prototype.getTabGroups = function()
+{
+	var graph = this.editor.graph;
+	var regions = this.getTabRegions().slice();
+	var wnds = this.getVisibleWindows();
+	var index = mxUtils.indexOf(regions, graph.container) + 1;
+	var groups = [];
+	var all = [];
+
+	for (var i = 0; i < wnds.length; i++)
+	{
+		if (mxUtils.indexOf(regions, wnds[i].window.div) < 0)
+		{
+			regions.splice(index++, 0, wnds[i].window.div);
+		}
+	}
+
+	for (var i = 0; i < regions.length; i++)
+	{
+		var region = regions[i];
+
+		// Collapsed panels have a width of 0 and a border
+		if (region != null && region.clientWidth > 0 && region.clientHeight > 0 &&
+			mxUtils.getCurrentStyle(region).visibility != 'hidden')
+		{
+			// The diagram is one control for its cells (see onKeyDown), or the links
+			// in its labels follow it if it cannot be edited, eg. in the lightbox
+			var elts = (region != graph.container) ? Dialog.getTabStops(region) :
+				((graph.isEnabled()) ? [region] : [region].concat(Dialog.getTabStops(region)));
+			var stops = [];
+
+			// Windows without controls, eg. Outline, are one control (see focusTabStop)
+			if (elts.length == 0 && region.getAttribute('role') == 'dialog')
+			{
+				elts = [region];
+			}
+
+			// The buttons in the title bar of a window come after its controls
+			for (var j = 0; j < wnds.length; j++)
+			{
+				if (wnds[j].window.div == region)
+				{
+					var controls = [];
+					var buttons = [];
+
+					for (var k = 0; k < elts.length; k++)
+					{
+						if (mxUtils.isAncestorNode(wnds[j].window.title, elts[k]))
+						{
+							buttons.push(elts[k]);
+						}
+						else
+						{
+							controls.push(elts[k]);
+						}
+					}
+
+					elts = controls.concat(buttons);
+				}
+			}
+
+			for (var j = 0; j < elts.length; j++)
+			{
+				if (mxUtils.indexOf(all, elts[j]) < 0)
+				{
+					stops.push(elts[j]);
+					all.push(elts[j]);
+				}
+			}
+
+			groups.push({region: region, stops: stops});
+		}
+	}
+
+	return groups;
+};
+
+/**
+ * Returns the controls of the user interface or of the given groups in the
+ * order of Tab (see getTabGroups).
+ */
+EditorUi.prototype.getTabStops = function(groups)
+{
+	groups = (groups != null) ? groups : this.getTabGroups();
+	var stops = [];
+
+	for (var i = 0; i < groups.length; i++)
+	{
+		stops = stops.concat(groups[i].stops);
+	}
+
+	return stops;
+};
+
+/**
+ * Returns the position of the given element in the order of Tab of the given
+ * groups (see getTabGroups): the index of the innermost control that is or
+ * contains the element or, for another element, eg. a click into the format
+ * panel, the index of the next control minus 0.5. Returns null for elements
+ * outside of the groups.
+ */
+EditorUi.prototype.getTabIndex = function(groups, elt)
+{
+	var count = 0;
+
+	for (var i = 0; i < groups.length; i++)
+	{
+		var stops = groups[i].stops;
+
+		if (mxUtils.isAncestorNode(groups[i].region, elt))
+		{
+			// The controls of a group are not in the order of the document if
+			// a window moves its title bar buttons to the end (see getTabGroups),
+			// and controls may contain controls, eg. the button of a page tab
+			var index = null;
+
+			for (var j = 0; j < stops.length; j++)
+			{
+				if (mxUtils.isAncestorNode(stops[j], elt) && (index == null ||
+					mxUtils.isAncestorNode(stops[index], stops[j])))
+				{
+					index = j;
+				}
+			}
+
+			if (index != null)
+			{
+				return count + index;
+			}
+
+			for (var j = 0; j < stops.length; j++)
+			{
+				if ((elt.compareDocumentPosition(stops[j]) &
+					Node.DOCUMENT_POSITION_FOLLOWING) != 0)
+				{
+					return count + j - 0.5;
+				}
+			}
+
+			return count + stops.length - 0.5;
+		}
+
+		count += stops.length;
+	}
+
+	return null;
+};
+
+/**
+ * Returns the element that Tab and Shift+Tab start from: the last clicked
+ * element if no other key was pressed after the click and no Tab used it,
+ * else the element with the focus.
+ */
+EditorUi.prototype.getTabStart = function()
+{
+	return (this.tabStart != null && document.body.contains(this.tabStart)) ?
+		this.tabStart : document.activeElement;
+};
+
+/**
+ * Specifies if Shift+Cursor selects the nearest shape or connector in that
+ * direction and Alt+Cursor moves the selection by the grid size, instead of
+ * the other way around (see createKeyHandler). Default is false.
+ */
+EditorUi.prototype.shiftArrowSelect = false;
+
+/**
+ * Specifies if the empty selection of the diagram is the stop of Tab after its
+ * last cell, not the stop before its first cell (see onKeyDown). Other keys and
+ * clicks reset this (see tabStartHandler). Default is false.
+ */
+EditorUi.prototype.tabEndOfDiagram = false;
+
+/**
+ * Returns the focus and the selection that Tab and Shift+Tab go back to (see
+ * moveTabFocus). The focus in the diagram is the diagram.
+ */
+EditorUi.prototype.getTabState = function()
+{
+	var graph = this.editor.graph;
+	var focus = document.activeElement;
+
+	return {focus: (mxUtils.isAncestorNode(graph.container, focus)) ? graph.container : focus,
+		cells: graph.getSelectionCells(), end: this.tabEndOfDiagram};
+};
+
+/**
+ * Returns true if the given states (see getTabState) have the same focus and
+ * selection.
+ */
+EditorUi.prototype.isTabState = function(a, b)
+{
+	var result = a.focus == b.focus && a.cells.length == b.cells.length &&
+		a.end == b.end;
+
+	for (var i = 0; i < a.cells.length && result; i++)
+	{
+		result = a.cells[i] == b.cells[i];
+	}
+
+	return result;
+};
+
+/**
+ * Restores the given state (see getTabState) and returns true if its focus is
+ * still visible. The selection is restored before the focus as the typing shim
+ * takes the focus for a new selection (see updateTypingShim).
+ */
+EditorUi.prototype.restoreTabState = function(state)
+{
+	var graph = this.editor.graph;
+	var result = state.focus != null && state.focus != document.body &&
+		document.body.contains(state.focus) && state.focus.getClientRects().length > 0;
+
+	if (result)
+	{
+		var cells = [];
+
+		for (var i = 0; i < state.cells.length; i++)
+		{
+			if (graph.model.contains(state.cells[i]))
+			{
+				cells.push(state.cells[i]);
+			}
+		}
+
+		if (!this.isTabState({focus: null, cells: cells},
+			{focus: null, cells: graph.getSelectionCells()}))
+		{
+			graph.setSelectionCells(cells);
+		}
+
+		this.tabStart = null;
+		this.tabEndOfDiagram = state.end;
+		this.focusTabStop(state.focus);
+	}
+
+	return result;
+};
+
+/**
+ * Moves the focus for Tab or Shift+Tab with the given function, which returns
+ * true if it moved the focus, and returns true if the focus was moved. Shift+Tab
+ * right after Tab and Tab right after Shift+Tab go back to the focus and the
+ * selection before, also for a series of keystrokes, eg. after Tab moved into
+ * the diagram, which keeps its selection. Other keys and clicks clear this
+ * history (see tabStartHandler).
+ */
+EditorUi.prototype.moveTabFocus = function(previous, funct)
+{
+	var history = (this.tabHistory != null) ? this.tabHistory : [];
+	var last = history[history.length - 1];
+	var state = this.getTabState();
+	var result = false;
+
+	if (last != null && !this.isTabState(last.to, state))
+	{
+		history = [];
+		last = null;
+	}
+
+	if (last != null && last.previous != previous && this.restoreTabState(last.from))
+	{
+		history.pop();
+		result = true;
+	}
+	else
+	{
+		result = funct();
+		var to = this.getTabState();
+
+		if (result && !this.isTabState(state, to))
+		{
+			history.push({previous: previous, from: state, to: to});
+		}
+	}
+
+	this.tabHistory = history;
+
+	return result;
+};
+
+/**
+ * Moves the focus from the given element, or from nothing, to the next or
+ * previous control in the order of Tab (see getTabGroups) and returns true if
+ * the focus was moved. The order wraps around, except in a frame, eg. in embed
+ * mode, where Tab and Shift+Tab leave the editor at the ends of the order. Tab
+ * and Shift+Tab into the diagram keep the selection, where the empty selection
+ * comes before the first cell for Tab and after the last cell for Shift+Tab
+ * (see onKeyDown).
+ */
+EditorUi.prototype.focusAdjacentTabStop = function(elt, previous)
+{
+	var graph = this.editor.graph;
+	var groups = this.getTabGroups();
+	var stops = this.getTabStops(groups);
+	var index = this.getAdjacentTabIndex(groups, stops, elt, previous);
+	var next = null;
+
+	if (index != null && (window.self === window.top ||
+		(index >= 0 && index < stops.length)))
+	{
+		next = stops[mxUtils.mod(index, stops.length)];
+	}
+
+	if (next != null)
+	{
+		this.tabStart = null;
+		this.focusTabStop(next);
+
+		if (next == graph.container)
+		{
+			this.tabEndOfDiagram = previous;
+		}
+		// Selects the text like Tab does
+		else if (next.nodeName == 'INPUT')
+		{
+			next.select();
+		}
+	}
+
+	return next != null;
+};
+
+/**
+ * Returns the position in the given controls in the order of Tab (see
+ * getTabGroups) that Tab or Shift+Tab moves to from the given element, or
+ * from nothing, which is before the first or after the last control at the
+ * ends of the order, or null if the element is in no part of the order, eg.
+ * in a window that is not one of them (see getWindows).
+ */
+EditorUi.prototype.getAdjacentTabIndex = function(groups, stops, elt, previous)
+{
+	var index = (elt == null || elt == document.body) ? ((previous) ?
+		stops.length - 0.5 : -0.5) : this.getTabIndex(groups, elt);
+
+	return (stops.length > 0 && index != null) ? ((previous) ?
+		Math.ceil(index - 1) : Math.floor(index + 1)) : null;
+};
+
+/**
+ * Returns true if Tab or Shift+Tab from the given element leave the editor,
+ * which is if the editor is in a frame, eg. in embed mode, and the element is
+ * the last or the first control in the order of Tab (see focusFrameExit).
+ */
+EditorUi.prototype.isTabOrderEnd = function(elt, previous)
+{
+	var result = false;
+
+	if (window.self !== window.top)
+	{
+		var groups = this.getTabGroups();
+		var stops = this.getTabStops(groups);
+		var index = this.getAdjacentTabIndex(groups, stops, elt, previous);
+		result = index != null && (index < 0 || index >= stops.length);
+	}
+
+	return result;
+};
+
+/**
+ * Moves the focus to an element at the end of the document, or at its start
+ * if previous is true, if the editor is in a frame, eg. in embed mode, so
+ * that the Tab or Shift+Tab of the browser leaves the frame at the ends of the
+ * order of Tab (see focusAdjacentTabStop), which follows the reading order,
+ * not the order of the document. The element is removed when it loses the
+ * focus.
+ */
+EditorUi.prototype.focusFrameExit = function(previous)
+{
+	if (window.self !== window.top && document.body != null)
+	{
+		// A tab stop as Chrome wraps around in the frame from other elements
+		var elt = document.createElement('div');
+		elt.setAttribute('tabindex', '0');
+		elt.style.position = 'fixed';
+		elt.style.width = '1px';
+		elt.style.height = '1px';
+		elt.style.overflow = 'hidden';
+		elt.style.outline = 'none';
+
+		mxEvent.addListener(elt, 'blur', function()
+		{
+			if (elt.parentNode != null)
+			{
+				elt.parentNode.removeChild(elt);
+			}
+		});
+
+		document.body.insertBefore(elt, (previous) ? document.body.firstChild : null);
+		elt.focus({preventScroll: true});
+	}
+};
+
+/**
+ * Returns true if the given element is in an area that scrolls, eg. the
+ * shapes or the format panel, where the arrow keys without Shift are left to
+ * the browser, which scrolls the area, and only Shift+arrow keys move the
+ * focus (see focusTabStopInDirection). The diagram is no such area, eg. for
+ * the shape picker.
+ */
+EditorUi.prototype.isInScrollArea = function(elt)
+{
+	var graph = this.editor.graph;
+
+	for (var node = elt; node != null && node != document.body && node != graph.container &&
+		node.nodeType == mxConstants.NODETYPE_ELEMENT; node = node.parentNode)
+	{
+		var style = mxUtils.getCurrentStyle(node);
+
+		if (style != null && (/^(auto|scroll|overlay)$/.test(style.overflowY) ||
+			/^(auto|scroll|overlay)$/.test(style.overflowX)))
+		{
+			return true;
+		}
+	}
+
+	return false;
+};
+
+/**
+ * Returns the element of the given keystroke, which is the element with the
+ * focus if the keystroke removed its source, eg. the item of a menu that
+ * Shift+Arrow Left closed (see mxPopupMenu.keyDown).
+ */
+EditorUi.prototype.getKeySource = function(evt)
+{
+	var source = mxEvent.getSource(evt);
+
+	return (source != null && document.body.contains(source)) ?
+		source : document.activeElement;
+};
+
+/**
+ * Returns true if the given element uses the given arrow keystroke itself
+ * instead of moving the focus (see focusTabStopInDirection): multi-line text
+ * uses all arrow keys, selects, sliders, radio buttons, number and date fields
+ * use them without Shift, text fields with suggestions (datalist) use Arrow Up
+ * and Down without Shift, and other text fields use Shift+Arrow Left and Right
+ * to select text, unless they are read-only, and Arrow Left and Right without
+ * Shift except at the start and the end of their text. Shift+arrow keys move
+ * the focus from everywhere else, also from menus (see mxPopupMenu.keyDown).
+ */
+EditorUi.prototype.isArrowKeyEvent = function(elt, evt)
+{
+	var result = elt.isContentEditable || elt.nodeName == 'TEXTAREA';
+
+	if (!result && mxEvent.isShiftDown(evt))
+	{
+		result = (evt.keyCode == 37 || evt.keyCode == 39) &&
+			this.isTextInputElement(elt) && !elt.readOnly;
+	}
+	else if (!result)
+	{
+		if (elt.nodeName == 'SELECT' || (elt.nodeName == 'INPUT' &&
+			(/^(range|radio|number|date|datetime-local|month|time|week)$/.test(elt.type) ||
+			((evt.keyCode == 38 || evt.keyCode == 40) && elt.list != null))))
+		{
+			result = true;
+		}
+		else if (this.isTextInputElement(elt) && (evt.keyCode == 37 || evt.keyCode == 39))
+		{
+			try
+			{
+				result = elt.selectionStart == null || elt.selectionStart != elt.selectionEnd ||
+					((evt.keyCode == 37) ? elt.selectionStart > 0 :
+					elt.selectionEnd < elt.value.length);
+			}
+			catch (e)
+			{
+				result = true;
+			}
+		}
+	}
+
+	return result;
+};
+
+/**
+ * Moves the focus from the given control outside of the diagram to the
+ * nearest control in the direction of the given arrow key (see
+ * getDirectionalDistance), in the same part of the user interface if region
+ * is true, in a window or in the dialog that is showing, and returns true if
+ * the focus was moved. The diagram, where the arrow keys move and select
+ * cells, is left with Shift+Cursor without a selection (see createKeyHandler),
+ * Tab and Escape, and keeps its selection when the focus moves into it.
+ * Controls that float over the diagram, eg. the toolbars of the sketch theme,
+ * move into it after the last control of their part in the direction.
+ */
+EditorUi.prototype.focusTabStopInDirection = function(elt, keyCode, region)
+{
+	var graph = this.editor.graph;
+	var next = null;
+
+	if (elt != null && elt != document.body && (elt == graph.container ||
+		!mxUtils.isAncestorNode(graph.container, elt)))
+	{
+		// A dialog that is showing is the only part of the user interface
+		var groups = (this.dialog != null) ? [{region: this.dialog.container,
+			stops: Dialog.getTabStops(this.dialog.container)}] : this.getTabGroups();
+		var group = null;
+
+		for (var i = 0; i < groups.length && group == null; i++)
+		{
+			if (mxUtils.isAncestorNode(groups[i].region, elt))
+			{
+				group = groups[i];
+			}
+		}
+
+		if (group != null)
+		{
+			// Windows, eg. Layers, keep the focus as they float over the other parts,
+			// and in windows and dialogs Arrow Left and Right stay in the row
+			var inner = this.dialog != null || this.getToolWindow(elt) != null;
+			var bounds = elt.getBoundingClientRect();
+			var dx = (keyCode == 37) ? -1 : ((keyCode == 39) ? 1 : 0);
+			var dy = (keyCode == 38) ? -1 : ((keyCode == 40) ? 1 : 0);
+
+			// Controls whose center is over the diagram float over it
+			var diagram = graph.container.getBoundingClientRect();
+			var cx = (bounds.left + bounds.right) / 2;
+			var cy = (bounds.top + bounds.bottom) / 2;
+			var floating = !region && !inner && elt != graph.container &&
+				cx > diagram.left && cx < diagram.right &&
+				cy > diagram.top && cy < diagram.bottom;
+			var stops = (region || inner || floating) ? group.stops : this.getTabStops(groups);
+
+			// Includes the controls of grids that are not tab stops, eg. the colors
+			var targets = stops.concat(this.getDirectionalStops((region || inner || floating) ?
+				group.region : document.body));
+
+			var findNext = mxUtils.bind(this, function()
+			{
+				var result = null;
+				var min = null;
+
+				for (var i = 0; i < targets.length; i++)
+				{
+					if (!mxUtils.isAncestorNode(targets[i], elt) &&
+						!mxUtils.isAncestorNode(elt, targets[i]))
+					{
+						var dist = this.getDirectionalDistance(bounds,
+							targets[i].getBoundingClientRect(), dx, dy, inner);
+
+						if (dist != null && (min == null || dist < min))
+						{
+							result = targets[i];
+							min = dist;
+						}
+					}
+				}
+
+				return result;
+			});
+
+			// Arrow Left and Right move along the controls inside of a control
+			// first, eg. the buttons in the title of a library
+			next = (dx != 0) ? this.getInnerTabStop(stops, elt, dx) : null;
+
+			if (next == null)
+			{
+				next = findNext();
+			}
+
+			// In windows and dialogs, Arrow Left and Right continue with the previous or
+			// next control in the order of Tab at the ends of a row, eg. from the preview
+			// of the More Shapes dialog to its buttons
+			if (next == null && inner && dx != 0)
+			{
+				var index = this.getTabIndex([group], elt);
+
+				if (index != null)
+				{
+					next = group.stops[(dx > 0) ? Math.floor(index) + 1 : Math.ceil(index) - 1] || null;
+				}
+			}
+
+			if (next == null)
+			{
+				// The diagram is beyond the last control of a part that floats over it
+				if (floating)
+				{
+					next = graph.container;
+				}
+				// The diagram continues from its center if no control is beyond its
+				// edge, eg. if the toolbars float over it in the sketch theme
+				else if (elt == graph.container)
+				{
+					cx = bounds.left + elt.clientWidth / 2;
+					cy = bounds.top + elt.clientHeight / 2;
+					bounds = {left: cx, right: cx, top: cy, bottom: cy};
+					next = findNext();
+				}
+			}
+
+			if (next != null)
+			{
+				this.tabStart = null;
+
+				// Moves only the focus, eg. without the menu that the search shows
+				// when it gets the focus (see addMenuHandler)
+				try
+				{
+					this.arrowFocus = true;
+					this.focusTabStop(next);
+				}
+				finally
+				{
+					this.arrowFocus = false;
+				}
+
+				// Puts the caret at the end of the text in the direction of the
+				// arrow key, so that the next arrow key in this direction moves on
+				if (next.nodeName == 'INPUT' && this.isTextInputElement(next))
+				{
+					try
+					{
+						var pos = (keyCode == 37) ? 0 : next.value.length;
+						next.setSelectionRange(pos, pos);
+					}
+					catch (e)
+					{
+						// ignores fields without a caret, eg. numbers
+					}
+				}
+			}
+		}
+	}
+
+	return next != null;
+};
+
+/**
+ * Returns the control before (dx is -1) or after (dx is 1) the given control
+ * in the row of a control of the given controls and the controls inside of
+ * it, eg. the title of a library and its buttons, or null if there is none
+ * (see focusTabStopInDirection).
+ */
+EditorUi.prototype.getInnerTabStop = function(stops, elt, dx)
+{
+	var row = null;
+
+	for (var i = 0; i < stops.length && row == null; i++)
+	{
+		if (mxUtils.isAncestorNode(stops[i], elt))
+		{
+			var inner = [];
+
+			for (var j = 0; j < stops.length; j++)
+			{
+				if (stops[j] != stops[i] && mxUtils.isAncestorNode(stops[i], stops[j]))
+				{
+					inner.push(stops[j]);
+				}
+			}
+
+			if (inner.length > 0)
+			{
+				row = [stops[i]].concat(inner);
+			}
+		}
+	}
+
+	var index = (row != null) ? mxUtils.indexOf(row, elt) + dx : -1;
+
+	return (index >= 0 && index < row.length) ? row[index] : null;
+};
+
+/**
+ * Selects the shape or connector that is nearest to the selection in the
+ * direction of the given arrow key (see getDirectionalDistance) and returns
+ * true if a cell was selected. A connector counts as the middle of its path,
+ * so that it comes between the shapes that it connects. Cells that contain or
+ * are contained in the selection, labels of connectors and cells whose center
+ * is not beyond the center of the selection are skipped, so that eg. two
+ * connectors on the same path do not select each other. Each level of nesting
+ * between a cell and the selection counts as 1 px, so that eg. the next cell
+ * of a table comes before its row, which has the same edges, and a shape next
+ * to a list before its items (Tab goes into containers, Shift+Tab out).
+ */
+EditorUi.prototype.selectCellInDirection = function(keyCode)
+{
+	var graph = this.editor.graph;
+	var model = graph.model;
+	var cell = graph.getSelectionCell();
+	var next = null;
+
+	var bounds = function(s)
+	{
+		var p = (model.isEdge(s.cell)) ? graph.view.getPoint(s) : null;
+
+		return (p != null) ? {left: p.x, top: p.y, right: p.x, bottom: p.y} :
+			{left: s.x, top: s.y, right: s.x + s.width, bottom: s.y + s.height};
+	};
+
+	var depth = function(c)
+	{
+		var result = 0;
+
+		for (var p = model.getParent(c); p != null; p = model.getParent(p))
+		{
+			result++;
+		}
+
+		return result;
+	};
+
+	var state = graph.view.getState(cell);
+
+	if (state != null)
+	{
+		var level = depth(cell);
+		var a = bounds(state);
+		var dx = (keyCode == 37) ? -1 : ((keyCode == 39) ? 1 : 0);
+		var dy = (keyCode == 38) ? -1 : ((keyCode == 40) ? 1 : 0);
+		var min = null;
+
+		graph.view.states.visit(mxUtils.bind(this, function(key, s)
+		{
+			if (s.cell != cell && (model.isEdge(s.cell) || (model.isVertex(s.cell) &&
+				!model.isEdge(model.getParent(s.cell)))) &&
+				graph.isCellSelectable(s.cell) &&
+				!model.isAncestor(s.cell, cell) &&
+				!model.isAncestor(cell, s.cell))
+			{
+				var b = bounds(s);
+				var dist = (dx * (b.left + b.right - a.left - a.right) +
+					dy * (b.top + b.bottom - a.top - a.bottom) > 0) ?
+					this.getDirectionalDistance(a, b, dx, dy) : null;
+
+				if (dist != null)
+				{
+					dist += Math.abs(depth(s.cell) - level);
+				}
+
+				if (dist != null && (min == null || dist < min))
+				{
+					next = s.cell;
+					min = dist;
+				}
+			}
+		}));
+
+		if (next != null)
+		{
+			graph.setSelectionCell(next);
+			graph.scrollCellToVisible(next);
+		}
+	}
+
+	return next != null;
+};
+
+/**
+ * Returns the visible controls in the given element that Shift+arrow keys move
+ * to although they are not tab stops, eg. the colors of the color dialog (see
+ * Editor.createKeyboardGrid).
+ */
+EditorUi.prototype.getDirectionalStops = function(container)
+{
+	var elts = container.getElementsByClassName('geDirectionalStop');
+	var result = [];
+
+	for (var i = 0; i < elts.length; i++)
+	{
+		if (elts[i].getClientRects().length > 0)
+		{
+			result.push(elts[i]);
+		}
+	}
+
+	return result;
+};
+
+/**
+ * Returns the distance from the bounds a to the bounds b in the direction
+ * dx, dy or null if b is not in that direction, or for left and right not in
+ * the same row if row is true. The gap across the direction counts 30 times
+ * for left and right and twice for up and down, so that the controls in the
+ * same row or column come first, and the offset of the centers decides
+ * between controls at the same distance.
+ */
+EditorUi.prototype.getDirectionalDistance = function(a, b, dx, dy, row)
+{
+	var tol = 2;
+	var along = (dx > 0) ? b.left - a.right : ((dx < 0) ? a.left - b.right :
+		((dy > 0) ? b.top - a.bottom : a.top - b.bottom));
+	var result = null;
+
+	if (along >= -tol)
+	{
+		var across = (dx != 0) ? Math.max(0, Math.max(a.top, b.top) -
+			Math.min(a.bottom, b.bottom)) : Math.max(0, Math.max(a.left, b.left) -
+			Math.min(a.right, b.right));
+		var offset = (dx != 0) ? Math.abs((a.top + a.bottom) - (b.top + b.bottom)) / 2 :
+			Math.abs((a.left + a.right) - (b.left + b.right)) / 2;
+
+		if (!row || dx == 0 || across == 0)
+		{
+			result = Math.max(0, along) + ((dx != 0) ? 30 : 2) * across + offset / 100;
+		}
+	}
+
+	return result;
+};
+
+/**
+ * Inserts the focused or else the first shape of the shown shape picker for a
+ * keystroke that types a character and returns true if it did. The character
+ * becomes the label, like typing on a selected cell. Space is left for panning
+ * and keys with a binding run their shortcut. Characters typed with AltGr
+ * (which Windows reports with Ctrl and Alt pressed) are typed, keys with Alt
+ * or Ctrl alone are not. Called from onKeyPress for keystrokes in the container
+ * (also in the typing shim of a selected cell) and from the key handler for
+ * keystrokes outside (eg. if the page has the focus).
+ */
+EditorUi.prototype.typeIntoShapePicker = function(evt)
+{
+	var graph = this.editor.graph;
+	var altGraph = !mxClient.IS_MAC && typeof evt.getModifierState === 'function' &&
+		evt.getModifierState('AltGraph');
+
+	if (this.isShapePickerVisible() && this.shapePicker.insertShapeForTyping != null &&
+		this.isImmediateEditingEvent(evt) && graph.isEnabled() && !graph.isEditing() &&
+		evt.key != null && evt.key.length === 1 && evt.key != ' ' &&
+		(altGraph || (!mxEvent.isAltDown(evt) && !mxEvent.isControlDown(evt))) &&
+		!mxEvent.isMetaDown(evt) && !EditorUi.isComposingKeyEvent(evt) &&
+		(this.keyHandler == null || this.keyHandler.resolveFunction(evt) == null))
+	{
+		this.shapePicker.insertShapeForTyping(evt);
+
+		return true;
+	}
+
+	return false;
 };
 
 /**
@@ -2721,6 +6036,13 @@ EditorUi.prototype.onKeyDown = function(evt)
 EditorUi.prototype.onKeyPress = function(evt)
 {
 	var graph = this.editor.graph;
+
+	// Typing while a shape picker is shown inserts one of its shapes, also
+	// if a cell is selected and the typing shim has the focus
+	if (this.typeIntoShapePicker(evt))
+	{
+		return;
+	}
 
 	// Skip if the event came from the typing shim (the shim handles editing start)
 	if (this.typingShim != null && mxEvent.getSource(evt) === this.typingShim)
@@ -2738,7 +6060,7 @@ EditorUi.prototype.onKeyPress = function(evt)
 		{
 			// Defers to mxKeyHandler if it has a binding for this key
 			// (e.g. "/" for omni search) to avoid intercepting shortcuts
-			if (this.keyHandler != null && this.keyHandler.getFunction(evt) != null)
+			if (this.keyHandler != null && this.keyHandler.resolveFunction(evt) != null)
 			{
 				return;
 			}
@@ -2748,6 +6070,20 @@ EditorUi.prototype.onKeyPress = function(evt)
 			graph.startEditing();
 		}
 	}
+};
+
+/**
+ * Returns true if focusing an editable element on this device is expected to
+ * engage the virtual keyboard (Android and iOS tablets, other multi-touch
+ * devices). Hidden editable elements that only exist to capture keystrokes or
+ * clipboard events from a physical keyboard use this to add inputmode="none",
+ * which keeps the soft keyboard and its side effects (viewport resize, scroll
+ * of the focused element into view) out of the way.
+ */
+EditorUi.prototype.isVirtualKeyboardDevice = function()
+{
+	return mxClient.IS_ANDROID || mxClient.IS_IOS ||
+		('ontouchstart' in document.documentElement && navigator.maxTouchPoints > 1);
 };
 
 /**
@@ -2768,11 +6104,13 @@ EditorUi.prototype.installTypingShim = function()
 	shim.setAttribute('autocapitalize', 'off');
 	shim.setAttribute('spellcheck', 'false');
 
+	// Names the field that has the focus while a cell is selected (typing edits its label)
+	shim.setAttribute('aria-label', mxResources.get('editText'));
+
 	// Suppress virtual keyboard on touch devices (Android/iOS tablets).
 	// The shim is for capturing keystrokes from physical keyboards and IME;
 	// on touch-only devices focusing a textarea triggers the soft keyboard.
-	if (mxClient.IS_ANDROID || mxClient.IS_IOS ||
-		('ontouchstart' in document.documentElement && navigator.maxTouchPoints > 1))
+	if (this.isVirtualKeyboardDevice())
 	{
 		shim.setAttribute('inputmode', 'none');
 	}
@@ -2842,11 +6180,18 @@ EditorUi.prototype.installTypingShim = function()
 			return;
 		}
 
+		// Shift+Insert: let through for native paste via the same
+		// clipboard element (shown on the Insert keydown there)
+		if (evt.keyCode == 45 && mxEvent.isShiftDown(evt) && !mxEvent.isAltDown(evt))
+		{
+			return;
+		}
+
 		// Printable character without modifier: let it type into the shim
 		if (evt.key != null && evt.key.length === 1 && !mxEvent.isAltDown(evt))
 		{
 			// But check for keyboard shortcuts bound to this key
-			if (this.keyHandler != null && this.keyHandler.getFunction(evt) != null)
+			if (this.keyHandler != null && this.keyHandler.resolveFunction(evt) != null)
 			{
 				evt.preventDefault();
 			}
@@ -2919,10 +6264,31 @@ EditorUi.prototype.installTypingShim = function()
 };
 
 /**
+ * Keystrokes in the typing shim are for the diagram, not for a text field, so
+ * a menu that is showing handles them (see mxPopupMenu.documentKeyDown).
+ */
+(function()
+{
+	var mxPopupMenuIsTextInputEvent = mxPopupMenu.prototype.isTextInputEvent;
+
+	mxPopupMenu.prototype.isTextInputEvent = function(evt)
+	{
+		return mxPopupMenuIsTextInputEvent.apply(this, arguments) &&
+			mxEvent.getSource(evt).className != 'mxTypingShim';
+	};
+})();
+
+/**
  * Shows or hides the typing shim based on the current state.
  */
 EditorUi.prototype.updateTypingShim = function()
 {
+	// Deferred updates can run after the UI was destroyed
+	if (this.editor == null)
+	{
+		return;
+	}
+
 	var graph = this.editor.graph;
 
 	if (!graph.isEditing() && !graph.isSelectionEmpty() &&
@@ -2954,9 +6320,29 @@ EditorUi.prototype.showTypingShim = function()
 
 	if (state != null)
 	{
-		// Position near the cell so IME candidate window appears at the right location
-		shim.style.left = Math.round(state.x) + 'px';
-		shim.style.top = Math.round(state.y) + 'px';
+		// Never steal focus from a text input or editable element that lives
+		// outside the graph container (Find/Replace, Edit Data, ...). Checked
+		// before either the clipboard element or the shim is focused: a
+		// clipboard element left attached (e.g. after Ctrl+F, whose Ctrl/Meta
+		// keyup teardown the Find dialog consumes) would otherwise grab the
+		// next keystroke out of the search field.
+		var ae = document.activeElement;
+
+		if (ae != null && ae !== document.body && ae !== graph.container &&
+			!graph.container.contains(ae))
+		{
+			return;
+		}
+
+		// Position near the cell so IME candidate window appears at the right
+		// location, inside the visible area of the container, as Safari scrolls
+		// the container to the focused shim despite preventScroll (eg. to the
+		// top left corner of a large cell or the source of an edge)
+		var c = graph.container;
+		shim.style.left = Math.round(Math.max(c.scrollLeft, Math.min(state.x,
+			c.scrollLeft + c.clientWidth - 8))) + 'px';
+		shim.style.top = Math.round(Math.max(c.scrollTop, Math.min(state.y,
+			c.scrollTop + c.clientHeight - 24))) + 'px';
 
 		if (shim.parentNode !== graph.container)
 		{
@@ -3009,16 +6395,22 @@ EditorUi.prototype.showTypingShim = function()
 			return;
 		}
 
-		// Do not steal focus from input/textarea elements outside the graph
-		// container (e.g., Find/Replace dialog, Edit Data dialog) or from
-		// the contentEditable clipboard element used by native copy/paste
-		var ae = document.activeElement;
-
-		if ((ae == null || ae === document.body || ae === graph.container ||
-			graph.container.contains(ae)) && (ae == null ||
-			ae.contentEditable !== 'true'))
+		// External inputs are already handled by the early return above, so ae
+		// is null/body/container/inside-container here. Still defer to a
+		// contentEditable inside the container (e.g. the clipboard element).
+		if (ae == null || ae.contentEditable !== 'true')
 		{
+			var sx = graph.container.scrollLeft;
+			var sy = graph.container.scrollTop;
+
 			shim.focus({preventScroll: true});
+
+			// Restores the scroll position if the browser ignored preventScroll
+			if (graph.container.scrollLeft != sx || graph.container.scrollTop != sy)
+			{
+				graph.container.scrollLeft = sx;
+				graph.container.scrollTop = sy;
+			}
 		}
 	}
 };
@@ -3032,7 +6424,14 @@ EditorUi.prototype.hideTypingShim = function()
 
 	if (shim != null && shim.parentNode != null)
 	{
+		var focused = document.activeElement == shim;
 		shim.parentNode.removeChild(shim);
+
+		// Keeps the focus in the diagram, eg. after deleting the selected cell
+		if (focused)
+		{
+			this.editor.graph.container.focus({preventScroll: true});
+		}
 	}
 };
 
@@ -3045,21 +6444,36 @@ EditorUi.prototype.isImmediateEditingEvent = function(evt)
 };
 
 /**
- * Updates the CSS for the given element to match the selection.
+ * Updates the CSS for the given element to match the selection. The optional
+ * label is the element for the text of no marker, which is otherwise written
+ * to the marker element. If noneImage is true, no marker is shown as the
+ * image of None in the menu of the markers (the line without a marker, named
+ * None) instead of the text.
  */
-EditorUi.prototype.updateCssForMarker = function(markerDiv, prefix, shape, marker, fill)
+EditorUi.prototype.updateCssForMarker = function(markerDiv, prefix, shape, marker, fill, label, noneImage)
 {
 	var src = this.getImageForMarker(marker, fill, shape);
+	var none = src == null && noneImage;
 	markerDiv.innerHTML = '';
 
-	if (src == null)
+	if (label != null)
 	{
-		markerDiv.innerHTML = mxUtils.htmlEntities(mxResources.get('none'));
+		label.innerHTML = '';
+	}
+
+	if (src == null && !none)
+	{
+		mxUtils.write((label != null) ? label : markerDiv, mxResources.get('none'));
 	}
 	else
 	{
 		var img = document.createElement('img');
-		img.setAttribute('src', src);
+		img.setAttribute('src', (none) ? Format.noMarkerImage.src : src);
+
+		if (none)
+		{
+			img.setAttribute('alt', mxResources.get('none'));
+		}
 
 		if (prefix == 'end')
 		{
@@ -3224,6 +6638,10 @@ EditorUi.prototype.getImageForEdgeShape = function(style)
 	{
 		result = Format.simpleArrowImage.src;
 	}
+	else if (style.shape == 'taperedArrow')
+	{
+		result = Format.taperedArrowImage.src;
+	}
 	else if (style.shape == 'filledEdge')
 	{
 		result = Format.filledEdgeImage.src;
@@ -3241,10 +6659,34 @@ EditorUi.prototype.getImageForEdgeShape = function(style)
 };
 
 /**
+ * Returns the name of the shape of connectors in the given style, the title
+ * of its item in the menu Connection of the Format panel (Line, Link,
+ * Arrow, ...), for the image of getImageForEdgeShape.
+ */
+EditorUi.prototype.getNameForEdgeShape = function(style)
+{
+	var names = {'link': 'link', 'flexArrow': 'arrow', 'arrow': 'simpleArrow',
+		'taperedArrow': 'taperedArrow', 'filledEdge': 'filledEdge',
+		'pipe': 'pipe', 'wire': 'wire'};
+	var shape = (style != null) ? style.shape : null;
+
+	return mxResources.get((typeof shape === 'string' &&
+		Object.prototype.hasOwnProperty.call(names, shape)) ?
+		names[shape] : 'line');
+};
+
+/**
  * Returns the image for the edge style in the given style.
  */
 EditorUi.prototype.getImageForEdgeStyle = function(style)
 {
+	// libavoid auto-routing edges are orthogonal + the flag; show the distinct
+	// obstacle-avoiding icon rather than the plain orthogonal one.
+	if (mxUtils.getValue(style, 'libavoidRouting', null) == '1')
+	{
+		return Format.libavoidImage.src;
+	}
+
 	var result = Format.orthogonalImage.src;
 	var es = mxUtils.getValue(style, mxConstants.STYLE_EDGE, null);
 	
@@ -3266,6 +6708,10 @@ EditorUi.prototype.getImageForEdgeStyle = function(style)
 	{
 		result = Format.entityImage.src;
 	}
+	else if (es == 'sequenceEdgeStyle')
+	{
+		result = Format.sequenceImage.src;
+	}
 	else if (es == 'elbowEdgeStyle')
 	{
 		result = (mxUtils.getValue(style, mxConstants.STYLE_ELBOW, null) == 'vertical') ?
@@ -3278,6 +6724,34 @@ EditorUi.prototype.getImageForEdgeStyle = function(style)
 	}
 
 	return result;
+};
+
+/**
+ * Returns the name of the waypoints of connectors in the given style, the
+ * title of the item of its image of getImageForEdgeStyle in the menu Waypoints
+ * of the Format panel (Straight, Orthogonal, ...; the image of a vertical
+ * elbow is the item Horizontal there).
+ */
+EditorUi.prototype.getNameForEdgeStyle = function(style)
+{
+	var names = [['straightImage', 'straight'], ['orthogonalImage', 'orthogonal'],
+		['libavoidImage', 'libavoidAutoRoute'], ['verticalElbowImage', 'horizontal'],
+		['horizontalElbowImage', 'vertical'], ['horizontalIsometricImage', 'isometric'],
+		['verticalIsometricImage', 'isometric'], ['curvedImage', 'curved'],
+		['entityImage', 'entityRelation'], ['sequenceImage', 'sequenceDiagram']];
+	var src = this.getImageForEdgeStyle(style);
+
+	for (var i = 0; i < names.length; i++)
+	{
+		var img = Format[names[i][0]];
+
+		if (img != null && img.src == src)
+		{
+			return mxResources.get(names[i][1]);
+		}
+	}
+
+	return mxResources.get('orthogonal');
 };
 
 /**
@@ -3311,7 +6785,7 @@ EditorUi.prototype.initClipboard = function()
 	var ui = this;
 
 	var mxClipboardCut = mxClipboard.cut;
-	mxClipboard.cut = function(graph)
+	mxClipboard.cut = function(graph, cells)
 	{
 		if (graph.cellEditor.isContentEditing())
 		{
@@ -3319,13 +6793,14 @@ EditorUi.prototype.initClipboard = function()
 		}
 		else
 		{
-			mxClipboardCut.apply(this, arguments);
+			mxClipboardCut.call(this, graph, graph.getCutCells(
+				(cells != null) ? cells : graph.getSelectionCells()));
 		}
 		
 		ui.updatePasteActionStates();
 	};
 	
-	mxClipboard.copy = function(graph)
+	mxClipboard.copy = function(graph, cells)
 	{
 		var result = null;
 		
@@ -3335,7 +6810,7 @@ EditorUi.prototype.initClipboard = function()
 		}
 		else
 		{
-			result = result || graph.getSelectionCells();
+			result = (cells != null) ? cells : graph.getSelectionCells();
 			result = graph.getExportableCells(graph.model.getTopmostCells(result));
 			
 			var cloneMap = new Object();
@@ -3366,6 +6841,9 @@ EditorUi.prototype.initClipboard = function()
 						geo.relative = false;
 						geo.x = state.x / state.view.scale - state.view.translate.x;
 						geo.y = state.y / state.view.scale - state.view.translate.y;
+
+						// Stores the text styles that the label inherits from the edge
+						clones[i].setStyle(graph.updateInheritedLabelValues(result[i], clones[i].getStyle()));
 					}
 				}
 			}
@@ -3426,6 +6904,13 @@ EditorUi.prototype.initClipboard = function()
 EditorUi.prototype.lazyZoomDelay = 20;
 
 /**
+ * Specifies if the diagram or the pages are fitted to the window again if
+ * the size of the container changes (see <setFitWindowEnabled>). Default is
+ * false.
+ */
+EditorUi.prototype.fitWindowEnabled = false;
+
+/**
  * Delay before update of DOM when using preview.
  */
 EditorUi.prototype.wheelZoomDelay = 500;
@@ -3444,13 +6929,54 @@ EditorUi.prototype.initCanvas = function()
 	var graph = this.editor.graph;
 	graph.timerAutoScroll = true;
 
-	/**
-	 * Returns the padding for pages in page view with scrollbars.
-	 */
-	graph.getPagePadding = function()
+	// Marks chromeless views for the fit, viewbox and scroll paths. The
+	// minimal theme creates a chromeless editor that is no chromeless view.
+	graph.chromeless = this.editor.isChromelessView();
+
+	// Paints the cells in model units so that zoom and pan do not repaint
+	graph.view.modelCoordinates = Editor.fastRendering ||
+		this.editor.isChromelessView();
+
+	// Replaces the zoom preview sooner as zooming does not repaint, and
+	// zooms chromeless views without a preview
+	if (graph.view.modelCoordinates)
 	{
-		return new mxPoint(Math.max(0, Math.round((graph.container.offsetWidth - 34) / graph.view.scale)),
-				Math.max(0, Math.round((graph.container.offsetHeight - 34) / graph.view.scale)));
+		this.wheelZoomDelay = 150;
+
+		if (this.editor.isChromelessView())
+		{
+			this.lazyZoomDelay = 0;
+		}
+	}
+
+	if (this.isFitWindowSupported())
+	{
+		this.installFitWindowHandler();
+	}
+
+	// Enables autoscroll near container edges that touch the window
+	// edge, eg. if the side panels are hidden
+	var graphCreatePanningManager = graph.createPanningManager;
+
+	graph.createPanningManager = function()
+	{
+		var pm = graphCreatePanningManager.apply(this, arguments);
+		pm.windowBorder = 20;
+
+		return pm;
+	};
+
+	/**
+	 * Returns the padding for pages in page view with scrollbars for the
+	 * given scale or the scale of the view.
+	 */
+	graph.getPagePadding = function(scale)
+	{
+		var metrics = graph.getContainerMetrics();
+		scale = (scale != null) ? scale : graph.view.scale;
+
+		return new mxPoint(Math.max(0, Math.round((metrics.offsetWidth - 34) / scale)),
+				Math.max(0, Math.round((metrics.offsetHeight - 34) / scale)));
 	};
 
 	// Fits the number of background pages to the graph
@@ -3479,6 +7005,154 @@ EditorUi.prototype.initCanvas = function()
 	
 	if (this.editor.isChromelessView())
 	{
+		// Returns true if the diagram is padded (see isChromelessDiagramPadded)
+		var isPadded = function()
+		{
+			return ui.isChromelessDiagramPadded();
+		};
+
+		// Returns the bounds of the diagram or the pages in model units. The
+		// bounds of the last validation are also valid before the validation
+		// of a new scale or translate (see view.validate below).
+		var getDiagramBounds = function()
+		{
+			if (!graph.pageVisible && graph.view.modelGraphBounds != null)
+			{
+				return graph.view.modelGraphBounds;
+			}
+			else
+			{
+				var bds = (graph.pageVisible) ? graph.view.getBackgroundPageBounds() :
+					graph.getGraphBounds();
+				var s = graph.view.scale;
+				var tr = graph.view.translate;
+
+				return new mxRectangle(bds.x / s - tr.x, bds.y / s - tr.y,
+					bds.width / s, bds.height / s);
+			}
+		};
+
+		// Returns the page padding of the editor for the given scale, which is
+		// limited to the minimum zoom of 1% so that the tiny fit scale of a far
+		// away cell does not move the diagram to coordinates where it loses its
+		// precision (eg. no free boxes for automatic labels)
+		var getPadding = function(scale)
+		{
+			return graph.getPagePadding(Math.max(0.01, scale));
+		};
+
+		// Adds the page padding of the editor around the diagram so that it can
+		// be moved almost out of the view at any scale [jgraph/drawio#5811]
+		var graphGetChromelessTranslate = graph.getChromelessTranslate;
+
+		graph.getChromelessTranslate = function(scale)
+		{
+			if (isPadded())
+			{
+				var b = getDiagramBounds();
+				var pad = getPadding(scale);
+				var t = this.view.translate;
+				var tx = pad.x - b.x;
+				var ty = pad.y - b.y;
+
+				// Ignores differences of less than one unit, which may be
+				// rounding errors of the bounds, to keep the translate stable
+				return new mxPoint((Math.abs(t.x - tx) < 1) ? t.x : Math.floor(tx),
+					(Math.abs(t.y - ty) < 1) ? t.y : Math.floor(ty));
+			}
+			else
+			{
+				return graphGetChromelessTranslate.apply(this, arguments);
+			}
+		};
+
+		// Updates the padding for the scale, the size of the container and the
+		// diagram and keeps the view (see the sizeDidChange of the editor below)
+		var graphSizeDidChange = graph.sizeDidChange;
+		var lastPage = null;
+
+		graph.sizeDidChange = function()
+		{
+			if (isPadded())
+			{
+				var b = getDiagramBounds();
+				var pad = getPadding(this.view.scale);
+				var tr = this.getChromelessTranslate(this.view.scale);
+				var t = this.view.translate;
+				var pageChanged = ui.currentPage != lastPage;
+				lastPage = ui.currentPage;
+				this.minimumGraphSize = new mxRectangle(0, 0,
+					b.width + 2 * pad.x, b.height + 2 * pad.y);
+
+				// Ignores translates that are not finite, which would never be
+				// equal to the translate that is set and translate it forever
+				if (isFinite(tr.x) && isFinite(tr.y) && (tr.x != t.x || tr.y != t.y))
+				{
+					var dx = Math.round((tr.x - t.x) * this.view.scale);
+					var dy = Math.round((tr.y - t.y) * this.view.scale);
+					var sl = this.container.scrollLeft;
+					var st = this.container.scrollTop;
+
+					// Calls this function again, which keeps the new translate,
+					// and its listeners, eg. the page selection, which must see
+					// the padding of the scale it sets, so there is no guard
+					this.view.setTranslate(tr.x, tr.y);
+
+					// Keeps the view unless a new page was shown, whose view the
+					// page selection sets. Uses the scroll position before the
+					// translate, as the browser clamps it if the size shrinks.
+					if (!pageChanged)
+					{
+						this.container.scrollLeft = sl + dx;
+						this.container.scrollTop = st + dy;
+					}
+
+					return;
+				}
+			}
+
+			graphSizeDidChange.apply(this, arguments);
+		};
+
+		// Applies the padding for a new scale or size of the container before
+		// the validation, which sizeDidChange would otherwise repeat for the
+		// new translate (see the validate of the editor below). Changes of the
+		// bounds or of the pages are still padded in sizeDidChange.
+		var viewValidate = graph.view.validate;
+
+		graph.view.validate = function(cell)
+		{
+			var scroll = null;
+
+			if (cell == null && this.modelCoordinates && !graph.pageVisible &&
+				this.modelGraphBounds != null && isPadded())
+			{
+				var tr = graph.getChromelessTranslate(this.scale);
+				var t = this.translate;
+
+				if (isFinite(tr.x) && isFinite(tr.y) && (tr.x != t.x || tr.y != t.y))
+				{
+					scroll =(ui.currentPage != lastPage) ? null : new mxPoint(
+						graph.container.scrollLeft + Math.round((tr.x - t.x) * this.scale),
+						graph.container.scrollTop + Math.round((tr.y - t.y) * this.scale));
+					t.x = tr.x;
+					t.y = tr.y;
+				}
+			}
+
+			var result = viewValidate.apply(this, arguments);
+
+			// Keeps the view after the size of the container was updated
+			if (scroll != null)
+			{
+				graph.sizeDidChange();
+				graph.container.scrollLeft = scroll.x;
+				graph.container.scrollTop = scroll.y;
+			}
+
+			return result;
+		};
+
         resize = mxUtils.bind(this, function(autoscale, maxScale, cx, cy)
         {
             if (graph.container != null && !graph.isViewer())
@@ -3486,20 +7160,9 @@ EditorUi.prototype.initCanvas = function()
                 cx = (cx != null) ? cx : 0;
                 cy = (cy != null) ? cy : 0;
                 
-                var bds = (graph.pageVisible) ?
-					graph.view.getBackgroundPageBounds() :
-					graph.getGraphBounds();
+                var b = getDiagramBounds();
                 var scroll = mxUtils.hasScrollbars(graph.container);
-                var tr = graph.view.translate;
                 var s = graph.view.scale;
-                
-                // Normalizes the bounds
-                var b = mxRectangle.fromRectangle(bds);
-                b.x = b.x / s - tr.x;
-                b.y = b.y / s - tr.y;
-                b.width /= s;
-                b.height /= s;
-                
                 var st = graph.container.scrollTop;
                 var sl = graph.container.scrollLeft;
                 var sb = (document.documentMode >= 8) ? 20 : 14;
@@ -3515,15 +7178,34 @@ EditorUi.prototype.initCanvas = function()
                 var ns = (autoscale) ? Math.max(0.3, Math.min(maxScale || 1, cw / b.width)) : s;
                 var dx = ((cw - ns * b.width) / 2) / ns;
                 var dy = (this.lightboxVerticalDivider == 0) ? 0 : ((ch - ns * b.height) / this.lightboxVerticalDivider) / ns;
-                
-                if (scroll)
-                {
-                    dx = Math.max(dx, 0);
-                    dy = Math.max(dy, 0);
-                }
 
-                if (scroll || bds.width < cw || bds.height < ch)
+                if (isPadded())
                 {
+                    // Updates the padding for the size of the view, which keeps
+                    // the view, or places the diagram if the view is reset
+                    if (ns != s)
+                    {
+                        graph.view.setScale(ns);
+                    }
+                    else
+                    {
+                        graph.sizeDidChange();
+                    }
+
+                    if (autoscale)
+                    {
+                        this.centerChromelessDiagram();
+                    }
+                }
+                else if (scroll || b.width * s < cw || b.height * s < ch)
+                {
+                    // Centers the diagram if it fits into the view
+                    if (scroll)
+                    {
+                        dx = Math.max(dx, 0);
+                        dy = Math.max(dy, 0);
+                    }
+
                     graph.view.scaleAndTranslate(ns, Math.floor(dx - b.x), Math.floor(dy - b.y));
                     graph.container.scrollTop = st * ns / s;
                     graph.container.scrollLeft = sl * ns / s;
@@ -3543,6 +7225,7 @@ EditorUi.prototype.initCanvas = function()
 		this.chromelessWindowResize = mxUtils.bind(this, function()
 	   	{
 			this.chromelessResize(false);
+			this.centerChromelessDiagram(true);
 	   	});
 
 		// Removable resize listener
@@ -3557,7 +7240,46 @@ EditorUi.prototype.initCanvas = function()
 	   	{
 	   		mxEvent.removeListener(window, 'resize', autoscaleResize);
 	   	});
-	   	
+
+		// Refits when the container gets its first usable size. The window resize
+		// listener above keeps the current scale, so a viewer that was loaded into
+		// a collapsed or hidden container never fits itself when it is revealed
+		// [jgraph/drawio-dev#647]
+		if (typeof ResizeObserver !== 'undefined' && graph.container != null)
+		{
+			var isEmptyContainer = function()
+			{
+				return graph.container.offsetWidth == 0 || graph.container.offsetHeight == 0;
+			};
+
+			var wasEmpty = isEmptyContainer();
+
+			var containerObserver = new ResizeObserver(mxUtils.bind(this, function()
+			{
+				var empty = isEmptyContainer();
+
+				if (wasEmpty && !empty)
+				{
+					if (graph.isLightboxView())
+					{
+						this.lightboxFit();
+					}
+
+					this.chromelessResize();
+					this.centerChromelessDiagram();
+				}
+
+				wasEmpty = empty;
+			}));
+
+			containerObserver.observe(graph.container);
+
+			this.destroyFunctions.push(function()
+			{
+				containerObserver.disconnect();
+			});
+		}
+
 		this.editor.addListener('resetGraphView', mxUtils.bind(this, function()
 		{
 			this.chromelessResize(true);
@@ -3576,7 +7298,7 @@ EditorUi.prototype.initCanvas = function()
 		
 		// Creates toolbar for viewer - do not use CSS here
 		// as this may be used in a viewer that has no CSS
-		if (urlParams['toolbar'] != '0')
+		if (urlParams['toolbar'] != '0' && !this.installModernChromelessToolbar())
 		{
 			var toolbarConfig = JSON.parse(decodeURIComponent(urlParams['toolbar-config'] || '{}'));
 			
@@ -3622,13 +7344,16 @@ EditorUi.prototype.initCanvas = function()
 				a.style.paddingRight = '8px';
 				a.style.cursor = 'pointer';
 				mxEvent.addListener(a, 'click', fn);
-				
+				Editor.initKeyboardButton(a);
+
 				if (tip != null)
 				{
 					a.setAttribute('title', tip);
 				}
-				
+
+				// The title of the button is its name
 				var img = document.createElement('img');
+				img.setAttribute('alt', '');
 				img.setAttribute('border', '0');
 				img.setAttribute('src', imgSrc);
 				img.style.width = '36px';
@@ -3644,13 +7369,14 @@ EditorUi.prototype.initCanvas = function()
 			{
 				var backUrl = Graph.sanitizeLink(toolbarConfig.backBtn.url);
 
-				if (backUrl != null)
+				// Same-origin only as the URL comes from a URL parameter
+				if (backUrl != null && Graph.isSameOrigin(backUrl))
 				{
 					addButton(mxUtils.bind(this, function(evt)
 					{
 						window.location.href = backUrl;
 						mxEvent.consume(evt);
-					}), Editor.backImage, mxResources.get('back', null, 'Back'));
+					}), Editor.backImage, mxResources.get('back'));
 				}
 			}
 			
@@ -3742,6 +7468,7 @@ EditorUi.prototype.initCanvas = function()
 			
 							var offset = mxUtils.getOffset(pageInfo);
 							menu.popup(offset.x, offset.y + pageInfo.offsetHeight, null, evt);
+							this.setCurrentMenu(menu);
 
 							mxEvent.addListener(menu.div, 'mouseleave', mxUtils.bind(this, function()
 							{
@@ -3759,13 +7486,13 @@ EditorUi.prototype.initCanvas = function()
 			{
 				this.actions.get('zoomOut').funct();
 				mxEvent.consume(evt);
-			}), Editor.zoomOutImage, mxResources.get('zoomOut') + ' (Alt+Mousewheel)');
+			}), Editor.zoomOutImage, mxResources.get('zoomOut') + ' (Ctrl+Mousewheel)');
 			
 			addButton(mxUtils.bind(this, function(evt)
 			{
 				this.actions.get('zoomIn').funct();
 				mxEvent.consume(evt);
-			}), Editor.zoomInImage, mxResources.get('zoomIn') + ' (Alt+Mousewheel)');
+			}), Editor.zoomInImage, mxResources.get('zoomIn') + ' (Ctrl+Mousewheel)');
 			
 			addButton(mxUtils.bind(this, function(evt)
 			{
@@ -3790,7 +7517,13 @@ EditorUi.prototype.initCanvas = function()
 					window.clearTimeout(fadeThread2);
 					fadeThread2 = null;
 				}
-				
+
+				// The toolbar stays while it has the keyboard focus
+				if (mxUtils.isAncestorNode(this.chromelessToolbar, document.activeElement))
+				{
+					return;
+				}
+
 				fadeThread = window.setTimeout(mxUtils.bind(this, function()
 				{
 				 	mxUtils.setOpacity(this.chromelessToolbar, 0);
@@ -3927,6 +7660,12 @@ EditorUi.prototype.initCanvas = function()
 				var refreshUrl = (toolbarConfig.refreshBtn.url == null) ? null :
 					Graph.sanitizeLink(toolbarConfig.refreshBtn.url);
 
+				// Same-origin only as the URL comes from a URL parameter
+				if (refreshUrl != null && !Graph.isSameOrigin(refreshUrl))
+				{
+					refreshUrl = null;
+				}
+
 				addButton(mxUtils.bind(this, function(evt)
 				{
 					if (refreshUrl != null)
@@ -3939,14 +7678,41 @@ EditorUi.prototype.initCanvas = function()
 					}
 					
 					mxEvent.consume(evt);
-				}), Editor.refreshImage, mxResources.get('refresh', null, 'Refresh'));
+				}), Editor.refreshImage, mxResources.get('refresh'));
 			}
 
 			if (toolbarConfig.fullscreenBtn != null && window.self !== window.top)
 			{
-				addButton(mxUtils.bind(this, function(evt)
+				// Uses the Fullscreen API if fullscreen=true is specified and the
+				// iframe allows fullscreen (allowfullscreen or allow="fullscreen")
+				var useFullscreen = toolbarConfig.fullscreenBtn.fullscreen === true &&
+					document.fullscreenEnabled && document.documentElement != null &&
+					typeof document.documentElement.requestFullscreen === 'function';
+
+				var fullscreenBtn = addButton(mxUtils.bind(this, function(evt)
 				{
-					if (toolbarConfig.fullscreenBtn.url)
+					if (useFullscreen)
+					{
+						try
+						{
+							var result = (document.fullscreenElement == null) ?
+								document.documentElement.requestFullscreen() :
+								document.exitFullscreen();
+
+							if (result != null && typeof result.then === 'function')
+							{
+								result['catch'](function()
+								{
+									// ignore
+								});
+							}
+						}
+						catch (e)
+						{
+							// ignore
+						}
+					}
+					else if (toolbarConfig.fullscreenBtn.url)
 					{
 						graph.openLink(toolbarConfig.fullscreenBtn.url);
 					}
@@ -3956,7 +7722,22 @@ EditorUi.prototype.initCanvas = function()
 					}
 					
 					mxEvent.consume(evt);
-				}), Editor.fullscreenImage, mxResources.get('openInNewWindow', null, 'Open in New Window'));
+				}), Editor.fullscreenImage, mxResources.get((useFullscreen) ?
+					'fullscreen' : 'openInNewWindow'));
+
+				if (useFullscreen)
+				{
+					mxEvent.addListener(document, 'fullscreenchange', function()
+					{
+						var img = fullscreenBtn.getElementsByTagName('img')[0];
+
+						if (img != null)
+						{
+							img.setAttribute('src', (document.fullscreenElement != null) ?
+								Editor.fullscreenExitImage : Editor.fullscreenImage);
+						}
+					});
+				}
 			}
 			
 			if (!toolbarConfig.noCloseBtn && ((toolbarConfig.closeBtn && window.self === window.top) ||
@@ -4041,43 +7822,49 @@ EditorUi.prototype.initCanvas = function()
 				}
 			}));
 
-			// Shows/hides toolbar for touch devices
-			var tol = graph.getTolerance();
+			// Shows the toolbar for Tab in the diagram, which can then move the focus
+			// into it, and keeps it while it has the focus. In the capture phase, as
+			// the text outline button stops the keys (see Graph.addTextOutlineButton)
+			var tabContainer = graph.container;
 
-			graph.addMouseListener(
+			var showToolbarForTab = mxUtils.bind(this, function(evt)
 			{
-			    startX: 0,
-			    startY: 0,
-			    scrollLeft: 0,
-			    scrollTop: 0,
-			    mouseDown: function(sender, me)
-			    {
-			    	this.startX = me.getGraphX();
-			    	this.startY = me.getGraphY();
-				    this.scrollLeft = graph.container.scrollLeft;
-				    this.scrollTop = graph.container.scrollTop;
-			    },
-			    mouseMove: function(sender, me) {},
-			    mouseUp: function(sender, me)
-			    {
-			    	if (mxEvent.isTouchEvent(me.getEvent()))
-			    	{
-				    	if ((Math.abs(this.scrollLeft - graph.container.scrollLeft) < tol &&
-				    		Math.abs(this.scrollTop - graph.container.scrollTop) < tol) &&
-				    		(Math.abs(this.startX - me.getGraphX()) < tol &&
-				    		Math.abs(this.startY - me.getGraphY()) < tol))
-				    	{
-				    		if (parseFloat(ui.chromelessToolbar.style.opacity || 0) > 0)
-				    		{
-				    			fadeOut();
-				    		}
-				    		else
-				    		{
-				    			fadeIn(30);
-				    		}
-						}
-			    	}
-			    }
+				if (evt.keyCode == 9 /* Tab */ && this.chromelessToolbar.style.display == 'none')
+				{
+					fadeIn(30);
+					fadeOut();
+				}
+			});
+
+			tabContainer.addEventListener('keydown', showToolbarForTab, true);
+
+			// Not released with the listeners of mxEvent
+			this.destroyFunctions.push(function()
+			{
+				tabContainer.removeEventListener('keydown', showToolbarForTab, true);
+			});
+
+			mxEvent.addListener(this.chromelessToolbar, 'focusin', function()
+			{
+				fadeIn(100);
+			});
+
+			mxEvent.addListener(this.chromelessToolbar, 'focusout', function()
+			{
+				fadeOut();
+			});
+
+			// Shows/hides toolbar for touch devices
+			graph.addTouchTapListener(function()
+			{
+				if (parseFloat(ui.chromelessToolbar.style.opacity || 0) > 0)
+				{
+					fadeOut();
+				}
+				else
+				{
+					fadeIn(30);
+				}
 			});
 		} // end if toolbar
 
@@ -4133,7 +7920,11 @@ EditorUi.prototype.initCanvas = function()
 					if (tr.x != this.translate.x ||
 						tr.y != this.translate.y)
 					{
-						this.invalidate();
+						if (!this.modelCoordinates)
+						{
+							this.invalidate();
+						}
+
 						this.translate.x = tr.x;
 						this.translate.y = tr.y;
 					}
@@ -4146,7 +7937,11 @@ EditorUi.prototype.initCanvas = function()
 
 				if (this.translate.x != tx || this.translate.y != ty)
 				{
-					this.invalidate();	
+					if (!this.modelCoordinates)
+					{
+						this.invalidate();
+					}
+
 					this.translate.x = tx
 					this.translate.y = ty
 				}
@@ -4165,7 +7960,7 @@ EditorUi.prototype.initCanvas = function()
 				pageChanged = false;
 
 				if (this.container != null &&
-					mxUtils.hasScrollbars(this.container))
+					this.getContainerMetrics().scrollbars)
 				{
 					this.updateMinimumSize();
 
@@ -4206,20 +8001,65 @@ EditorUi.prototype.initCanvas = function()
 						'bounds', this.getGraphBounds()));
 				}
 			};
+
+			// Updates the translate after the container was resized without a
+			// refresh, eg. at the end of an animation of the format panel or
+			// when the footer appears after loading, as the next change of the
+			// model would otherwise apply it without keeping the scroll position
+			// (the translate changes with the page padding, see getPagePadding)
+			if (typeof ResizeObserver !== 'undefined')
+			{
+				var containerWidth = graph.container.offsetWidth;
+				var containerHeight = graph.container.offsetHeight;
+				var resizeThread = null;
+
+				new ResizeObserver(function()
+				{
+					if (graph.container != null && (graph.container.offsetWidth != containerWidth ||
+						graph.container.offsetHeight != containerHeight))
+					{
+						containerWidth = graph.container.offsetWidth;
+						containerHeight = graph.container.offsetHeight;
+						window.clearTimeout(resizeThread);
+
+						resizeThread = window.setTimeout(function()
+						{
+							if (graph.container != null && graph.view.getDrawPane() != null)
+							{
+								graph.sizeDidChange();
+							}
+						}, 100);
+					}
+				}).observe(graph.container, {box: 'border-box'});
+			}
 		}
 	}
 	
 	// Accumulates the zoom factor while the rendering is taking place
-	// so that not the complete sequence of zoom steps must be painted
-	var bgGroup = graph.view.getBackgroundPane();
-	var mainGroup = graph.view.getDrawPane();
+	// so that not the complete sequence of zoom steps must be painted.
+	// In model coordinates the draw pane has the transform of the view,
+	// so the preview is applied to the canvas that contains all panes.
+	var bgGroup = (graph.view.modelCoordinates) ? graph.view.getCanvas() :
+		graph.view.getBackgroundPane();
+	var mainGroup = (graph.view.modelCoordinates) ? graph.view.getCanvas() :
+		graph.view.getDrawPane();
 	graph.cumulativeZoomFactor = 1;
 	var updateZoomTimeout = null;
 	var cursorPosition = null;
 	var scrollPosition = null;
 	var forcedZoom = null;
 	var filter = null;
-	var mult = 20;
+	var smoothZoom = false;
+	var smoothScale = null;
+	var committedScale = null;
+
+	// Returns the multiplier for rounding the zoom: the 5% grid of the zoom
+	// stops, or 1% for continuous (pinch) zooms and if the zoom stops are on
+	// the 1% grid (see Graph.isFineZoom), which includes the 5% grid
+	var getZoomMultiplier = function()
+	{
+		return (smoothZoom || graph.isFineZoom()) ? 100 : 20;
+	};
 	
 	var scheduleZoom = function(delay)
 	{
@@ -4298,7 +8138,7 @@ EditorUi.prototype.initCanvas = function()
 						// The chromeless/no-scrollbar path keeps the legacy behaviour.
 						var exact = resize == null && mxUtils.hasScrollbars(graph.container);
 						graph.zoom(graph.cumulativeZoomFactor, exact ? false : null,
-							graph.isFastZoomEnabled() ? mult : null, exact);
+							graph.isFastZoomEnabled() ? getZoomMultiplier() : null, exact);
 						var s = graph.view.scale;
 
 						if (s != prev)
@@ -4362,6 +8202,12 @@ EditorUi.prototype.initCanvas = function()
 						}
 						
 						graph.fireEvent(new mxEventObject('zoomPreviewComplete'));
+
+						// Keeps the exact scale of a continuous zoom for its next
+						// step so that steps which are committed one by one (eg.
+						// a slow pinch) are not lost in the rounding of the scale
+						smoothScale = (smoothZoom) ? prev * graph.cumulativeZoomFactor : null;
+						committedScale = graph.view.scale;
 						graph.cumulativeZoomFactor = 1;
 						updateZoomTimeout = null;
 						scrollPosition = null;
@@ -4374,47 +8220,58 @@ EditorUi.prototype.initCanvas = function()
 		}
 	};
 	
-	graph.lazyZoom = function(zoomIn, ignoreCursorPosition, delay, factor)
+	graph.lazyZoom = function(zoomIn, ignoreCursorPosition, delay, factor, smooth, percent)
 	{
+		ui.setFitWindowEnabled(false);
 		factor = (factor != null) ? factor : this.zoomFactor;
 
 		// TODO: Fix ignored cursor position if scrollbars are disabled
 		ignoreCursorPosition = ignoreCursorPosition || !graph.scrollbars;
-		
+
 		if (ignoreCursorPosition)
 		{
 			cursorPosition = new mxPoint(
 				graph.container.offsetLeft + graph.container.clientWidth / 2,
 				graph.container.offsetTop + graph.container.clientHeight / 2);
 		}
-		
-		// Switches to 5% zoom steps below 15%
-		if (zoomIn)
+
+		smoothZoom = smooth;
+
+		if (smooth)
 		{
-			if (this.view.scale * this.cumulativeZoomFactor <= 0.15)
+			// Continuous (pinch) zoom accumulates the exact gesture factor,
+			// which is rounded to 1% for the preview and the zoom, so that
+			// small steps add up at all scales. Factor 1 keeps an externally
+			// assigned cumulativeZoomFactor unchanged (iOS gesture scale).
+			if (factor != 1)
 			{
-				this.cumulativeZoomFactor *= (this.view.scale + 0.05) / this.view.scale;
+				// Continues from the exact scale of the last committed step
+				// if the scale did not change since
+				if (smoothScale != null && this.cumulativeZoomFactor == 1 &&
+					this.view.scale == committedScale)
+				{
+					this.cumulativeZoomFactor = smoothScale / this.view.scale;
+				}
+
+				this.cumulativeZoomFactor = (zoomIn) ? this.cumulativeZoomFactor * factor :
+					this.cumulativeZoomFactor / factor;
 			}
-			else
-			{
-				this.cumulativeZoomFactor *= factor;
-				this.cumulativeZoomFactor = Math.round(this.view.scale * this.cumulativeZoomFactor * 100) / 100 / this.view.scale;
-			}
+
+			smoothScale = null;
 		}
 		else
 		{
-			if (this.view.scale * this.cumulativeZoomFactor <= 0.15)
-			{
-				this.cumulativeZoomFactor *= (this.view.scale - 0.05) / this.view.scale;
-			}
-			else
-			{
-				this.cumulativeZoomFactor /= factor;
-				this.cumulativeZoomFactor = Math.round(this.view.scale * this.cumulativeZoomFactor * 100) / 100 / this.view.scale;
-			}
+			smoothScale = null;
+
+			// Discrete zoom steps move to the adjacent stop on the ladder
+			// of getZoomSteps so that repeated steps share the same stops
+			// from any start scale and always land on exactly 100%
+			this.cumulativeZoomFactor = this.getZoomStep(this.view.scale *
+				this.cumulativeZoomFactor, zoomIn, percent) / this.view.scale;
 		}
 
-		this.cumulativeZoomFactor = Math.max(0.05, Math.min(this.view.scale * this.cumulativeZoomFactor, 160)) / this.view.scale;
+		this.cumulativeZoomFactor = Math.max(this.getZoomSteps(percent)[0], Math.min(this.view.scale *
+			this.cumulativeZoomFactor, 160)) / this.view.scale;
 
 		if (graph.isFastZoomEnabled())
 		{
@@ -4427,6 +8284,7 @@ EditorUi.prototype.initCanvas = function()
 			scrollPosition = new mxPoint(graph.container.scrollLeft, graph.container.scrollTop);
 
 			// Applies final rounding to preview
+			var mult = getZoomMultiplier();
 			var f = Math.round((Math.round(this.view.scale * this.cumulativeZoomFactor *
 				100) / 100) * mult) / (mult * this.view.scale);
 			
@@ -4471,7 +8329,7 @@ EditorUi.prototype.initCanvas = function()
 				hints[i].style.opacity = '0';
 			}
 
-			graph.fireEvent(new mxEventObject('zoomPreview', 'factor', f));
+			graph.fireEvent(new mxEventObject('zoomPreview', 'factor', f, 'x', cx, 'y', cy));
 		}
 		
 		scheduleZoom(graph.isFastZoomEnabled() ? delay : 0);
@@ -4501,7 +8359,7 @@ EditorUi.prototype.initCanvas = function()
 		}
 	});
 	
-	mxEvent.addMouseWheelListener(mxUtils.bind(this, function(evt, up, force, cx, cy)
+	mxEvent.addMouseWheelListener(mxUtils.bind(this, function(evt, up, force, cx, cy, pinch)
 	{
 		graph.fireEvent(new mxEventObject('wheel'));
 
@@ -4520,9 +8378,12 @@ EditorUi.prototype.initCanvas = function()
 		{
 			if (window.parent != null && window.parent != window)
 			{
-				var deltaY = (evt.deltaY != null) ? evt.deltaY :
+				// Line and page modes
+				var f = (evt.deltaMode == 1) ? 16 : ((evt.deltaMode == 2) ?
+					graph.container.clientHeight : 1);
+				var deltaY = (evt.deltaY != null) ? evt.deltaY * f :
 					((up) ? -60 : 60);
-				var deltaX = (evt.deltaX != null) ? evt.deltaX : 0;
+				var deltaX = (evt.deltaX != null) ? evt.deltaX * f : 0;
 
 				window.parent.postMessage(JSON.stringify({
 					event: 'scrollWheel',
@@ -4541,8 +8402,22 @@ EditorUi.prototype.initCanvas = function()
             {
                 var t = graph.view.getTranslate();
                 var step = 40 / graph.view.scale;
-				
-                if (!mxEvent.isShiftDown(evt))
+				var dx = (evt.deltaX != null) ? evt.deltaX : 0;
+				var dy = (evt.deltaY != null) ? evt.deltaY : 0;
+
+				// Uses the deltas of trackpads (horizontal or small pixel deltas)
+				// for diagonal scrolling and fixed steps for mouse wheels
+				if (!mxEvent.isShiftDown(evt) && (dx != 0 || (evt.deltaMode == 0 &&
+					Math.abs(dy) < 50)))
+				{
+					// Line and page modes
+					var f = (evt.deltaMode == 1) ? 16 : ((evt.deltaMode == 2) ?
+						graph.container.clientHeight : 1);
+
+					graph.view.setTranslate(t.x - dx * f / graph.view.scale,
+						t.y - dy * f / graph.view.scale);
+				}
+                else if (!mxEvent.isShiftDown(evt))
                 {
                     graph.view.setTranslate(t.x, t.y + ((up) ? step : -step));
                 }
@@ -4550,7 +8425,31 @@ EditorUi.prototype.initCanvas = function()
                 {
                     graph.view.setTranslate(t.x + ((up) ? -step : step), t.y);
                 }
+
+				// Avoids navigation gestures for horizontal scrolling
+				mxEvent.consume(evt);
             }
+			// Scrolls with Alt+Wheel as the default action of browsers
+			// differs (eg. history navigation in Firefox)
+			else if (!force && mxEvent.isAltDown(evt) && graph.isScrollWheelEvent(evt))
+			{
+				var dx = (evt.deltaX != null) ? evt.deltaX : 0;
+				var dy = (evt.deltaY != null) ? evt.deltaY : 0;
+
+				// Line and page modes
+				var f = (evt.deltaMode == 1) ? 16 : ((evt.deltaMode == 2) ?
+					graph.container.clientHeight : 1);
+
+				if (mxEvent.isShiftDown(evt) && dx == 0)
+				{
+					dx = dy;
+					dy = 0;
+				}
+
+				graph.container.scrollLeft += dx * f;
+				graph.container.scrollTop += dy * f;
+				mxEvent.consume(evt);
+			}
 			else if (force || graph.isZoomWheelEvent(evt))
 			{
 				var source = mxEvent.getSource(evt);
@@ -4568,6 +8467,7 @@ EditorUi.prototype.initCanvas = function()
 						cursorPosition = mousePos;
 						forcedZoom = force;
 						var factor = graph.zoomFactor;
+						var smooth = false;
 						var delay = null;
 
 						// Slower zoom for pinch gesture on trackpad with max delta to
@@ -4576,15 +8476,19 @@ EditorUi.prototype.initCanvas = function()
 							Math.round(evt.deltaY) != evt.deltaY)
 						{
 							factor = 1 + (Math.abs(evt.deltaY) / 20) * (factor - 1);
+							smooth = true;
 						}
-						// Slower zoom for pinch gesture on touch screens
-						else if (evt.movementY != null && evt.type == 'pointermove')
+						// Pinch gesture on touch screens zooms by the change of the
+						// distance between the fingers
+						else if (pinch != null)
 						{
-							factor = 1 + (Math.max(1, Math.abs(evt.movementY)) / 20) * (factor - 1);
+							factor = (pinch > 1) ? pinch : 1 / pinch;
+							smooth = true;
 							delay = -1;
 						}
 
-						graph.lazyZoom(up, null, delay, factor);
+						// Steps of the mouse wheel are on the 1% grid in model coordinates
+						graph.lazyZoom(up, null, delay, factor, smooth, true);
 
 						// Computes combined zoom origin when mouse moves during
 						// a zoom sequence to avoid viewport jump at the final DOM
@@ -4628,6 +8532,7 @@ EditorUi.prototype.initCanvas = function()
 								}
 								else
 								{
+									var mult = getZoomMultiplier();
 									var f = Math.round((Math.round(graph.view.scale *
 										newFactor * 100) / 100) * mult) / (mult *
 										graph.view.scale);
@@ -4647,12 +8552,224 @@ EditorUi.prototype.initCanvas = function()
 		}
 	}), graph.container);
 	
-	// Uses fast zoom for pinch gestures on iOS
+	// Uses fast zoom for pinch gestures on iOS where evt.scale is the
+	// absolute gesture scale relative to the scale at the start of the
+	// gesture, including a pending zoom, as zooms are committed during
+	// the gesture if it pauses (see wheelZoomDelay)
+	var gestureScale = null;
+
+	// Center between the fingers of a pinch in client coordinates from the
+	// touch events that come with the gesture events
+	var pinchCenter = null;
+
+	// Selection before the first finger of a touch sequence and if the
+	// sequence was a pinch, see the gesture listener below
+	var touchSelection = null;
+	var pinched = false;
+
+	var updatePinchCenter = function(evt)
+	{
+		pinchCenter = (evt.touches != null && evt.touches.length > 1) ? new mxPoint(
+			(evt.touches[0].clientX + evt.touches[1].clientX) / 2,
+			(evt.touches[0].clientY + evt.touches[1].clientY) / 2) : null;
+
+		if (evt.type == 'touchstart' && evt.touches != null && evt.touches.length == 1)
+		{
+			touchSelection = graph.getSelectionCells();
+			pinched = false;
+		}
+	};
+
+	if (mxClient.IS_TOUCH)
+	{
+		var touchOptions = {passive: true, capture: true};
+		graph.container.addEventListener('touchstart', updatePinchCenter, touchOptions);
+		graph.container.addEventListener('touchmove', updatePinchCenter, touchOptions);
+		graph.container.addEventListener('touchend', updatePinchCenter, touchOptions);
+		graph.container.addEventListener('touchcancel', updatePinchCenter, touchOptions);
+	}
+
+	// Point in the scrollable area that stays under the center between the
+	// fingers of a pinch while the view is zoomed around it and scrolled with
+	// the fingers, and the scale for which it was found
+	var pinchAnchor = null;
+	var pinchAnchorScale = null;
+	var rebasePanning = false;
+
+	// Point in model units that stays under the center between the fingers
+	// in chromeless views (eg. the lightbox), which are positioned with the
+	// translate of the view instead of the scrollbars
+	var pinchModelAnchor = null;
+
 	graph.panningHandler.zoomGraph = function(evt)
 	{
-		graph.cumulativeZoomFactor = evt.scale;
-		graph.lazyZoom(evt.scale > 0, true);
+		if (evt.type == 'gesturestart' || gestureScale == null)
+		{
+			gestureScale = graph.view.scale * graph.cumulativeZoomFactor;
+			pinchAnchor = null;
+		}
+
+		graph.cumulativeZoomFactor = gestureScale * evt.scale / graph.view.scale;
+		var c = graph.container;
+
+		if (pinchCenter != null && graph.scrollbars && graph.isFastZoomEnabled() &&
+			mxUtils.hasScrollbars(c))
+		{
+			// Same conversion as the zoom preview in lazyZoom
+			var x = pinchCenter.x - c.offsetLeft;
+			var y = pinchCenter.y - c.offsetTop;
+
+			// Finds the point again after a zoom was committed in the gesture
+			if (pinchAnchor == null || pinchAnchorScale != graph.view.scale)
+			{
+				pinchAnchor = new mxPoint(x + c.scrollLeft, y + c.scrollTop);
+				pinchAnchorScale = graph.view.scale;
+			}
+
+			c.scrollLeft = pinchAnchor.x - x;
+			c.scrollTop = pinchAnchor.y - y;
+			cursorPosition = pinchCenter;
+			graph.lazyZoom(evt.scale > 1, false, null, 1, true);
+		}
+		else if (pinchCenter != null && graph.view.modelCoordinates &&
+			ui.editor.isChromelessView())
+		{
+			// Zooms directly as this does not repaint the cells in model
+			// coordinates, lays out the view as after other zooms and moves
+			// the point under the fingers with the scrollbars if the view
+			// has them (eg. the lightbox) or with the translate otherwise
+			var v = graph.view;
+			var scroll = mxUtils.hasScrollbars(c);
+			var x = pinchCenter.x - c.offsetLeft;
+			var y = pinchCenter.y - c.offsetTop;
+
+			if (pinchModelAnchor == null)
+			{
+				// Applies a pan of the first finger before the gesture
+				var ph = graph.panningHandler;
+
+				if (ph.active && ph.dx != null && ph.dy != null &&
+					(!graph.useScrollbarsForPanning || !scroll))
+				{
+					graph.panGraph(0, 0);
+					v.setTranslate(v.translate.x + ph.dx / v.scale,
+						v.translate.y + ph.dy / v.scale);
+				}
+
+				ph.dx = null;
+				ph.dy = null;
+				pinchModelAnchor = new mxPoint(
+					(x + ((scroll) ? c.scrollLeft : 0)) / v.scale - v.translate.x,
+					(y + ((scroll) ? c.scrollTop : 0)) / v.scale - v.translate.y);
+			}
+
+			var scale = Math.max(graph.getZoomSteps(true)[0], Math.min(160,
+				graph.cumulativeZoomFactor * v.scale));
+			graph.cumulativeZoomFactor = 1;
+
+			if (Math.round(scale * 100) / 100 != v.scale)
+			{
+				graph.zoomTo(scale);
+
+				if (ui.chromelessResize != null)
+				{
+					ui.chromelessResize(false);
+				}
+			}
+
+			if (scroll)
+			{
+				c.scrollLeft = Math.round((pinchModelAnchor.x + v.translate.x) * v.scale - x);
+				c.scrollTop = Math.round((pinchModelAnchor.y + v.translate.y) * v.scale - y);
+			}
+			else
+			{
+				v.setTranslate(x / v.scale - pinchModelAnchor.x,
+					y / v.scale - pinchModelAnchor.y);
+			}
+		}
+		else
+		{
+			graph.lazyZoom(evt.scale > 1, true, null, 1, true);
+		}
+
 		mxEvent.consume(evt);
+	};
+
+	// Pinch gestures scroll with the center between the fingers instead of
+	// the first finger, and panning with the remaining finger after a pinch
+	// starts at the current scroll position
+	graph.addListener(mxEvent.GESTURE, function(sender, eo)
+	{
+		var evt = eo.getProperty('event');
+
+		// Cancels what the first finger started (eg. a selection, a move,
+		// a new connection, a rubberband or a tap and hold)
+		if (evt != null && evt.type == 'gesturestart' && !pinched)
+		{
+			pinched = true;
+			graph.tapAndHoldValid = false;
+			graph.graphHandler.reset();
+			graph.connectionHandler.reset();
+			graph.selectionCellsHandler.reset();
+
+			if (graph.getRubberband != null && graph.getRubberband() != null)
+			{
+				graph.getRubberband().reset();
+			}
+
+			if (touchSelection != null && !mxUtils.equalEntries(touchSelection,
+				graph.getSelectionCells()))
+			{
+				graph.setSelectionCells(touchSelection);
+			}
+		}
+		else if (evt != null && evt.type == 'gestureend' && pinchAnchor != null)
+		{
+			pinchAnchor = null;
+			rebasePanning = true;
+		}
+		else if (evt != null && evt.type == 'gestureend' && pinchModelAnchor != null)
+		{
+			pinchModelAnchor = null;
+			rebasePanning = true;
+		}
+	});
+
+	// Ignores the release of the last finger of a pinch as a click
+	var graphFireMouseEvent = graph.fireMouseEvent;
+
+	graph.fireMouseEvent = function(evtName, me, sender)
+	{
+		if (pinched && evtName == mxEvent.MOUSE_UP)
+		{
+			me.consume();
+		}
+
+		graphFireMouseEvent.apply(this, arguments);
+	};
+
+	var panningHandlerMouseMove = graph.panningHandler.mouseMove;
+
+	graph.panningHandler.mouseMove = function(sender, me)
+	{
+		if (pinchAnchor != null || pinchModelAnchor != null)
+		{
+			me.consume();
+		}
+		else
+		{
+			if (rebasePanning)
+			{
+				rebasePanning = false;
+				this.dx0 = -graph.container.scrollLeft;
+				this.dy0 = -graph.container.scrollTop;
+				this.startX = me.getX();
+				this.startY = me.getY();
+			}
+
+			panningHandlerMouseMove.apply(this, arguments);
+		}
 	};
 };
 
@@ -4672,11 +8789,32 @@ EditorUi.prototype.addChromelessToolbarItems = function(addButton)
 };
 
 /**
+ * Hook for the toolbar of a chromeless view in another look. Returns true
+ * if it installed one, then the default toolbar is not created. This
+ * implementation returns false (see LightboxModern.js).
+ */
+EditorUi.prototype.installModernChromelessToolbar = function()
+{
+	return false;
+};
+
+/**
  * Creates a temporary graph instance for rendering off-screen content.
  */
 EditorUi.prototype.isPagesEnabled = function()
 {
 	return this.editor.editable || urlParams['hide-pages'] != '1';
+};
+
+/**
+ * Hook for adding the options of the current page to the given parent in
+ * the advanced section of Page Setup. Returns a function that applies the
+ * options or null. The given functions style the labels and the contents
+ * of the rows.
+ */
+EditorUi.prototype.addPageSetupOptions = function(parent, styleLabel, styleContent)
+{
+	return null;
 };
 
 /**
@@ -4741,7 +8879,8 @@ EditorUi.prototype.isFormatPanelVisible = function()
 };
 
 /**
- * Adds support for placeholders in labels.
+ * Fits the diagram into the lightbox with the border from the URL or 60px,
+ * or resets the scale if the diagram is empty, and centers it.
  */
 EditorUi.prototype.lightboxFit = function(maxHeight)
 {
@@ -4753,24 +8892,68 @@ EditorUi.prototype.lightboxFit = function(maxHeight)
 	{
 		var p = urlParams['border'];
 		var border = 60;
-		
+
 		if (p != null)
 		{
 			border = parseInt(p);
 		}
-		
+
 		// LATER: Use initial graph bounds to avoid rounding errors
 		this.editor.graph.maxFitScale = this.lightboxMaxFitScale;
 		this.editor.graph.fit(border, null, null, null, null, null, maxHeight);
 		this.editor.graph.maxFitScale = null;
 	}
+
+	this.centerChromelessDiagram();
 };
 
 /**
- * Translates this point by the given vector.
- * 
- * @param {number} dx X-coordinate of the translation.
- * @param {number} dy Y-coordinate of the translation.
+ * Returns true if the diagram of a chromeless view with scrollbars is padded
+ * like the pages in the editor, so that it can be moved almost out of view.
+ */
+EditorUi.prototype.isChromelessDiagramPadded = function()
+{
+	var graph = this.editor.graph;
+
+	return graph.container != null && this.editor.isChromelessView() &&
+		!graph.isViewer() && mxUtils.hasScrollbars(graph.container);
+};
+
+/**
+ * Scrolls a chromeless view where the diagram is padded (see
+ * <isChromelessDiagramPadded>) so that the diagram is centered horizontally and
+ * placed at <lightboxVerticalDivider> vertically, or at the top left on axes
+ * where it is larger than the view. If fitting is true then only axes where
+ * the diagram fits into the view are changed.
+ */
+EditorUi.prototype.centerChromelessDiagram = function(fitting)
+{
+	var graph = this.editor.graph;
+	var c = graph.container;
+
+	if (this.isChromelessDiagramPadded())
+	{
+		// Updates the padding for the current view
+		graph.sizeDidChange();
+
+		var b = (graph.pageVisible) ? graph.view.getBackgroundPageBounds() :
+			graph.getGraphBounds();
+
+		if (!fitting || b.width <= c.clientWidth)
+		{
+			c.scrollLeft = Math.round(b.x - Math.max(0, (c.clientWidth - b.width) / 2));
+		}
+
+		if (!fitting || b.height <= c.clientHeight)
+		{
+			c.scrollTop = Math.round(b.y - ((this.lightboxVerticalDivider == 0) ? 0 :
+				Math.max(0, (c.clientHeight - b.height) / this.lightboxVerticalDivider)));
+		}
+	}
+};
+
+/**
+ * Returns true if the diagram has a single layer without cells.
  */
 EditorUi.prototype.isDiagramEmpty = function()
 {
@@ -4778,6 +8961,20 @@ EditorUi.prototype.isDiagramEmpty = function()
 	
 	return model.getChildCount(model.root) == 1 && model.getChildCount(model.getChildAt(model.root, 0)) == 0;
 };
+
+/**
+ * Hook for searching templates. Returns false in the generic editor.
+ */
+EditorUi.prototype.isTemplateSearchSupported = function()
+{
+	return false;
+};
+
+/**
+ * Hook for opening the templates dialog with the given search terms. Does
+ * nothing in the generic editor (see isTemplateSearchSupported).
+ */
+EditorUi.prototype.searchTemplates = function(terms) { };
 
 /**
  * Hook for allowing selection and context menu for certain events.
@@ -4899,6 +9096,106 @@ EditorUi.prototype.showPopupMenu = function(fn, x, y, evt)
 };
 
 /**
+ * Shows the line start or end menu for a click on the terminal handle of a
+ * single selected edge instead of selecting the terminal (see the core
+ * mxEdgeHandler.mouseUp). The menu is delayed so that the second click of a
+ * double click (see doubleClickEdgeTerminal) or a long press cancel it.
+ */
+EditorUi.prototype.installLineMarkerMenu = function()
+{
+	var graph = this.editor.graph;
+	var terminalClickDelay = 300;
+	var terminalClickThread = null;
+	var terminalClickTime = 0;
+	var terminalDownTime = 0;
+
+	graph.addListener(mxEvent.FIRE_MOUSE_EVENT, mxUtils.bind(this, function(sender, evt)
+	{
+		var name = evt.getProperty('eventName');
+		var me = evt.getProperty('event');
+
+		if (name == mxEvent.MOUSE_DOWN)
+		{
+			window.clearTimeout(terminalClickThread);
+			terminalDownTime = Date.now();
+		}
+		else if (name == mxEvent.MOUSE_UP && graph.isEnabled() &&
+			graph.getSelectionCount() == 1)
+		{
+			var cell = graph.getSelectionCell();
+			var handler = graph.selectionCellsHandler.getHandler(cell);
+			var now = Date.now();
+
+			if (graph.model.isEdge(cell) && handler != null && handler.bends != null &&
+				handler.handle != null && handler.index == null &&
+				(handler.handle == 0 || handler.handle == handler.bends.length - 1) &&
+				handler.mouseDownX != null && handler.mouseDownY != null &&
+				Math.abs(me.getX() - handler.mouseDownX) <= graph.tolerance &&
+				Math.abs(me.getY() - handler.mouseDownY) <= graph.tolerance &&
+				!mxEvent.isAltDown(me.getEvent()) && !mxEvent.isShiftDown(me.getEvent()) &&
+				!mxEvent.isControlDown(me.getEvent()) && !mxEvent.isMetaDown(me.getEvent()) &&
+				graph.isCellEditable(cell) && !graph.isCellLocked(cell) &&
+				(mxEvent.isMouseEvent(me.getEvent()) ||
+				now - terminalDownTime < graph.tapAndHoldDelay))
+			{
+				var source = handler.handle == 0;
+				var bounds = handler.bends[handler.handle].bounds;
+
+				// Disables selecting the terminal in mxEdgeHandler.mouseUp
+				// and the cell under the mouse in mxGraph.click
+				handler.handle = null;
+				me.consume();
+
+				// Ignores the second click of a double click
+				if (now - terminalClickTime > terminalClickDelay)
+				{
+					terminalClickTime = now;
+
+					terminalClickThread = window.setTimeout(mxUtils.bind(this, function()
+					{
+						if (graph.isEnabled() && !graph.isEditing() &&
+							graph.getSelectionCount() == 1 &&
+							graph.getSelectionCell() == cell &&
+							!graph.popupMenuHandler.isMenuShowing() &&
+							bounds != null)
+						{
+							var off = mxUtils.getOffset(graph.container);
+
+							this.showLineMarkerMenu(cell, source,
+								off.x + bounds.x + bounds.width - graph.container.scrollLeft,
+								off.y + bounds.y + bounds.height - graph.container.scrollTop);
+						}
+					}), terminalClickDelay);
+				}
+				else
+				{
+					terminalClickTime = 0;
+				}
+			}
+		}
+	}));
+};
+
+/**
+ * Shows the menu for the line start (start is true) or line end markers of
+ * the given selected edge at the given page coordinates.
+ */
+EditorUi.prototype.showLineMarkerMenu = function(cell, start, x, y)
+{
+	var graph = this.editor.graph;
+	var style = graph.getCurrentCellStyle(cell);
+
+	// Format is not loaded in the viewer
+	if (typeof Format !== 'undefined')
+	{
+		this.showPopupMenu(mxUtils.bind(this, function(menu)
+		{
+			Format.addLineMarkerItems(this, menu, style, start);
+		}), x, y);
+	}
+};
+
+/**
  * Returns true if the given event should hide the current menu.
  */
 EditorUi.prototype.isHideCurrentMenuEvent = function(evt)
@@ -4942,6 +9239,12 @@ EditorUi.prototype.setCurrentMenu = function(menu, elt)
 	this.currentMenuElt = elt;
 	this.currentMenu = menu;
 	this.hideShapePicker();
+
+	// A menu closes the dropdown of the inline toolbar (see hidePopupMenus)
+	if (menu != null && this.inlineToolbar != null)
+	{
+		this.inlineToolbar.currentMenuShown(menu);
+	}
 };
 
 /**
@@ -5062,6 +9365,56 @@ EditorUi.prototype.canRedo = function()
 };
 
 /**
+ * Returns true if layers can be shown or hidden in the Layers window. This
+ * is true if the graph is enabled or if layers are shown and hidden only in
+ * this view.
+ */
+EditorUi.prototype.isLayerVisibilityEditable = function()
+{
+	return this.editor.graph.isEnabled() || this.isLayerVisibilityLocal();
+};
+
+/**
+ * Returns true if layers are shown and hidden only in this view, without
+ * changing the diagram (see <Graph.setLayersVisibleInView>). Default is false.
+ */
+EditorUi.prototype.isLayerVisibilityLocal = function()
+{
+	return false;
+};
+
+/**
+ * Shows or hides the given layers in the Layers window: in this view if
+ * <isLayerVisibilityLocal> returns true, else in the diagram.
+ */
+EditorUi.prototype.setLayersVisible = function(layers, visible)
+{
+	var graph = this.editor.graph;
+
+	if (this.isLayerVisibilityLocal())
+	{
+		graph.setLayersVisibleInView(layers, visible);
+	}
+	else if (graph.isEnabled())
+	{
+		graph.setCellsVisible(layers, visible);
+
+		// A layer that a step of a custom link showed or hid in this view
+		// only (the Hand tool, see installHandTool) shows the file's new state,
+		// also if the file has that state already, which changes nothing
+		var inView = (graph.cellViewVisibility != null) ? layers.filter(function(layer)
+		{
+			return graph.cellViewVisibility.get(layer) != null;
+		}) : [];
+
+		if (inView.length > 0)
+		{
+			graph.setCellsVisibleInView(inView, visible);
+		}
+	}
+};
+
+/**
  * Returns the URL for a copy of this editor with no state.
  */
 EditorUi.prototype.canUndo = function()
@@ -5082,7 +9435,7 @@ EditorUi.prototype.getDiagramSnapshot = function()
  */
 EditorUi.prototype.updateDiagramData = function(snapshot, node)
 {
-	this.replaceDiagramData(xUtils.getXml(node));
+	this.replaceDiagramData(mxUtils.getXml(node));
 };
 
 /**
@@ -5176,17 +9529,147 @@ EditorUi.prototype.initialFitDiagram = function(maxScale)
  * 
  * Zooms the diagram to fit into the window.
  */
-EditorUi.prototype.fitDiagramOrPages = function(maxScale, borders, ignorePages)
+EditorUi.prototype.fitDiagramOrPages = function(maxScale, borders, ignorePages, ignoreSelection)
 {
 	var graph = this.editor.graph;
 
-	if (graph.pageVisible && graph.isSelectionEmpty() && !ignorePages)
+	if (graph.pageVisible && (ignoreSelection || graph.isSelectionEmpty()) && !ignorePages)
 	{
 		graph.fitPages(maxScale);
 	}
 	else
 	{
-		this.fitDiagramToWindow(maxScale, borders, ignorePages);
+		this.fitDiagramToWindow(maxScale, borders, ignorePages, ignoreSelection);
+	}
+};
+
+/**
+ * Function: setFitWindowEnabled
+ *
+ * Specifies if the diagram or the pages are fitted to the window and fitted
+ * again if the size of the container changes, until the zoom is changed
+ * otherwise. Enabling it fits the diagram or the pages.
+ */
+EditorUi.prototype.setFitWindowEnabled = function(value)
+{
+	value = value && this.isFitWindowSupported();
+
+	if (this.fitWindowEnabled != value)
+	{
+		this.fitWindowEnabled = value;
+		this.fireEvent(new mxEventObject('fitWindowEnabledChanged'));
+	}
+
+	if (value)
+	{
+		this.updateFitWindow();
+	}
+};
+
+/**
+ * Function: isFitWindowSupported
+ * 
+ * Returns true if the diagram can be kept fitted to the window (see
+ * <setFitWindowEnabled>). This requires model coordinates as fitting
+ * again repaints the diagram otherwise, which can block resizing the
+ * window, and is not used in chromeless views.
+ */
+EditorUi.prototype.isFitWindowSupported = function()
+{
+	return this.editor.graph.view.modelCoordinates &&
+		!this.editor.isChromelessView();
+};
+
+/**
+ * Function: updateFitWindow
+ *
+ * Fits the diagram or the pages to the window, ignoring the selection, if
+ * <fitWindowEnabled> is true.
+ */
+EditorUi.prototype.updateFitWindow = function()
+{
+	var graph = this.editor.graph;
+
+	if (this.fitWindowEnabled && graph.container != null)
+	{
+		this.fittingWindow = true;
+
+		try
+		{
+			// Updates the translate for the size of the container, which
+			// is otherwise done after the fit if the window was resized
+			graph.sizeDidChange();
+			this.fitDiagramOrPages(null, null, null, true);
+		}
+		finally
+		{
+			this.fittingWindow = false;
+		}
+
+		this.fitWindowSize = new mxRectangle(0, 0,
+			graph.container.offsetWidth,
+			graph.container.offsetHeight);
+	}
+};
+
+/**
+ * Function: installFitWindowHandler
+ * 
+ * Fits the diagram or the pages to the window again if the size of the
+ * container, the page view, the page format or the page scale changes while
+ * <fitWindowEnabled> is true, and disables it if the zoom is changed
+ * otherwise.
+ */
+EditorUi.prototype.installFitWindowHandler = function()
+{
+	var graph = this.editor.graph;
+
+	var pagesListener = mxUtils.bind(this, function()
+	{
+		this.updateFitWindow();
+	});
+
+	this.addListener('pageViewChanged', pagesListener);
+	this.addListener('pageFormatChanged', pagesListener);
+	this.addListener('pageScaleChanged', pagesListener);
+
+	var scaleListener = mxUtils.bind(this, function(sender, evt)
+	{
+		if (!this.fittingWindow && evt.getProperty('scale') !=
+			evt.getProperty('previousScale'))
+		{
+			this.setFitWindowEnabled(false);
+		}
+	});
+
+	graph.view.addListener(mxEvent.SCALE, scaleListener);
+	graph.view.addListener(mxEvent.SCALE_AND_TRANSLATE, scaleListener);
+
+	if (typeof window.ResizeObserver === 'function')
+	{
+		var thread = null;
+
+		// Compares the size of the border box to ignore scrollbars
+		this.fitWindowObserver = new ResizeObserver(mxUtils.bind(this, function()
+		{
+			if (this.fitWindowEnabled && thread == null)
+			{
+				thread = window.requestAnimationFrame(mxUtils.bind(this, function()
+				{
+					var size = this.fitWindowSize;
+					var c = graph.container;
+					thread = null;
+
+					if (c != null && (size == null || size.width != c.offsetWidth ||
+						size.height != c.offsetHeight))
+					{
+						this.updateFitWindow();
+					}
+				}));
+			}
+		}));
+
+		this.fitWindowObserver.observe(graph.container);
 	}
 };
 
@@ -5195,10 +9678,10 @@ EditorUi.prototype.fitDiagramOrPages = function(maxScale, borders, ignorePages)
  * 
  * Zooms the diagram to fit into the window.
  */
-EditorUi.prototype.fitDiagramToWindow = function(maxScale, borders, zoomOutOnly)
+EditorUi.prototype.fitDiagramToWindow = function(maxScale, borders, zoomOutOnly, ignoreSelection)
 {
 	var graph = this.editor.graph;
-	var bounds = (graph.isSelectionEmpty()) ?
+	var bounds = (ignoreSelection || graph.isSelectionEmpty()) ?
 		mxRectangle.fromRectangle(graph.getGraphBounds()) :
 		graph.getBoundingBox(graph.getSelectionCells());
 
@@ -5231,6 +9714,10 @@ EditorUi.prototype.fitDiagramToWindow = function(maxScale, borders, zoomOutOnly)
 	{
 		var b = (borders != null) ? borders :
 			Editor.fitWindowBorders;
+
+		// Leaves room for the icons of the cells that are outside of the
+		// graph bounds, such as link icons, which scales with the zoom
+		bounds.grow(graph.fitPadding);
 		
 		if (b != null)
 		{
@@ -5276,9 +9763,11 @@ EditorUi.prototype.resetScrollbars = function()
 		{
 			if (graph.pageVisible)
 			{
+				// Page padding is in unscaled units
 				var pad = graph.getPagePadding();
-				c.scrollTop = Math.floor(pad.y);
-				c.scrollLeft = Math.floor(Math.min(pad.x,
+				var s = graph.view.scale;
+				c.scrollTop = Math.floor(pad.y * s);
+				c.scrollLeft = Math.floor(Math.min(pad.x * s,
 					(c.scrollWidth - c.clientWidth) / 2));
 
 				// Scrolls graph to visible area
@@ -5396,6 +9885,8 @@ EditorUi.prototype.installResizeHandler = function(dialog, resizable, destroy)
 	{
 		dialog.window.setSize = function(w, h)
 		{
+			if (this.div == null) return;
+
 			if (!this.minimized)
 			{
 				var iw = window.innerWidth || document.body.clientWidth || document.documentElement.clientWidth;
@@ -5455,13 +9946,31 @@ EditorUi.prototype.installResizeHandler = function(dialog, resizable, destroy)
 	
 	var resizeListener = mxUtils.bind(this, function()
 	{
+		// A destroyed window has no div (see below)
+		if (dialog.window.div == null)
+		{
+			mxEvent.removeListener(window, 'resize', resizeListener);
+
+			return;
+		}
+
 		var x = dialog.window.getX();
 		var y = dialog.window.getY();
-		
+
 		dialog.window.setLocation(x, y);
 	});
-	
+
 	mxEvent.addListener(window, 'resize', resizeListener);
+
+	// Also removes the listener if the window is destroyed directly with
+	// mxWindow.destroy instead of dialog.destroy (eg. the windows that a
+	// switch of the theme destroys): it would otherwise read the position
+	// of the destroyed window on each resize event of the browser window
+	// and throw (null is not an object (evaluating 'this.div.style'))
+	dialog.window.addListener(mxEvent.DESTROY, function()
+	{
+		mxEvent.removeListener(window, 'resize', resizeListener);
+	});
 
 	dialog.destroy = function()
 	{
@@ -5575,6 +10084,24 @@ ChangePageSetup.prototype.execute = function()
 	        this.previousPageScale = currentPageScale;
 	    }
     }
+
+	// Optional measure scale (see Graph.measureScale), swapped for undo
+	if (this.measureScale != null && this.measureScale != graph.measureScale)
+	{
+		var tmp = graph.measureScale;
+		this.ui.setMeasureScale(this.measureScale);
+		this.measureScale = tmp;
+	}
+
+	// Optional gradient of the page background as {color, direction}, where
+	// a null color removes the gradient (see Graph.backgroundGradient)
+	if (this.gradient != null)
+	{
+		var tmp = {color: graph.backgroundGradient,
+			direction: graph.backgroundGradientDirection};
+		this.ui.setBackgroundGradient(this.gradient.color, this.gradient.direction);
+		this.gradient = tmp;
+	}
 };
 
 /**
@@ -5641,6 +10168,30 @@ EditorUi.prototype.setPageScale = function(value)
 	}
 
 	this.fireEvent(new mxEventObject('pageScaleChanged'));
+};
+
+/**
+ * Sets the gradient of the page background (see Graph.setBackgroundGradient).
+ */
+EditorUi.prototype.setBackgroundGradient = function(color, direction)
+{
+	this.editor.graph.setBackgroundGradient(color, direction);
+	this.editor.graph.view.validateBackground();
+
+	this.fireEvent(new mxEventObject('backgroundGradientChanged'));
+};
+
+/**
+ * Sets the measure scale of the graph (see Graph.measureScale) and updates
+ * the labels with measure placeholders.
+ */
+EditorUi.prototype.setMeasureScale = function(value)
+{
+	var graph = this.editor.graph;
+	graph.setMeasureScale(value);
+	graph.refresh();
+
+	this.fireEvent(new mxEventObject('measureScaleChanged'));
 };
 
 /**
@@ -5728,6 +10279,9 @@ EditorUi.prototype.updateActionStates = function()
 		this.actions.get(actions[i]).setEnabled(ss.cells.length > 0);
 	}
 
+	// Not for a selection that starts while the graph is disabled (eg. a
+	// locked diagram, jgraph/drawio#5865)
+	this.actions.get('delete').setEnabled(ss.cells.length > 0 && graph.isEnabled());
 	this.actions.get('grid').setEnabled(editable);
 	this.actions.get('undo').setEnabled(this.canUndo() && editable);
 	this.actions.get('redo').setEnabled(this.canRedo() && editable);
@@ -5738,12 +10292,36 @@ EditorUi.prototype.updateActionStates = function()
 	this.actions.get('lockUnlock').setEnabled(!graph.isSelectionEmpty());
 	this.actions.get('bringForward').setEnabled(ss.cells.length == 1);
 	this.actions.get('sendBackward').setEnabled(ss.cells.length == 1);
+	var alignDistributeActions = ['alignCellsLeft', 'alignCellsCenter', 'alignCellsRight',
+		'alignCellsTop', 'alignCellsMiddle', 'alignCellsBottom',
+		'distributeHorizontal', 'distributeVertical'];
+	for (var ai = 0; ai < alignDistributeActions.length; ai++)
+	{
+		this.actions.get(alignDistributeActions[ai]).setEnabled(ss.unlocked && ss.vertices.length > 1);
+	}
 	this.actions.get('rotation').setEnabled(ss.vertices.length == 1);
 	this.actions.get('wordWrap').setEnabled(ss.vertices.length == 1);
 	this.actions.get('autosize').setEnabled(ss.vertices.length > 0);
 	this.actions.get('copySize').setEnabled(ss.vertices.length == 1);
 	this.actions.get('clearWaypoints').setEnabled(ss.connections);
 	this.actions.get('clearAnchors').setEnabled(ss.connections);
+	var edgeLabels = ss.connections;
+
+	for (var i = 0; i < ss.vertices.length && !edgeLabels; i++)
+	{
+		edgeLabels = graph.isEdgeLabelCell(ss.vertices[i]);
+	}
+
+	this.actions.get('resetLabelPositions').setEnabled(edgeLabels);
+	var ownLabelStyles = false;
+
+	for (var i = 0; i < ss.vertices.length && !ownLabelStyles; i++)
+	{
+		ownLabelStyles = graph.isEdgeLabelCell(ss.vertices[i]) &&
+			!graph.isLabelStyleInherited(ss.vertices[i]);
+	}
+
+	this.actions.get('matchConnector').setEnabled(graph.isEnabled() && ownLabelStyles);
 	this.actions.get('curved').setEnabled(ss.edges.length > 0);
 	this.actions.get('turn').setEnabled(ss.cells.length > 0);
 	this.actions.get('group').setEnabled((ss.cells.length > 1 ||
@@ -5761,11 +10339,15 @@ EditorUi.prototype.updateActionStates = function()
 	this.actions.get('home').setEnabled(graph.view.currentRoot != null);
 	this.actions.get('enterGroup').setEnabled(ss.cells.length == 1 &&
 		graph.isValidRoot(ss.cells[0]));
-	this.actions.get('copyData').setEnabled(ss.cells.length == 1);
+	// Copies the data of the diagram without a selection
+	this.actions.get('copyData').setEnabled(ss.cells.length == 1 || graph.isSelectionEmpty());
 	this.actions.get('copyAsText').setEnabled(ss.cells.length == 1);
-	this.actions.get('editLink').setEnabled(ss.cells.length == 1);
+	// Edit Link writes to every editable cell in the selection, like
+	// Edit Style — same URL or custom action on a group of shapes.
+	this.actions.get('editLink').setEnabled(ss.cells.length > 0);
 	this.actions.get('editStyle').setEnabled(ss.cells.length > 0);
 	this.actions.get('editTooltip').setEnabled(ss.cells.length == 1);
+	this.actions.get('editNote').setEnabled(ss.cells.length == 1);
 	this.actions.get('openLink').setEnabled(ss.cells.length == 1 &&
 		graph.getLinkForCell(ss.cells[0]) != null);
 	this.actions.get('guides').setEnabled(graph.isEnabled());
@@ -5877,6 +10459,13 @@ EditorUi.prototype.createUi = function()
 {
 	// Creates menubar
 	this.statusContainer = this.createStatusContainer();
+
+	// Exists before the first announcement so that it is announced (see announce)
+	this.liveRegion = document.createElement('div');
+	this.liveRegion.className = 'geLiveRegion';
+	this.liveRegion.setAttribute('role', 'status');
+	this.container.appendChild(this.liveRegion);
+
 	this.menubar = (this.editor.chromeless) ? null : this.menus.createMenubar(this.createDiv('geMenubar'));
 	
 	if (this.menubar != null)
@@ -5962,13 +10551,14 @@ EditorUi.prototype.createStatusContainer = function()
 
 		if (elt != container)
 		{
-			while (elt.parentNode != container)
+			// Null if the target was removed from the status
+			while (elt != null && elt.parentNode != container)
 			{
 				elt = elt.parentNode;
 			}
 		}
-		
-		if (elt.nodeName != 'A')
+
+		if (elt != null && elt.nodeName != 'A')
 		{
 			var name = elt.getAttribute('data-action');
 
@@ -6010,32 +10600,119 @@ EditorUi.prototype.createStatusContainer = function()
 		}
 	}));
 
+	// Enter and Space click the messages with an action (see setStatusText)
+	// and a click with the mouse keeps the focus where it is
+	mxEvent.addListener(container, 'keydown', function(evt)
+	{
+		var elt = mxEvent.getSource(evt);
+
+		if (elt.parentNode == container && elt.getAttribute('role') == 'button' &&
+			(evt.keyCode == 13 /* Enter */ || evt.keyCode == 32 /* Space */) &&
+			!mxEvent.isAltDown(evt) && !mxEvent.isControlDown(evt) &&
+			!mxEvent.isMetaDown(evt))
+		{
+			Editor.clickWithKeyboard(elt, evt);
+			mxEvent.consume(evt);
+		}
+	});
+
+	mxEvent.preventDefault(container);
+
 	return container;
 };
 
 /**
- * Creates a new toolbar for the given container.
+ * Sets the given HTML as the status. The nodes of the status that are
+ * unchanged are kept: the status is set again with the same content, eg. by
+ * the polling of browser files after every mouse move, key press and focus
+ * of the window, and a new node under the pointer between mousedown and
+ * mouseup loses the click in all browsers (the first click on the eye or
+ * the lock in Safari, where a pointer move or the focus of the window comes
+ * with that click).
  */
 EditorUi.prototype.setStatusText = function(value)
 {
-	this.statusContainer.innerHTML = Graph.sanitizeHtml(value);
+	// The status is parsed in a detached element of the same type
+	var parsed = document.createElement(this.statusContainer.nodeName);
+	parsed.innerHTML = Graph.sanitizeHtml(value);
 
 	// Wraps simple status messages in a div for styling
-	if (this.statusContainer.getElementsByTagName('div').length == 0 &&
+	if (parsed.getElementsByTagName('div').length == 0 &&
 		value != null && value.length > 0)
 	{
-		this.statusContainer.innerText = '';
-		var div = this.createStatusDiv(value);
-		this.statusContainer.appendChild(div);
+		parsed.innerHTML = '';
+		parsed.appendChild(this.createStatusDiv(value));
 	}
 
-	// Handles data-effect attribute
-	var spans = this.statusContainer.querySelectorAll('[data-effect="fade"]');
+	// Messages with an action, an error or a link are buttons for the keyboard
+	for (var i = 0; i < parsed.children.length; i++)
+	{
+		var child = parsed.children[i];
+
+		if (child.nodeName != 'A' && (child.getAttribute('data-action') != null ||
+			child.getAttribute('data-message') != null ||
+			child.getAttribute('data-link') != null))
+		{
+			child.setAttribute('role', 'button');
+			child.setAttribute('tabindex', '0');
+		}
+	}
+
+	// Only new nodes are faded in (data-effect attribute)
+	var spans = parsed.querySelectorAll('[data-effect="fade"]');
+	var current = Array.prototype.slice.call(this.statusContainer.childNodes);
+	var nodes = [];
+	var next = 0;
+
+	// Uses the current node for each equal new node in the same order, so
+	// the kept nodes are never moved, eg. a message added before an icon
+	for (var i = 0; i < parsed.childNodes.length; i++)
+	{
+		var node = parsed.childNodes[i];
+
+		for (var j = next; j < current.length; j++)
+		{
+			if (current[j].isEqualNode(node))
+			{
+				node = current[j];
+				next = j + 1;
+				break;
+			}
+		}
+
+		nodes.push(node);
+	}
+
+	for (var i = 0; i < current.length; i++)
+	{
+		if (mxUtils.indexOf(nodes, current[i]) < 0)
+		{
+			this.statusContainer.removeChild(current[i]);
+		}
+	}
+
+	// Inserts the new nodes between the kept nodes
+	for (var i = 0; i < nodes.length; i++)
+	{
+		if (nodes[i].parentNode != this.statusContainer)
+		{
+			this.statusContainer.insertBefore(nodes[i],
+				this.statusContainer.childNodes[i] || null);
+		}
+	}
+
+	this.updateStatusAction();
+	this.announce(this.statusContainer.textContent);
 
 	if (spans != null)
 	{
 		for (var i = 0; i < spans.length; i++)
 		{
+			if (!this.statusContainer.contains(spans[i]))
+			{
+				continue;
+			}
+
 			(function(temp)
 			{
 				mxUtils.setOpacity(temp, 0);
@@ -6065,6 +10742,219 @@ EditorUi.prototype.setStatusText = function(value)
 			})(spans[i]);
 		}
 	}		
+};
+
+/**
+ * Adds the geStatusAction class to the status container if it contains an
+ * enabled action, which dims the status while it is pressed. A :has()
+ * selector for this made the browser restyle large parts of the page after
+ * every change of the DOM, eg. for every repaint while moving cells.
+ * Uses chained :not() because a selector list inside :not() throws in
+ * older browsers (Chrome before 88, Safari before 9).
+ */
+EditorUi.prototype.updateStatusAction = function()
+{
+	this.statusContainer.classList.toggle('geStatusAction',
+		this.statusContainer.querySelector('div[data-action]' +
+			':not(.mxDisabled):not([disabled])') != null);
+};
+
+/**
+ * Announces the given text to screen readers, eg. a new status like "All
+ * changes saved", unless it was announced last and repeat is not true. The
+ * text is not shown.
+ */
+EditorUi.prototype.announce = function(text, repeat)
+{
+	text = (text != null) ? mxUtils.trim(text) : '';
+
+	if (this.liveRegion != null && (repeat || text != this.lastAnnouncement))
+	{
+		this.lastAnnouncement = text;
+
+		if (this.liveRegion.textContent == text)
+		{
+			// Live regions only announce changes of their text
+			this.liveRegion.textContent = '';
+
+			window.setTimeout(mxUtils.bind(this, function()
+			{
+				// The UI may have been destroyed in the meantime
+				if (this.liveRegion != null && this.lastAnnouncement == text)
+				{
+					this.liveRegion.textContent = text;
+				}
+			}), 100);
+		}
+		else
+		{
+			this.liveRegion.textContent = text;
+		}
+	}
+};
+
+/**
+ * Describes the diagram and the selection for screen readers. The diagram
+ * is an application with its own keys, which screen readers pass on, and
+ * is named after the diagram and its number of cells when it gets the focus
+ * (see getDiagramDescription). Changes of the selection are announced (see
+ * Graph.getSelectionDescription) and the handles of the selection, which
+ * are for the mouse, are hidden from screen readers.
+ */
+EditorUi.prototype.installScreenReaderSupport = function()
+{
+	var graph = this.editor.graph;
+	var container = graph.container;
+	var thread = null;
+
+	// Diagrams that are only shown, eg. in the lightbox, are figures that
+	// screen readers read like the page, with a text outline, named after
+	// the text alternative of the author if there is one, which is also the
+	// first text in the figure (see Graph.setAltTextCaption). The diagram of
+	// the editor is described by that text.
+	var figure = this.editor.chromeless && !this.editor.editable;
+
+	var updateName = mxUtils.bind(this, function()
+	{
+		var alt = this.getDiagramAltText();
+		container.setAttribute('aria-roledescription', mxResources.get('diagram'));
+
+		if (figure)
+		{
+			container.setAttribute('aria-label', (alt != null) ? alt : this.getDiagramDescription());
+			graph.setAltTextCaption(alt);
+		}
+		else
+		{
+			container.setAttribute('aria-label', this.getDiagramDescription());
+
+			if (alt != null)
+			{
+				container.setAttribute('aria-description', alt);
+			}
+			else
+			{
+				container.removeAttribute('aria-description');
+			}
+		}
+	});
+
+	container.setAttribute('role', (figure) ? 'figure' : 'application');
+	graph.view.getOverlayPane().setAttribute('aria-hidden', 'true');
+	graph.view.getDecoratorPane().setAttribute('aria-hidden', 'true');
+
+	// Counts the cells only when the diagram gets the focus after a change,
+	// or after each change of a figure, which has no focus to wait for
+	graph.getModel().addListener(mxEvent.CHANGE, mxUtils.bind(this, function()
+	{
+		this.cellCounts = null;
+
+		if (figure)
+		{
+			updateName();
+		}
+	}));
+
+	mxEvent.addListener(container, 'focus', updateName);
+
+	if (figure)
+	{
+		graph.addTextOutlineButton();
+	}
+
+	graph.getSelectionModel().addListener(mxEvent.CHANGE, mxUtils.bind(this, function()
+	{
+		window.clearTimeout(thread);
+
+		// Announces the selection once after all changes of an event, an
+		// empty selection only in the diagram, eg. not after a page change,
+		// and not in trees, whose items say it, eg. in the text outline
+		thread = window.setTimeout(mxUtils.bind(this, function()
+		{
+			var focused = document.activeElement;
+
+			if ((focused == null || focused.getAttribute == null ||
+				focused.getAttribute('role') != 'treeitem') &&
+				(!graph.isSelectionEmpty() || focused == container ||
+				(this.typingShim != null && focused == this.typingShim)))
+			{
+				// Says the same description again for another selection,
+				// eg. the next rectangle without a label
+				this.announce(graph.getSelectionDescription(), true);
+			}
+		}), 0);
+	}));
+};
+
+/**
+ * Name of the diagram for screen readers instead of the name of its file, eg.
+ * the title of the viewer of a lightbox. Default is null.
+ */
+EditorUi.prototype.diagramName = null;
+
+/**
+ * Returns the name of the diagram for screen readers.
+ */
+EditorUi.prototype.getDiagramName = function()
+{
+	return (this.diagramName != null) ? this.diagramName : this.editor.getOrCreateFilename();
+};
+
+/**
+ * Returns the text alternative that the author gave the diagram, which names
+ * diagrams that are only shown (see installScreenReaderSupport), or null.
+ */
+EditorUi.prototype.getDiagramAltText = function()
+{
+	return null;
+};
+
+/**
+ * Returns the number of shapes and connectors of the diagram as {vertices,
+ * edges}. The numbers are kept until the model changes (see
+ * installScreenReaderSupport).
+ */
+EditorUi.prototype.getCellCounts = function()
+{
+	if (this.cellCounts == null)
+	{
+		this.cellCounts = this.editor.graph.getCellCounts();
+	}
+
+	return this.cellCounts;
+};
+
+/**
+ * Returns the name of the diagram and its number of shapes and connectors
+ * for screen readers.
+ */
+EditorUi.prototype.getDiagramDescription = function()
+{
+	return this.editor.graph.getDiagramDescription(this.getDiagramName(), this.getCellCounts());
+};
+
+/**
+ * Returns the detailed description of the selection for screen readers: all
+ * about a selected cell (see Graph.getCellDescription), the names of the
+ * selected cells, or the diagram if nothing is selected.
+ */
+EditorUi.prototype.getSelectionDetails = function()
+{
+	var graph = this.editor.graph;
+	var cells = graph.getSelectionCells();
+
+	if (cells.length == 0)
+	{
+		return this.getDiagramDescription() + '. ' + mxResources.get('nothingIsSelected');
+	}
+	else if (cells.length == 1)
+	{
+		return graph.getCellDescription(cells[0], true);
+	}
+	else
+	{
+		return graph.getSelectionDescription() + ': ' + graph.joinCellNames(cells, 20);
+	}
 };
 
 /**
@@ -6100,6 +10990,38 @@ EditorUi.prototype.updateStatusAgain = function()
 	if (this.lastStatusUpdate != null)
 	{
 		this.lastStatusUpdate();
+	}
+};
+
+/**
+ * Builds the open panels again after a change of the language without a
+ * reload (languageChanged), as panels write their texts when they are built:
+ * here the inline toolbar, whose buttons get their titles when it is
+ * created, and the name of the typing shim. The Format panel and the sidebar
+ * listen to the event themselves and the tool windows are destroyed
+ * (destroyWindows); this is the one place for the other panels, which
+ * subclasses add by overriding it.
+ */
+EditorUi.prototype.rebuildPanels = function()
+{
+	if (this.inlineToolbar != null)
+	{
+		var suspended = this.inlineToolbar.suspended;
+		this.inlineToolbar.destroy();
+		this.inlineToolbar = this.createInlineToolbar();
+
+		// Eg. while the shape picker is shown (see showShapePicker)
+		if (suspended)
+		{
+			this.inlineToolbar.suspended = true;
+		}
+
+		this.inlineToolbar.updateSelection();
+	}
+
+	if (this.typingShim != null)
+	{
+		this.typingShim.setAttribute('aria-label', mxResources.get('editText'));
 	}
 };
 
@@ -6160,7 +11082,8 @@ EditorUi.prototype.createDiv = function(classname)
 };
 
 /**
- * Updates the states of the given undo/redo items.
+ * Adds a handler for dragging and clicking the given split element. The new
+ * size is passed to onChange.
  */
 EditorUi.prototype.addSplitHandler = function(elt, horizontal, dx, onChange)
 {
@@ -6240,10 +11163,16 @@ EditorUi.prototype.addSplitHandler = function(elt, horizontal, dx, onChange)
 };
 
 /**
- * Translates this point by the given vector.
- * 
- * @param {number} dx X-coordinate of the translation.
- * @param {number} dy Y-coordinate of the translation.
+ * Hook for the layout of the given FilenameDialog, called at the end of its
+ * constructor with the arguments of the constructor. This implementation
+ * does nothing.
+ */
+EditorUi.prototype.installPromptLayout = function(dlg, args) { };
+
+/**
+ * Shows a dialog for entering a value with the given title and default
+ * value. The value is passed to fn as text if asText is true, otherwise as a
+ * number.
  */
 EditorUi.prototype.prompt = function(title, defaultValue, fn, asText)
 {
@@ -6258,10 +11187,10 @@ EditorUi.prototype.prompt = function(title, defaultValue, fn, asText)
 };
 
 /**
- * Translates this point by the given vector.
- * 
- * @param {number} dx X-coordinate of the translation.
- * @param {number} dy Y-coordinate of the translation.
+ * Shows the message of the given error or response in an error dialog with
+ * the given title. If there is no error and no title, fn is invoked
+ * directly. If invokeFnOnClose is true, fn is also invoked when the dialog
+ * is closed.
  */
 EditorUi.prototype.handleError = function(resp, title, fn, invokeFnOnClose, notFoundMessage)
 {
@@ -6288,10 +11217,8 @@ EditorUi.prototype.handleError = function(resp, title, fn, invokeFnOnClose, notF
 };
 
 /**
- * Translates this point by the given vector.
- * 
- * @param {number} dx X-coordinate of the translation.
- * @param {number} dy Y-coordinate of the translation.
+ * Shows an error dialog with the given title, message and buttons. The
+ * default width is 340 and the height fits the message unless h is given.
  */
 EditorUi.prototype.showError = function(title, msg, btn, fn, retry, btn2, fn2, btn3, fn3, w, h, hide, onClose)
 {
@@ -6314,7 +11241,735 @@ EditorUi.prototype.showError = function(title, msg, btn, fn, retry, btn2, fn2, b
 };
 
 /**
- * Displays a print dialog.
+ * Returns true if the given helper of the keyboard and the history is on
+ * (Classic and Simple; the theme Fusion has its own, see the override in
+ * diagramly/EditorUi.js): undoToast (deleting shapes and pages shows a toast
+ * with Undo, see UndoToast.js), disabledReasons (disabled menu items,
+ * toolbar buttons and controls of the format panel say why in their
+ * tooltip and description, see getDisabledReason), dialogFocus (dialogs
+ * take the focus when they open and Enter in a field presses their primary
+ * button, see focusDialogStart and installDialogEnter) and focusReturn (the
+ * focus returns to the control that opened a dialog from a menu with the
+ * keyboard or the color window), topBarKeys (F10 moves the focus to the top
+ * bar, see focusTopBar), tabWheel (the wheel scrolls the page tabs, see
+ * installTabWheel) and ellipsisTitles (cut-off text shows its full text as
+ * the tooltip, see installEllipsisTitles).
+ */
+EditorUi.prototype.isHelperEnabled = function(name)
+{
+	return true;
+};
+
+/**
+ * Returns the bar at the top of the user interface, which F10 focuses (see
+ * focusTopBar): the first part of the order of Tab (see getTabRegions), eg.
+ * the menubar or the top bar of Simple.
+ */
+EditorUi.prototype.getTopBar = function()
+{
+	return this.getTabRegions()[0];
+};
+
+/**
+ * Returns the control that F10 focuses: the first control of the top bar
+ * (see getTopBar), eg. File, or null if the helper topBarKeys is off (see
+ * isHelperEnabled) or the bar shows no control.
+ */
+EditorUi.prototype.getTopBarStart = function()
+{
+	var bar = (this.isHelperEnabled('topBarKeys')) ? this.getTopBar() : null;
+	var stops = (bar != null && bar.getClientRects().length > 0) ?
+		Dialog.getTabStops(bar) : [];
+
+	return (stops.length > 0) ? stops[0] : null;
+};
+
+/**
+ * Returns true if a modal element shows above the given element: a modal
+ * dialog (see showDialog) or one that the editor does not know as a dialog,
+ * eg. a presentation, the explorer or the omnibox (role dialog and
+ * aria-modal, in the page while they are open), whose keys stay in it.
+ */
+EditorUi.prototype.isBehindModal = function(elt)
+{
+	var modals = document.querySelectorAll('[aria-modal="true"]');
+
+	for (var i = 0; i < modals.length; i++)
+	{
+		if (modals[i].getClientRects().length > 0 &&
+			!mxUtils.isAncestorNode(modals[i], elt))
+		{
+			return true;
+		}
+	}
+
+	return false;
+};
+
+/**
+ * Hides the menu that is showing, also the context menu of the diagram (eg.
+ * of a right click, whose focus stays in the diagram, so that the menu does
+ * not hide itself when the focus moves), and moves the focus to the control
+ * that F10 focuses (see getTopBarStart), from where the arrow keys move along
+ * the bar (see focusTabStopInDirection) and Enter, Space and Arrow Down open
+ * a menu (see addMenuHandler). Not while a modal element shows above the bar
+ * (see isBehindModal), eg. a presentation, whose keys stay in it. Returns true
+ * if the focus was moved.
+ */
+EditorUi.prototype.focusTopBar = function()
+{
+	var start = this.getTopBarStart();
+
+	if (start != null && this.isBehindModal(start))
+	{
+		start = null;
+	}
+
+	if (start != null)
+	{
+		this.hideCurrentMenu();
+		this.editor.graph.popupMenuHandler.hideMenu();
+		start.focus();
+	}
+
+	return start != null;
+};
+
+/**
+ * Shows the full text of cut-off text of the user interface as its tooltip
+ * while the pointer is on it (the helper ellipsisTitles, see
+ * isHelperEnabled): text that ends in an ellipsis, eg. the titles of the
+ * libraries of shapes and the labels of the format panel, where neither the
+ * text nor a control around it has a tooltip (see getEllipsisElement and
+ * updateEllipsisTitle). Not in the diagram, whose labels have tooltips of
+ * their own.
+ */
+EditorUi.prototype.installEllipsisTitles = function()
+{
+	if (this.ellipsisTitleHandler == null && this.container != null)
+	{
+		this.ellipsisTitleHandler = mxUtils.bind(this, function(evt)
+		{
+			var source = mxEvent.getSource(evt);
+			var graph = this.editor.graph;
+
+			if (source != null && source.nodeType == mxConstants.NODETYPE_ELEMENT &&
+				(graph.container == null || !mxUtils.isAncestorNode(graph.container, source)) &&
+				this.isHelperEnabled('ellipsisTitles'))
+			{
+				var target = EditorUi.getEllipsisElement(source, this.container);
+
+				if (target != null)
+				{
+					EditorUi.updateEllipsisTitle(target, this.container);
+				}
+			}
+		});
+
+		mxEvent.addListener(this.container, 'mouseover', this.ellipsisTitleHandler);
+	}
+};
+
+/**
+ * Returns the element that cuts its text with an ellipsis (text-overflow) and
+ * is or contains the given element, at most three levels up and below the
+ * given root, or null if there is none.
+ */
+EditorUi.getEllipsisElement = function(elt, root)
+{
+	var result = null;
+
+	for (var i = 0; i < 3 && result == null && elt != null && elt != root &&
+		elt.nodeType == mxConstants.NODETYPE_ELEMENT; i++)
+	{
+		var style = mxUtils.getCurrentStyle(elt);
+
+		if (style != null && style.textOverflow == 'ellipsis' &&
+			style.overflowX != 'visible')
+		{
+			result = elt;
+		}
+
+		elt = elt.parentNode;
+	}
+
+	return result;
+};
+
+/**
+ * Returns true if the tooltip of an element around the given element, below
+ * the given root, already shows the given text, eg. of a button or a page tab
+ * around its label. Another tooltip around it, eg. Drag to reorder of the
+ * title of a library, gives way to the full text over the text, as in Fusion.
+ */
+EditorUi.isEllipsisTitleAround = function(elt, root, text)
+{
+	// The nearest tooltip around the text is the one that is shown, tooltips
+	// that updateEllipsisTitle set are skipped
+	for (var e = elt.parentNode; e != null && e != root &&
+		e.nodeType == mxConstants.NODETYPE_ELEMENT; e = e.parentNode)
+	{
+		var title = e.getAttribute('title');
+
+		if (title != null && title != e.ellipsisTitle)
+		{
+			return title.replace(/\s+/g, ' ').indexOf(text) >= 0;
+		}
+	}
+
+	return false;
+};
+
+/**
+ * Sets the full text of the given element as its tooltip while its text is
+ * cut (wider than the element), and removes the tooltip that this set while
+ * it is not, eg. after a change of the text or of the width, or while a
+ * tooltip around it below the given optional root shows the text (see
+ * isEllipsisTitleAround), eg. one that was added later, so that the stale
+ * text never hides it. Tooltips that were not set here are kept.
+ */
+EditorUi.updateEllipsisTitle = function(elt, root)
+{
+	var title = elt.getAttribute('title');
+
+	if (title == null || (elt.ellipsisTitle != null && title == elt.ellipsisTitle))
+	{
+		var text = mxUtils.trim((elt.textContent || '').replace(/\s+/g, ' '));
+
+		if (text.length > 0 && elt.scrollWidth > elt.clientWidth + 1 &&
+			(root == null || !EditorUi.isEllipsisTitleAround(elt, root, text)))
+		{
+			elt.setAttribute('title', text);
+			elt.ellipsisTitle = text;
+		}
+		else if (elt.ellipsisTitle != null)
+		{
+			elt.removeAttribute('title');
+			elt.ellipsisTitle = null;
+		}
+	}
+	else
+	{
+		// Another tooltip replaced this one
+		elt.ellipsisTitle = null;
+	}
+};
+
+/**
+ * Shows the full text of the given elements, or of their descendants that
+ * match the given selector, as the tooltip while they are cut with an
+ * ellipsis (see updateEllipsisTitle). The text is read when the pointer is on
+ * it, so it may change. Fusion uses this for its names and other data that
+ * keep one line (SimpleUi.addEllipsisTitle).
+ */
+EditorUi.addEllipsisTitle = function(elt, selector)
+{
+	mxEvent.addListener(elt, 'mouseover', function(evt)
+	{
+		var target = (selector != null) ? ((evt.target != null && evt.target.closest != null) ?
+			evt.target.closest(selector) : null) : elt;
+
+		if (target != null && elt.contains(target))
+		{
+			EditorUi.updateEllipsisTitle(target);
+		}
+	});
+};
+
+/**
+ * Names of the actions and menus that need a selection (see
+ * getDisabledReason).
+ */
+EditorUi.selectionActions = ['cut', 'copy', 'delete', 'deleteAll', 'duplicate',
+	'editStyle', 'editTooltip', 'editNote', 'editLink', 'edit', 'toFront', 'toBack',
+	'bringForward', 'sendBackward', 'lockUnlock', 'group', 'ungroup', 'removeFromGroup',
+	'turn', 'rotation', 'wordWrap', 'autosize', 'copySize', 'pasteSize', 'pasteData',
+	'setAsDefaultStyle', 'copyAsText', 'curved', 'solid', 'dashed', 'dotted', 'rounded',
+	'toggleRounded', 'sharp', 'snapToGrid', 'fillColor', 'strokeColor', 'fontColor',
+	'gradientColor', 'shadow', 'bold', 'italic', 'underline', 'formattedText',
+	'backgroundColor', 'borderColor', 'swap', 'collapsible', 'enterGroup', 'openLink',
+	'expand', 'collapse', 'clearWaypoints', 'clearAnchors', 'resetLabelPositions',
+	'alignCellsLeft', 'alignCellsCenter', 'alignCellsRight', 'alignCellsTop',
+	'alignCellsMiddle', 'alignCellsBottom', 'distributeHorizontal',
+	'distributeVertical', 'align', 'distribute', 'direction', 'navigation'];
+
+/**
+ * Names of the actions and menus that need two or more shapes (see
+ * getDisabledReason).
+ */
+EditorUi.multipleShapeActions = ['alignCellsLeft', 'alignCellsCenter', 'alignCellsRight',
+	'alignCellsTop', 'alignCellsMiddle', 'alignCellsBottom', 'distributeHorizontal',
+	'distributeVertical', 'distribute'];
+
+/**
+ * Names of the actions and menus that need a selection without locked cells
+ * (see getDisabledReason).
+ */
+EditorUi.unlockedSelectionActions = ['alignCellsLeft', 'alignCellsCenter', 'alignCellsRight',
+	'alignCellsTop', 'alignCellsMiddle', 'alignCellsBottom', 'distributeHorizontal',
+	'distributeVertical', 'align', 'distribute', 'direction'];
+
+/**
+ * Resource keys of the reasons of the actions and menus that need a certain
+ * selection or state, eg. Arrange › Ungroup a group (see getDisabledReason).
+ * The application adds its own (eg. Edit Layout in diagramly/EditorUi.js).
+ */
+EditorUi.disabledReasonKeys = {bringForward: 'selectOnlyOneCell',
+	sendBackward: 'selectOnlyOneCell', direction: 'selectOnlyOneShape',
+	rotation: 'selectOnlyOneShape', group: 'selectCellsToGroup',
+	ungroup: 'selectGroupOrContainer', removeFromGroup: 'selectShapeInGroup',
+	clearWaypoints: 'selectConnectorOrConnected', clearAnchors: 'selectConnectorOrConnected',
+	autosize: 'selectOneOrMoreShapes', home: 'enterGroupFirst', exitGroup: 'enterGroupFirst',
+	enterGroup: 'selectOneGroupOrContainer', collapsible: 'selectOneGroupOrContainer',
+	expand: 'selectCollapsibleShape', collapse: 'selectCollapsibleShape',
+	layout: 'layerLocked', insert: 'layerLocked'};
+
+/**
+ * Returns why the action or menu with the given name is disabled as
+ * {kind, text} or null if there is no reason to give: the diagram is
+ * read-only, there is nothing to undo or redo, nothing is selected, the
+ * action needs two or more shapes, the selection is locked, or the reason
+ * of the action (getDisabledReason of Action) or of its name in
+ * EditorUi.disabledReasonKeys. Only called for disabled actions and menus.
+ */
+EditorUi.prototype.getDisabledReason = function(key)
+{
+	var graph = this.editor.graph;
+	var action = (key != null) ? this.actions.get(key) : null;
+	var text = (action != null && typeof action.getDisabledReason === 'function') ?
+		action.getDisabledReason() : null;
+
+	if (text != null)
+	{
+		return {kind: 'action', text: text};
+	}
+	else if (!graph.isEnabled())
+	{
+		return {kind: 'readOnly', text: mxResources.get('readOnlyHint')};
+	}
+	else if (key == 'undo' || key == 'redo')
+	{
+		return (graph.isEditing()) ? null : {kind: key,
+			text: mxResources.get((key == 'undo') ? 'nothingToUndo' : 'nothingToRedo')};
+	}
+	else if (mxUtils.indexOf(EditorUi.selectionActions, key) >= 0 && graph.isSelectionEmpty())
+	{
+		return {kind: 'selection', text: mxResources.get('nothingSelected')};
+	}
+	else if (mxUtils.indexOf(EditorUi.multipleShapeActions, key) >= 0 &&
+		!graph.isSelectionEmpty() && this.getSelectionState().vertices.length < 2)
+	{
+		return {kind: 'multiple', text: mxResources.get('selectTwoOrMoreShapes')};
+	}
+	else if (mxUtils.indexOf(EditorUi.unlockedSelectionActions, key) >= 0 &&
+		!graph.isSelectionEmpty() && !this.getSelectionState().unlocked)
+	{
+		return {kind: 'locked', text: mxResources.get('selectionLocked')};
+	}
+	else if (key != null && Object.prototype.hasOwnProperty.call(EditorUi.disabledReasonKeys, key))
+	{
+		return {kind: key, text: mxResources.get(EditorUi.disabledReasonKeys[key])};
+	}
+
+	return null;
+};
+
+/**
+ * Shows the given control disabled with the given reason (see
+ * getDisabledReason) as the second line of its tooltip and as its
+ * description. With focusable it keeps the focus (aria-disabled only, eg.
+ * the items of menus and the buttons of toolbars, which set their disabled
+ * state themselves). The tooltip without the reason is kept in
+ * data-tooltip, eg. for the labels of the omnibox. Controls whose name
+ * would come from the tooltip (eg. the icons of toolbars) get it as their
+ * label, so that screen readers say the reason once, as the description.
+ */
+EditorUi.prototype.setDisabledReason = function(elt, reason, tooltip, focusable)
+{
+	if (!focusable)
+	{
+		elt.setAttribute('disabled', 'disabled');
+	}
+
+	elt.setAttribute('aria-disabled', 'true');
+	elt.setAttribute('aria-description', reason.text);
+	elt.setAttribute('title', ((tooltip != null && tooltip != '') ?
+		tooltip + '\n' : '') + reason.text);
+	elt.setAttribute('data-tooltip', (tooltip != null) ? tooltip : '');
+	this.setDisabledReasonLabel(elt, tooltip);
+};
+
+/**
+ * Gives the given control the given tooltip as its label while it shows a
+ * reason (see setDisabledReason) if its name would come from the title, ie.
+ * it has no label and no text of its own. The label is removed with the
+ * reason (see clearDisabledReason).
+ */
+EditorUi.prototype.setDisabledReasonLabel = function(elt, tooltip)
+{
+	var own = elt.hasAttribute('data-reason-label');
+
+	if (own || (!elt.hasAttribute('aria-label') && !elt.hasAttribute('aria-labelledby') &&
+		mxUtils.trim(elt.textContent || '') == '' && (elt.labels == null || elt.labels.length == 0)))
+	{
+		if (tooltip != null && tooltip != '')
+		{
+			elt.setAttribute('aria-label', tooltip);
+			elt.setAttribute('data-reason-label', '1');
+		}
+		else if (own)
+		{
+			elt.removeAttribute('aria-label');
+			elt.removeAttribute('data-reason-label');
+		}
+	}
+};
+
+/**
+ * Sets the tooltip of the given control, also while it shows a reason (see
+ * setDisabledReason), which stays as the second line, eg. for the buttons
+ * of toolbars whose tooltip depends on the language.
+ */
+EditorUi.prototype.setControlTooltip = function(elt, tooltip)
+{
+	if (elt.hasAttribute('data-tooltip'))
+	{
+		var reason = elt.getAttribute('aria-description');
+		elt.setAttribute('data-tooltip', (tooltip != null) ? tooltip : '');
+		elt.setAttribute('title', ((tooltip != null && tooltip != '') ?
+			tooltip + ((reason != null && reason != '') ? '\n' : '') : '') +
+			((reason != null) ? reason : ''));
+		this.setDisabledReasonLabel(elt, tooltip);
+	}
+	else if (tooltip != null && tooltip != '')
+	{
+		elt.setAttribute('title', tooltip);
+	}
+	else
+	{
+		elt.removeAttribute('title');
+	}
+};
+
+/**
+ * Removes the reason of setDisabledReason from the given control and gives
+ * it the given tooltip (none if it is null).
+ */
+EditorUi.prototype.clearDisabledReason = function(elt, tooltip)
+{
+	if (elt.hasAttribute('data-tooltip'))
+	{
+		elt.removeAttribute('data-tooltip');
+		elt.removeAttribute('aria-description');
+		elt.removeAttribute('aria-disabled');
+	}
+
+	if (elt.hasAttribute('data-reason-label'))
+	{
+		elt.removeAttribute('data-reason-label');
+		elt.removeAttribute('aria-label');
+	}
+
+	if (tooltip != null && tooltip != '')
+	{
+		elt.setAttribute('title', tooltip);
+	}
+	else
+	{
+		elt.removeAttribute('title');
+	}
+};
+
+/**
+ * Updates the tooltip and the reason of the given control of the action or
+ * menu with the given name (a button of a toolbar or an item of a menu) for
+ * the given enabled state. Focusable is passed to setDisabledReason.
+ */
+EditorUi.prototype.updateDisabledReason = function(elt, key, tooltip, enabled, focusable)
+{
+	var reason = (!enabled && this.isHelperEnabled('disabledReasons')) ?
+		this.getDisabledReason(key) : null;
+
+	if (reason != null)
+	{
+		this.setDisabledReason(elt, reason, tooltip, focusable);
+	}
+	else
+	{
+		this.clearDisabledReason(elt, tooltip);
+	}
+};
+
+/**
+ * Adds the reason of the given resource key (or the reason of the diagram,
+ * eg. read-only, if it is null) to the tooltip and the description of the
+ * given disabled control of the format panel (a button or an option) and
+ * its parts with a tooltip, eg. the checkbox and the label of an option that
+ * needs word wrap.
+ */
+EditorUi.prototype.addFormatDisabledReason = function(elt, key)
+{
+	var reason = (elt != null && this.isHelperEnabled('disabledReasons')) ?
+		((key != null) ? {kind: key, text: mxResources.get(key)} :
+		this.getDisabledReason(null)) : null;
+
+	if (reason != null)
+	{
+		var elts = Array.prototype.slice.call(elt.querySelectorAll('[title], input, button'));
+
+		if (elt.nodeName == 'BUTTON' || elt.nodeName == 'INPUT' || elt.hasAttribute('title'))
+		{
+			elts.unshift(elt);
+		}
+
+		for (var i = 0; i < elts.length; i++)
+		{
+			this.setDisabledReason(elts[i], reason, elts[i].getAttribute('title'), true);
+		}
+	}
+};
+
+/**
+ * Returns the first visible enabled text field of the given element.
+ */
+EditorUi.getFirstField = function(elt)
+{
+	var fields = elt.querySelectorAll('input, textarea');
+
+	for (var i = 0; i < fields.length; i++)
+	{
+		if ((fields[i].nodeName == 'TEXTAREA' ||
+			/^(text|number|search|url|email|)$/.test(fields[i].type || '')) &&
+			!fields[i].disabled && !fields[i].readOnly && fields[i].offsetParent != null)
+		{
+			return fields[i];
+		}
+	}
+
+	return null;
+};
+
+/**
+ * Returns the last visible enabled primary button of the given dialog.
+ */
+EditorUi.prototype.getDialogPrimary = function(dlg)
+{
+	var btns = dlg.container.querySelectorAll('.gePrimaryBtn');
+
+	for (var i = btns.length - 1; i >= 0; i--)
+	{
+		if (btns[i].offsetParent != null && !btns[i].disabled)
+		{
+			return btns[i];
+		}
+	}
+
+	return null;
+};
+
+/**
+ * Returns true if the given element or one of its ancestors below the
+ * given container listens to keys (with mxEvent or as a property).
+ */
+EditorUi.hasKeyListener = function(elt, container)
+{
+	var names = ['keydown', 'keypress', 'keyup'];
+
+	for (var p = elt; p != null && p != container; p = p.parentNode)
+	{
+		if (p.onkeydown != null || p.onkeypress != null || p.onkeyup != null)
+		{
+			return true;
+		}
+
+		var list = p.mxListenerList;
+
+		if (list != null)
+		{
+			for (var i = 0; i < list.length; i++)
+			{
+				if (mxUtils.indexOf(names, list[i].name) >= 0)
+				{
+					return true;
+				}
+			}
+		}
+	}
+
+	return false;
+};
+
+/**
+ * Enter in a field of one line of the given dialog runs its primary action,
+ * the button that the given function returns (getDialogPrimary by
+ * default): not in fields that the dialog or its ancestors in the content
+ * listen to for keys (the dialogs with an Enter of their own, see
+ * hasKeyListener), not in comboboxes and fields with suggestions, not with a
+ * modifier key and not while an input method composes. The field commits
+ * its value first.
+ */
+EditorUi.prototype.installDialogEnter = function(dlg, getPrimary)
+{
+	var ui = this;
+	var div = dlg.container;
+
+	getPrimary = (getPrimary != null) ? getPrimary : function()
+	{
+		return ui.getDialogPrimary(dlg);
+	};
+
+	mxEvent.addListener(div, 'keydown', function(evt)
+	{
+		var source = mxEvent.getSource(evt);
+
+		if (evt.keyCode == 13 && !evt.isComposing && !evt.defaultPrevented && !mxEvent.isConsumed(evt) &&
+			!mxEvent.isControlDown(evt) && !mxEvent.isMetaDown(evt) && !mxEvent.isAltDown(evt) &&
+			!mxEvent.isShiftDown(evt) && source != null && source.nodeName == 'INPUT' &&
+			/^(text|number|url|email|tel|password|)$/.test(String(source.getAttribute('type') ||
+			'').toLowerCase()) && !source.readOnly && !source.hasAttribute('list') &&
+			source.getAttribute('role') != 'combobox' && source.getAttribute('aria-autocomplete') == null &&
+			!EditorUi.hasKeyListener(source, div))
+		{
+			var primary = getPrimary();
+
+			// Not after a listener of the field closed the dialog
+			if (primary != null && !primary.disabled && div.parentNode != null &&
+				div.contains(primary))
+			{
+				source.dispatchEvent(new Event('change', {bubbles: true}));
+
+				if (!primary.disabled)
+				{
+					primary.click();
+				}
+
+				mxEvent.consume(evt);
+			}
+		}
+	});
+};
+
+/**
+ * The focus goes into the given dialog when it is shown, so keys no longer
+ * reach the diagram behind it and Enter or Space no longer press the button
+ * that opened it again: unless the dialog moved the focus into it, the
+ * control of the given function (or else the first field, else the primary
+ * button) gets it, and on touch (with touch true) the dialog itself, which
+ * shows no keyboard. After the timeouts of the init of the dialog, which
+ * chooses its control first. Options are functions: touch (returns true
+ * on touch, a coarse pointer by default), getTarget (returns the control,
+ * the first field by default), getPrimary (returns the primary button,
+ * getDialogPrimary by default) and isEnabled (returns false if the focus
+ * should no longer move, eg. after a switch of the theme), and focusDialog
+ * (the dialog itself gets the focus if it has no field and no primary
+ * button). Quiet (a boolean) hides the focus ring around the dialog that
+ * takes the focus on touch.
+ */
+EditorUi.prototype.focusDialogStart = function(dlg, options)
+{
+	var ui = this;
+	var div = dlg.container;
+	options = (options != null) ? options : {};
+
+	var visible = function(elt)
+	{
+		return elt != null && elt.offsetParent != null && !elt.disabled;
+	};
+
+	window.setTimeout(function()
+	{
+		window.setTimeout(function()
+		{
+			if (div.parentNode == null || div.contains(document.activeElement) ||
+				(options.isEnabled != null && !options.isEnabled()))
+			{
+				return;
+			}
+
+			var target = null;
+			var touch = (options.touch != null) ? options.touch() :
+				(window.matchMedia != null && window.matchMedia('(pointer: coarse)').matches);
+
+			if (!touch)
+			{
+				target = (options.getTarget != null) ? options.getTarget() :
+					EditorUi.getFirstField(div);
+
+				if (!visible(target))
+				{
+					target = (options.getPrimary != null) ? options.getPrimary() :
+						ui.getDialogPrimary(dlg);
+				}
+			}
+
+			// The dialog itself on touch and if it has no field and no button
+			if (touch || (!visible(target) && options.focusDialog))
+			{
+				if (!div.hasAttribute('tabindex'))
+				{
+					div.setAttribute('tabindex', '-1');
+				}
+
+				// No focus ring around the dialog after a tap (options.quiet,
+				// see .geQuietFocus in grapheditor.css)
+				if (touch && options.quiet)
+				{
+					div.classList.add('geQuietFocus');
+				}
+
+				target = div;
+			}
+
+			if (target == div || visible(target))
+			{
+				target.focus({preventScroll: target == div});
+			}
+		}, 0);
+	}, 0);
+};
+
+/**
+ * Moves the focus back to the given control (see hideDialog) and returns
+ * true if it is visible.
+ */
+EditorUi.prototype.restoreFocus = function(elt)
+{
+	if (elt != null && elt.getClientRects().length > 0)
+	{
+		elt.focus();
+
+		return true;
+	}
+
+	return false;
+};
+
+/**
+ * Hook to lay out the given Edit Style dialog (the TextareaDialog of the
+ * action editStyle... for the given cells) before it is shown. Returns the
+ * size of its content, its smallest size and the key of its size
+ * ({width, height, minSize, key}, see showDialog). This implementation keeps
+ * the layout of the dialog.
+ */
+EditorUi.prototype.layoutEditStyleDialog = function(dlg, cells)
+{
+	return {width: 420, height: 300, minSize: new mxRectangle(0, 0, 300, 200), key: 'editStyle'};
+};
+
+/**
+ * Hook to lay out the given Edit Diagram dialog (the EditDiagramDialog of the
+ * action editDiagram...) before it is shown. Returns the size of its content,
+ * its smallest size and the key of its size ({width, height, minSize, key},
+ * see showDialog). This implementation keeps the layout of the dialog.
+ */
+EditorUi.prototype.layoutEditDiagramDialog = function(dlg)
+{
+	return {width: 620, height: 420, minSize: new mxRectangle(0, 0, 440, 280), key: null};
+};
+
+/**
+ * Shows the given element in a new dialog with the given size. The size of
+ * resizable dialogs is persisted if persistenceKey is given.
  */
 EditorUi.prototype.showDialog = function(elt, w, h, modal, closable, onClose, noScroll, transparent, minSize, ignoreBgClick, persistenceKey)
 {
@@ -6328,6 +11983,13 @@ EditorUi.prototype.showDialog = function(elt, w, h, modal, closable, onClose, no
 
 	this.dialog = new Dialog(this, elt, w, h, modal, closable, onClose, noScroll, transparent, minSize, ignoreBgClick);
 	this.dialogs.push(this.dialog);
+
+	// Enter presses the primary button, the dialog takes the focus
+	if (this.isHelperEnabled('dialogFocus'))
+	{
+		this.installDialogEnter(this.dialog);
+		this.focusDialogStart(this.dialog, {focusDialog: true, quiet: true});
+	}
 
 	// Persistent size support for resizable dialogs
 	if (persistenceKey != null && minSize != null && typeof mxSettings !== 'undefined' &&
@@ -6350,7 +12012,9 @@ EditorUi.prototype.showDialog = function(elt, w, h, modal, closable, onClose, no
 };
 
 /**
- * Displays a print dialog.
+ * Closes the topmost dialog that is not already closing and fires a
+ * hideDialog event. If matchContainer is given, the dialog is only closed if
+ * it contains the given element.
  */
 EditorUi.prototype.hideDialog = function(cancel, isEsc, matchContainer)
 {
@@ -6401,22 +12065,36 @@ EditorUi.prototype.hideDialog = function(cancel, isEsc, matchContainer)
 
 		// Restores existing dialogs and adds new dialogs
 		this.editor.fireEvent(new mxEventObject('hideDialog', 'dialog', dlg));
-		
-		if (this.dialog == null && this.editor.graph.container != null &&
-			this.editor.graph.container.style.visibility != 'hidden')
+
+		var focusGraph = this.dialog == null && this.editor.graph.container != null &&
+			this.editor.graph.container.style.visibility != 'hidden';
+
+		if (focusGraph || dlg.returnFocus != null)
 		{
 			window.setTimeout(mxUtils.bind(this, function()
 			{
-				if (this.editor != null && (this.dialogs == null || this.dialogs.length == 0))
+				if (this.editor != null)
 				{
-					if (this.editor.graph.isEditing() && this.editor.graph.cellEditor.textarea != null)
+					var elt = dlg.returnFocus;
+
+					// Returns the focus to the control that opened the dialog with
+					// the keyboard unless it was removed or another dialog was opened
+					if (elt != null && (this.dialog == null || mxUtils.isAncestorNode(
+						this.dialog.container, elt)) && this.restoreFocus(elt))
 					{
-						this.editor.graph.cellEditor.textarea.focus();
+						// focus restored
 					}
-					else
+					else if (focusGraph && (this.dialogs == null || this.dialogs.length == 0))
 					{
-						mxUtils.clearSelection();
-						this.editor.graph.container.focus();
+						if (this.editor.graph.isEditing() && this.editor.graph.cellEditor.textarea != null)
+						{
+							this.editor.graph.cellEditor.textarea.focus();
+						}
+						else
+						{
+							mxUtils.clearSelection();
+							this.editor.graph.container.focus();
+						}
 					}
 				}
 			}), 0);
@@ -6425,7 +12103,8 @@ EditorUi.prototype.hideDialog = function(cancel, isEsc, matchContainer)
 };
 
 /**
- * Handles ctrl+enter keystroke to clone cells.
+ * Handles ctrl+enter keystroke to clone cells or, without a selection, to
+ * insert a shape with the shape picker in the center of the diagram.
  */
 EditorUi.prototype.ctrlEnter = function()
 {
@@ -6433,37 +12112,158 @@ EditorUi.prototype.ctrlEnter = function()
 
 	if (graph.isEnabled())
 	{
-		try
+		if (graph.isSelectionEmpty())
 		{
-			var cells = graph.getSelectionCells();
-		    var lookup = new mxDictionary();
-		    var newCells = [];
+			if (!graph.isEditing() && !graph.isCellLocked(graph.getDefaultParent()))
+			{
+				var container = graph.container;
+				var picker = this.showShapePicker(container.scrollLeft + container.clientWidth / 2,
+					container.scrollTop + container.clientHeight / 2);
+				var item = (picker != null) ? picker.querySelector('[data-sidebar-item]') : null;
 
-		    for (var i = 0; i < cells.length; i++)
-		    {
-		    	// Clones table rows instead of cells
-		    	var cell = (graph.isTableCell(cells[i])) ? graph.model.getParent(cells[i]) : cells[i];
-		    	
-		    	if (cell != null && !lookup.get(cell))
-		    	{
-		    		lookup.put(cell, true);
-		            newCells.push(cell);
-		        }
-		    }
-		    
-			graph.setSelectionCells(graph.duplicateCells(newCells, false));
+				if (item != null)
+				{
+					item.focus();
+				}
+			}
 		}
-		catch (e)
+		else
 		{
-			this.handleError(e);
+			try
+			{
+				var cells = graph.getSelectionCells();
+			    var lookup = new mxDictionary();
+			    var newCells = [];
+
+			    for (var i = 0; i < cells.length; i++)
+			    {
+			    	// Clones table rows instead of cells
+			    	var cell = (graph.isTableCell(cells[i])) ? graph.model.getParent(cells[i]) : cells[i];
+
+			    	if (cell != null && !lookup.get(cell))
+			    	{
+			    		lookup.put(cell, true);
+			            newCells.push(cell);
+			        }
+			    }
+
+				graph.setSelectionCells(graph.duplicateCells(newCells, false));
+			}
+			catch (e)
+			{
+				this.handleError(e);
+			}
 		}
 	}
 };
 
 /**
- * Display a color dialog.
+ * Shows the context menu of the selection below the selection or the context
+ * menu of the diagram in its center with the focus on the first item, eg. for
+ * Shift+F10 and the Menu key.
  */
-EditorUi.prototype.pickColor = function(color, apply, defaultColor, defaultColorValue, singleColorMode, title, getColorFn)
+EditorUi.prototype.showContextMenu = function()
+{
+	var graph = this.editor.graph;
+	var container = graph.container;
+
+	if (graph.isEnabled() && !graph.isEditing())
+	{
+		var x = container.scrollLeft + container.clientWidth / 2;
+		var y = container.scrollTop + container.clientHeight / 2;
+		var bbox = graph.getBoundingBox(graph.getSelectionCells());
+
+		// Below the selection inside of the visible part of the diagram
+		if (bbox != null)
+		{
+			x = Math.max(container.scrollLeft, Math.min(bbox.x,
+				container.scrollLeft + container.clientWidth - 20));
+			y = Math.max(container.scrollTop, Math.min(bbox.y + bbox.height,
+				container.scrollTop + container.clientHeight - 20));
+		}
+
+		x = Math.round(x);
+		y = Math.round(y);
+		var bounds = container.getBoundingClientRect();
+		var clientX = bounds.left + x - container.scrollLeft;
+		var clientY = bounds.top + y - container.scrollTop;
+		var origin = mxUtils.getScrollOrigin();
+		var handler = graph.popupMenuHandler;
+
+		handler.hideMenu();
+		handler.triggerX = x;
+		handler.triggerY = y;
+		handler.popup(clientX + origin.x, clientY + origin.y, graph.getSelectionCell(),
+			new MouseEvent('contextmenu', {clientX: clientX, clientY: clientY}));
+
+		if (handler.isMenuShowing())
+		{
+			handler.returnFocus = container;
+			handler.focusFirstItem();
+		}
+	}
+};
+
+/**
+ * Moves the focus to the first control of the format panel, which shows the
+ * format of the selection or of the diagram, eg. for Shift+Enter, and shows
+ * the panel if it is hidden. Escape moves the focus back to the diagram.
+ */
+EditorUi.prototype.focusFormatPanel = function()
+{
+	var focus = mxUtils.bind(this, function()
+	{
+		// After a pending refresh of the format panel, which may be in a window
+		// that is a part of the user interface of its own (see getTabGroups)
+		window.setTimeout(mxUtils.bind(this, function()
+		{
+			var region = this.getFormatRegion();
+			var groups = this.getTabGroups();
+
+			for (var i = 0; i < groups.length && region != null; i++)
+			{
+				if (groups[i].stops.length > 0 && mxUtils.isAncestorNode(groups[i].region, region))
+				{
+					this.focusTabStop(groups[i].stops[0]);
+					break;
+				}
+			}
+		}), 0);
+	});
+
+	if (this.isFormatPanelVisible())
+	{
+		focus();
+	}
+	// Showing the panel may create it, eg. the format window of the minimal theme
+	else if (this.formatEnabled)
+	{
+		this.toggleFormatPanel(true);
+
+		// Windows show at once, eg. in the minimal theme
+		if (this.isFormatPanelVisible())
+		{
+			focus();
+		}
+		// Waits for the transition of the panel (see toggleFormatPanel)
+		else if (this.format != null)
+		{
+			var listener = mxUtils.bind(this, function()
+			{
+				this.removeListener(listener);
+				focus();
+			});
+
+			this.addListener('formatWidthChanged', listener);
+		}
+	}
+};
+
+/**
+ * Display a color dialog. The defaultColorValue may be a function that
+ * returns it if it depends on the text selection (see ColorWindow.update).
+ */
+EditorUi.prototype.pickColor = function(color, apply, defaultColor, defaultColorValue, singleColorMode, title, getColorFn, allowInherit)
 {
 	// The color tool window is a non-modal mxWindow that renders below the
 	// modal dialog backdrop, so it cannot be reached while a modal dialog is
@@ -6473,7 +12273,7 @@ EditorUi.prototype.pickColor = function(color, apply, defaultColor, defaultColor
 		this.dialog.bg.parentNode != null)
 	{
 		this.pickColorModal(color, apply, defaultColor, defaultColorValue,
-			singleColorMode, title);
+			singleColorMode, title, null, allowInherit);
 
 		return;
 	}
@@ -6481,22 +12281,26 @@ EditorUi.prototype.pickColor = function(color, apply, defaultColor, defaultColor
 	var graph = this.editor.graph;
 	var selState = graph.cellEditor.saveSelection();
 
+	// The control that opened the window with the keyboard gets the focus
+	// back when it closes (see ColorWindow)
+	var opener = (this.isHelperEnabled('focusReturn')) ?
+		Dialog.prototype.getReturnFocus.call({editorUi: this}) : null;
+
 	var self = this;
 
 	var wrappedApply = function(color)
 	{
-		graph.cellEditor.restoreSelection(selState);
-
-		if (self.colorWindow != null)
-		{
-			self.colorWindow.applying = true;
-		}
-
+		var cw = self.colorWindow;
+		graph.cellEditor.restoreSelection(cw.selState);
+		cw.applying = true;
 		apply(color);
+		cw.applying = false;
 
-		if (self.colorWindow != null)
+		// Saves the resulting selection for the next color, as changing
+		// the text color changes the DOM, which moves the saved ranges
+		if (graph.cellEditor.isContentEditing())
 		{
-			self.colorWindow.applying = false;
+			cw.selState = graph.cellEditor.saveSelection();
 		}
 	};
 
@@ -6522,10 +12326,17 @@ EditorUi.prototype.pickColor = function(color, apply, defaultColor, defaultColor
 		}
 	}
 
+	this.colorWindow.selState = selState;
+
+	if (opener == null || !mxUtils.isAncestorNode(this.colorWindow.window.div, opener))
+	{
+		this.colorWindow.returnFocus = opener;
+	}
+
 	this.colorWindow.update(color, wrappedApply,
 		title || mxResources.get('fillColor'),
 		defaultColor, defaultColorValue, singleColorMode,
-		getColorFn);
+		getColorFn, allowInherit);
 };
 
 /**
@@ -6536,10 +12347,16 @@ EditorUi.prototype.pickColor = function(color, apply, defaultColor, defaultColor
  * closes on Apply or Cancel. pickColor delegates here automatically when a
  * modal dialog is already showing. The optional cancelFn runs on Cancel/Esc.
  */
-EditorUi.prototype.pickColorModal = function(color, apply, defaultColor, defaultColorValue, singleColorMode, title, cancelFn)
+EditorUi.prototype.pickColorModal = function(color, apply, defaultColor, defaultColorValue, singleColorMode, title, cancelFn, allowInherit)
 {
 	var graph = this.editor.graph;
 	var selState = graph.cellEditor.saveSelection();
+
+	// The selection cannot change while the modal dialog is open
+	if (typeof defaultColorValue === 'function')
+	{
+		defaultColorValue = defaultColorValue();
+	}
 
 	var dlg = new ColorDialog(this, color, function(color)
 	{
@@ -6557,7 +12374,7 @@ EditorUi.prototype.pickColorModal = function(color, apply, defaultColor, default
 		{
 			cancelFn();
 		}
-	}, defaultColor, defaultColorValue, singleColorMode);
+	}, defaultColor, defaultColorValue, singleColorMode, null, allowInherit);
 
 	// Shows the property name as a heading (the tool window puts it in its
 	// title bar; the modal dialog has no title bar, so prepend it instead)
@@ -6578,20 +12395,21 @@ EditorUi.prototype.pickColorModal = function(color, apply, defaultColor, default
 	this.showDialog(dlg.container, 250, null, true, false);
 
 	// Re-fits the modal dialog to its content when the advanced/dark section
-	// is toggled, mirroring the tool window's fitHeight behavior. The 48px
-	// accounts for the .geDialog padding (same as showDialog's auto-size).
+	// is toggled, mirroring the tool window's fitHeight behavior (plus the
+	// .geDialog padding, as showDialog's auto-size).
 	var dialogContainer = this.dialog.container;
 
 	dlg.resizeFn = function()
 	{
-		dialogContainer.style.height = (dlg.container.scrollHeight + 48) + 'px';
+		// The top stays where it is, so the toggle stays under the pointer
+		Dialog.setFrameHeight(dialogContainer, Dialog.getFrameHeight(dialogContainer, dlg.container.scrollHeight));
 	};
 
 	dlg.init();
 };
 
 /**
- * Adds the label menu items to the given menu and parent.
+ * Shows the dialog for opening a file.
  */
 EditorUi.prototype.openFile = function()
 {
@@ -6610,10 +12428,7 @@ EditorUi.prototype.openFile = function()
 };
 
 /**
- * Translates this point by the given vector.
- * 
- * @param {number} dx X-coordinate of the translation.
- * @param {number} dy Y-coordinate of the translation.
+ * Returns a Blob with the given content type for the given base64 data.
  */
 EditorUi.prototype.base64ToBlob = function(base64Data, contentType)
 {
@@ -6905,7 +12720,7 @@ EditorUi.prototype.executeLayouts = function(layouts, post)
 EditorUi.prototype.executeLayout = function(exec, animate, post)
 {
 	var graph = this.editor.graph;
-	graph.getModel().beginUpdate();
+	var arrange = graph.beginArrange();
 	try
 	{
 		exec();
@@ -6923,19 +12738,19 @@ EditorUi.prototype.executeLayout = function(exec, animate, post)
 			var morph = new mxMorphing(graph);
 			morph.addListener(mxEvent.DONE, mxUtils.bind(this, function()
 			{
-				graph.getModel().endUpdate();
-				
+				graph.endArrange(arrange);
+
 				if (post != null)
 				{
 					post();
 				}
 			}));
-			
+
 			morph.startAnimation();
 		}
 		else
 		{
-			graph.getModel().endUpdate();
+			graph.endArrange(arrange);
 			
 			if (post != null)
 			{
@@ -6978,20 +12793,51 @@ EditorUi.prototype.showImageDialog = function(title, value, fn, ignoreExisting)
 };
 
 /**
- * Hides the current menu.
+ * Shows the link dialog. showNewWindowOption and linkTarget are only used
+ * in subclasses. mixed is an optional object whose link and linkTarget
+ * flags mark values that differ between the cells being edited, which fn
+ * then reports in its fourth argument if the user left them unchanged.
  */
-EditorUi.prototype.showLinkDialog = function(value, btnLabel, fn)
+EditorUi.prototype.showLinkDialog = function(value, btnLabel, fn,
+	showNewWindowOption, linkTarget, mixed)
 {
-	var dlg = new LinkDialog(this, value, btnLabel, fn);
+	var dlg = new LinkDialog(this, value, btnLabel, fn, mixed);
 	this.showDialog(dlg.container, 420, null, true, true);
 	dlg.init();
 };
+
+/**
+ * Shows the given exported data with the given filename, eg. the JSON of the
+ * Export button in the Edit Data dialog. This implementation shows the data in
+ * a read-only text dialog.
+ */
+EditorUi.prototype.showDataExport = function(data, filename)
+{
+	var dlg = new TextareaDialog(this, mxResources.get('export') + ':', data,
+		null, null, mxResources.get('close'));
+	dlg.textarea.setAttribute('readonly', 'readonly');
+	this.showDialog(dlg.container, 450, 300, true, true);
+	dlg.init();
+};
+
+/**
+ * Hook for the layout of the given dialog of the given kind (pageSetup for
+ * PageSetupDialog, editData for EditDataDialog, markup for MarkupDialog),
+ * called at the end of their constructors. This implementation does nothing.
+ */
+EditorUi.prototype.installFormLayout = function(dlg, kind) { };
 
 /**
  * Hides the current menu.
  */
 EditorUi.prototype.showDataDialog = function(cell)
 {
+	// Accepts an array of cells, unwraps arrays with less than two cells
+	if (cell instanceof Array)
+	{
+		cell = (cell.length > 1) ? cell : cell[0];
+	}
+
 	if (cell != null && typeof window.EditDataDialog !== 'undefined')
 	{
 		var dlg = new EditDataDialog(this, cell);
@@ -6999,6 +12845,19 @@ EditorUi.prototype.showDataDialog = function(cell)
 			false, null, new mxRectangle(0, 0, 440, 340), null, 'editData');
 		dlg.init();
 	}
+};
+
+/**
+ * Shows the dialog that edits the given formatted text of the given cell
+ * (Edit Tooltip, Edit Note) with the given title and calls fn with the new
+ * value after Apply. The id names the stored size of the dialog.
+ */
+EditorUi.prototype.showMarkupDialog = function(cell, title, value, fn, id)
+{
+	var dlg = new MarkupDialog(this, title, value, fn);
+	this.showDialog(dlg.container, 420, 300, true, true, null, null, null,
+		new mxRectangle(0, 0, 320, 240), null, id);
+	dlg.init();
 };
 
 /**
@@ -7082,14 +12941,20 @@ EditorUi.prototype.createOutline = function(wnd)
 	return outline;
 };
 
+// The following mappings are bound in createKeyHandler, use
+// keyHandler.bindAction to add or replace bindings later.
+
 // Alt+Shift+Keycode mapping to action
 EditorUi.prototype.altShiftActions = {
   65: 'connectionArrows', // Alt+Shift+A
+  68: 'describeSelection', // Alt+Shift+D
+  85: 'textOutline', // Alt+Shift+U
   82: 'clearWaypoints', // Alt+Shift+R
   76: 'editLink', // Alt+Shift+L
   79: 'connectionPoints', // Alt+Shift+O
-  81: 'editConnectionPoints', // Alt+Shift+Q
+  75: 'editConnectionPoints', // Alt+Shift+K
   84: 'editTooltip', // Alt+Shift+T
+  78: 'editNote', // Alt+Shift+N
   86: 'pasteSize', // Alt+Shift+V
   70: 'copySize', // Alt+Shift+F
   66: 'copyData', // Alt+Shift+B
@@ -7106,6 +12971,114 @@ EditorUi.prototype.ctrlAltShiftActions = {
 // Ctrl+Alt+Keycode mapping to action
 EditorUi.prototype.ctrlAltActions = {
 	88: 'copyAsImage' // Ctrl+Alt+X
+};
+
+// Alt+Keycode mapping to action, empty by default
+EditorUi.prototype.altActions = {};
+
+/**
+ * Key codes of the US layout for the physical keys (KeyboardEvent.code) of
+ * letters, digits, punctuation and the numeric keypad (see
+ * EditorUi.createUsKeyEvent).
+ */
+EditorUi.usKeyCodes = (function()
+{
+	var codes = {Minus: 189, Equal: 187, BracketLeft: 219, BracketRight: 221,
+		Backslash: 220, Semicolon: 186, Quote: 222, Comma: 188, Period: 190,
+		Slash: 191, Backquote: 192, NumpadMultiply: 106, NumpadAdd: 107,
+		NumpadSubtract: 109, NumpadDecimal: 110, NumpadDivide: 111};
+
+	for (var i = 0; i < 26; i++)
+	{
+		codes['Key' + String.fromCharCode(65 + i)] = 65 + i;
+	}
+
+	for (var i = 0; i < 10; i++)
+	{
+		codes['Digit' + i] = 48 + i;
+		codes['Numpad' + i] = 96 + i;
+	}
+
+	return codes;
+})();
+
+/**
+ * Returns true if the given key event is part of an IME composition, where
+ * keystrokes must not run shortcuts.
+ */
+EditorUi.isComposingKeyEvent = function(evt)
+{
+	return evt != null && (evt.isComposing || evt.keyCode == 229);
+};
+
+/**
+ * Returns true if the given key event types a character with AltGr on a
+ * letter key (eg. AltGr+V for @ on Hungarian layouts, which Windows reports
+ * with Ctrl and Alt pressed), where keystrokes must not run shortcuts. AltGr
+ * on a letter without a character on the layout reports the letter and runs
+ * the shortcut. Option on macOS is not checked as it is used for shortcuts.
+ */
+EditorUi.isAltGraphKeyEvent = function(evt)
+{
+	return !mxClient.IS_MAC && evt != null && evt.keyCode >= 65 && evt.keyCode <= 90 &&
+		typeof evt.getModifierState === 'function' && evt.getModifierState('AltGraph') &&
+		evt.key != null && evt.key.length == 1 &&
+		evt.key.toUpperCase() != String.fromCharCode(evt.keyCode);
+};
+
+/**
+ * Returns an object with the properties of the given key event that the key
+ * handler reads, but the key code of the key at the same position on the US
+ * layout (see EditorUi.usKeyCodes), or null if the physical key is not known
+ * or has the same key code. This allows shortcuts to be resolved for key
+ * codes that other layouts do not bind (eg. the punctuation and digits of
+ * other layouts or key codes of 0). Keys with the key code of a letter are
+ * ignored as their letter was already looked up (eg. Ctrl+Q on AZERTY must
+ * not run Ctrl+A).
+ */
+EditorUi.createUsKeyEvent = function(evt)
+{
+	var keyCode = (evt != null && typeof evt.code === 'string' &&
+		!(evt.keyCode >= 65 && evt.keyCode <= 90) &&
+		Object.prototype.hasOwnProperty.call(EditorUi.usKeyCodes, evt.code)) ?
+		EditorUi.usKeyCodes[evt.code] : null;
+
+	if (keyCode != null && keyCode != evt.keyCode)
+	{
+		return {type: evt.type, keyCode: keyCode, which: keyCode, key: evt.key,
+			code: evt.code, shiftKey: evt.shiftKey, ctrlKey: evt.ctrlKey,
+			altKey: evt.altKey, metaKey: evt.metaKey, target: evt.target,
+			srcElement: evt.srcElement, isComposing: false,
+			preventDefault: function()
+			{
+				evt.preventDefault();
+			},
+			stopPropagation: function()
+			{
+				evt.stopPropagation();
+			}};
+	}
+
+	return null;
+};
+
+/**
+ * Returns true if Escape in the diagram has an effect other than clearing the
+ * selection, eg. it cancels a gesture, closes a menu, a popover of the inline
+ * toolbar, a note or a tooltip or stops the freehand tool (see keyHandler.escape
+ * in createKeyHandler).
+ */
+EditorUi.prototype.isEscapeHandled = function(evt)
+{
+	var graph = this.editor.graph;
+	var tooltip = (graph.tooltipHandler != null) ? graph.tooltipHandler.div : null;
+
+	return graph.isEditing() || graph.isMouseDown || graph.popupMenuHandler.isMenuShowing() ||
+		(this.inlineToolbar != null && this.inlineToolbar.currentPopover != null) ||
+		graph.noteBox != null || (tooltip != null && tooltip.style.visibility != 'hidden') ||
+		(graph.freehand != null && graph.freehand.isDrawing()) ||
+		(this.sidebar != null && this.sidebar.activeDragSource != null &&
+		this.sidebar.activeDragSource.isActive());
 };
 
 /**
@@ -7159,14 +13132,116 @@ EditorUi.prototype.createKeyHandler = function(editor)
 		return mxEvent.isControlDown(evt) || (mxClient.IS_MAC && evt.metaKey);
 	};
 
+	// Returns the function for the given keystroke: the binding of its key
+	// code (getFunction, unchanged), so that layouts such as AZERTY or Dvorak
+	// keep the shortcuts on the printed characters, or if nothing is bound
+	// for the key code, the binding of the key at the same position on the
+	// US layout (KeyboardEvent.code, see EditorUi.createUsKeyEvent), eg. for
+	// the punctuation of other layouts. Never resolves a shortcut during an
+	// IME composition or for a character typed with AltGr. The resolved
+	// function is called with the given event.
+	keyHandler.resolveFunction = function(evt)
+	{
+		var result = null;
+
+		if (!EditorUi.isComposingKeyEvent(evt) && !EditorUi.isAltGraphKeyEvent(evt))
+		{
+			result = this.getFunction(evt);
+
+			if (result == null)
+			{
+				var usEvt = EditorUi.createUsKeyEvent(evt);
+
+				if (usEvt != null && !this.isEventIgnored(usEvt))
+				{
+					result = this.getFunction(usEvt);
+				}
+			}
+		}
+
+		return result;
+	};
+
+	// Same as mxKeyHandler.keyDown with resolveFunction and no shortcuts
+	// (incl. escape) during an IME composition
+	keyHandler.keyDown = function(evt)
+	{
+		if (this.isEnabledForEvent(evt) && !EditorUi.isComposingKeyEvent(evt))
+		{
+			// Cancels the editing if escape is pressed
+			if (evt.keyCode == 27 /* Escape */)
+			{
+				this.escape(evt);
+			}
+			// Invokes the function for the keystroke
+			else if (!this.isEventIgnored(evt))
+			{
+				// Keystrokes outside the container (eg. on the page) do not reach
+				// onKeyPress, which types the others into a shape picker
+				if (!mxUtils.isAncestorNode(graph.container, mxEvent.getSource(evt)) &&
+					editorUi.typeIntoShapePicker(evt))
+				{
+					return;
+				}
+
+				var boundFunction = this.resolveFunction(evt);
+
+				if (boundFunction != null)
+				{
+					boundFunction(evt);
+					mxEvent.consume(evt);
+				}
+			}
+		}
+	};
+
 	var thread = null;
-	
+	var sizeGuidesThread = null;
+
+	// Helper function to commit a pending cursor-key move, but not a move
+	// with the mouse or a finger (eg. if another finger starts a pinch)
+	function commitNudge()
+	{
+		if (thread != null)
+		{
+			window.clearTimeout(thread);
+			thread = null;
+
+			var handler = graph.graphHandler;
+
+			if (handler != null && handler.first != null)
+			{
+				var scale = graph.getView().scale;
+				var dx = handler.roundLength(handler.currentDx / scale);
+				var dy = handler.roundLength(handler.currentDy / scale);
+				handler.moveCells(handler.cells, dx, dy);
+				handler.reset();
+			}
+		}
+	};
+
+	// Commits pending cursor-key moves before mouse gestures are processed
+	// so that panning or rubberband selection does not continue the open
+	// move session with a delta relative to the keyboard anchor point
+	var graphFireMouseEvent = graph.fireMouseEvent;
+
+	graph.fireMouseEvent = function(evtName, me, sender)
+	{
+		if (evtName == mxEvent.MOUSE_DOWN)
+		{
+			commitNudge();
+		}
+
+		graphFireMouseEvent.apply(this, arguments);
+	};
+
 	// Helper function to move cells with the cursor keys
 	function nudge(keyCode, stepSize, resize)
 	{
 		if (!graph.isSelectionEmpty() && graph.isEnabled())
 		{
-			stepSize = (stepSize != null) ? stepSize : 1;
+			// Default nudge respects the document unit (1px for points)
+			stepSize = (stepSize != null) ? stepSize : Editor.getCursorMoveStep(graph.view.unit);
 
 			var cells = graph.getCompositeParents(graph.getSelectionCells());
 			var cell = (cells.length > 0) ? cells[0] : null;
@@ -7175,8 +13250,9 @@ EditorUi.prototype.createKeyHandler = function(editor)
 			{
 				if (resize)
 				{
-					// Resizes all selected vertices
-					graph.getModel().beginUpdate();
+					// Resizes all selected vertices and fires cellsArranged
+					// (see Graph.beginArrange)
+					var arrange = graph.beginArrange();
 					try
 					{
 						for (var i = 0; i < cells.length; i++)
@@ -7206,6 +13282,7 @@ EditorUi.prototype.createKeyHandler = function(editor)
 										geo.height += stepSize;
 									}
 									
+									graph.keepResizeCenter(cells[i], geo);
 									graph.getModel().setGeometry(cells[i], geo);
 								}
 							}
@@ -7213,7 +13290,28 @@ EditorUi.prototype.createKeyHandler = function(editor)
 					}
 					finally
 					{
-						graph.getModel().endUpdate();
+						graph.endArrange(arrange);
+					}
+
+					// Shows the guides for the size and the moved edge of a single shape
+					// until the keys pause, like a move (see commitNudge)
+					var vertexHandler = (cells.length == 1) ?
+						graph.selectionCellsHandler.getHandler(cell) : null;
+
+					if (vertexHandler != null && vertexHandler.showSizeGuides != null)
+					{
+						vertexHandler.showSizeGuides((keyCode == 37 || keyCode == 39) ? 4 : 6);
+
+						if (sizeGuidesThread != null)
+						{
+							window.clearTimeout(sizeGuidesThread);
+						}
+
+						sizeGuidesThread = window.setTimeout(function()
+						{
+							sizeGuidesThread = null;
+							vertexHandler.destroySizeGuides();
+						}, 400);
 					}
 				}
 				else
@@ -7279,6 +13377,13 @@ EditorUi.prototype.createKeyHandler = function(editor)
 								handler.currentDy += dy * scale;
 								handler.checkPreview();
 								handler.updatePreview();
+
+								// Shows the guides where the cells are aligned
+								if (handler.guide != null && handler.bounds != null)
+								{
+									handler.guide.moveExact(handler.bounds,
+										new mxPoint(handler.currentDx, handler.currentDy));
+								}
 							}
 
 							// Groups move steps in undoable change
@@ -7286,17 +13391,8 @@ EditorUi.prototype.createKeyHandler = function(editor)
 							{
 								window.clearTimeout(thread);
 							}
-							
-							thread = window.setTimeout(function()
-							{
-								if (handler.first != null)
-								{
-									var dx = handler.roundLength(handler.currentDx / scale);
-									var dy = handler.roundLength(handler.currentDy / scale);
-									handler.moveCells(handler.cells, dx, dy);
-									handler.reset();
-								}
-							}, 400);
+
+							thread = window.setTimeout(commitNudge, 400);
 						}
 					}
 				}
@@ -7309,42 +13405,43 @@ EditorUi.prototype.createKeyHandler = function(editor)
 		39: mxConstants.DIRECTION_EAST, 40: mxConstants.DIRECTION_SOUTH};
 	var keyHandlerGetFunction = keyHandler.getFunction;
 
-	mxKeyHandler.prototype.getFunction = function(evt)
+	keyHandler.getFunction = function(evt)
 	{
+		var alt = mxEvent.isAltDown(evt);
+
 		if (graph.isEnabled())
 		{
-			var action = null;
+			// Keystrokes bound with Alt take precedence over the cursor keys
+			var result = (alt) ? keyHandlerGetFunction.apply(this, arguments) : null;
 
-			// TODO: Add alt modifier state in core API, here are some specific cases
-			if (mxEvent.isShiftDown(evt) && this.isControlDown(evt) && mxEvent.isAltDown(evt))
+			if (result != null)
 			{
-				action = editorUi.actions.get(editorUi.ctrlAltShiftActions[evt.keyCode]);
-
+				return result;
 			}
-			else if (mxEvent.isShiftDown(evt) && mxEvent.isAltDown(evt))
-			{
-				action = editorUi.actions.get(editorUi.altShiftActions[evt.keyCode]);
-
-			}
-			else if (this.isControlDown(evt) && mxEvent.isAltDown(evt))
-			{
-				action = editorUi.actions.get(editorUi.ctrlAltActions[evt.keyCode]);
-			}
-
-			if (action != null)
-			{
-				return action.funct;
-			}
-			else if (evt.key == '/' && !this.isControlDown(evt) && !mxEvent.isAltDown(evt))
+			else if (evt.key == '/' && !this.isControlDown(evt) && !alt)
 			{
 				return function()
 				{
-					var omniSearch = document.getElementById('geOmniSearch');
-					
-					if (omniSearch != null && omniSearch.clientWidth > 30)
-					{
-						omniSearch.focus();
-					}
+					editorUi.openSearch();
+				};
+			}
+			// Shift+F10 and the Menu key show the context menu
+			else if ((evt.keyCode == 121 /* F10 */ && mxEvent.isShiftDown(evt) &&
+				!this.isControlDown(evt) && !alt) || evt.key == 'ContextMenu')
+			{
+				return function()
+				{
+					editorUi.showContextMenu();
+				};
+			}
+			// Shift+Cursor moves the focus out of the diagram without a selection
+			// like outside of the diagram (see focusTabStopInDirection)
+			else if (directions[evt.keyCode] != null && graph.isSelectionEmpty() &&
+				mxEvent.isShiftDown(evt) && !this.isControlDown(evt) && !alt)
+			{
+				return function()
+				{
+					editorUi.focusTabStopInDirection(graph.container, evt.keyCode);
 				};
 			}
 			else if (directions[evt.keyCode] != null && !graph.isSelectionEmpty())
@@ -7391,65 +13488,98 @@ EditorUi.prototype.createKeyHandler = function(editor)
 							nudge(evt.keyCode, (mxEvent.isShiftDown(evt)) ? graph.gridSize : null, true);
 						};
 					}
+					// Alt+Cursor selects the nearest cell in that direction and Shift+Cursor
+					// moves by the grid size, or the other way around with shiftArrowSelect,
+					// where Shift+Cursor moves the focus out of the diagram if there is no
+					// cell in that direction
+					else if (alt || mxEvent.isShiftDown(evt))
+					{
+						return function()
+						{
+							if (alt == editorUi.shiftArrowSelect)
+							{
+								nudge(evt.keyCode, graph.gridSize);
+							}
+							else
+							{
+								// Ends a pending move of the selection before it changes
+								commitNudge();
+
+								if (!editorUi.selectCellInDirection(evt.keyCode) && !alt)
+								{
+									editorUi.focusTabStopInDirection(graph.container, evt.keyCode);
+								}
+							}
+						};
+					}
 					else
 					{
 						return function()
 						{
-							nudge(evt.keyCode, (mxEvent.isShiftDown(evt)) ? graph.gridSize : null);
+							nudge(evt.keyCode);
 						};
 					}
 				}
 			}
 		}
 
-		return keyHandlerGetFunction.apply(this, arguments);
+		// Keystrokes with Alt are only handled if the graph is enabled
+		return (alt) ? null : keyHandlerGetFunction.apply(this, arguments);
 	};
 
-	// Binds keystrokes to actions
-	keyHandler.bindAction = mxUtils.bind(this, function(code, control, key, shift)
+	// Binds keystrokes to actions. The binding checks the enabled state of
+	// the action but consumes the event if the action is disabled.
+	keyHandler.bindAction = mxUtils.bind(this, function(code, control, key, shift, alt)
 	{
 		var action = this.actions.get(key);
 		
 		if (action != null)
 		{
-			var f = function()
+			keyHandler.bindKey(code, function()
 			{
 				if (action.isEnabled())
 				{
+					var dialog = editorUi.dialog;
 					action.funct.apply(this, arguments);
+
+					// Moves the focus into a dialog that the action opened, eg. Print
+					editorUi.focusOpenedDialog(dialog);
 				}
-			};
-    		
-			if (control)
-			{
-				if (shift)
-				{
-					keyHandler.bindControlShiftKey(code, f);
-				}
-				else
-				{
-					keyHandler.bindControlKey(code, f);
-				}
-			}
-			else
-			{
-				if (shift)
-				{
-					keyHandler.bindShiftKey(code, f);
-				}
-				else
-				{
-					keyHandler.bindKey(code, f);
-				}
-			}
+			}, ((control) ? mxKeyHandler.CONTROL : 0) |
+				((shift) ? mxKeyHandler.SHIFT : 0) |
+				((alt) ? mxKeyHandler.ALT : 0));
 		}
 	});
+
+	// Binds the keystrokes of the given Alt mapping to actions
+	var bindAltActions = function(actions, control, shift)
+	{
+		for (var code in actions)
+		{
+			keyHandler.bindAction(code, control, actions[code], shift, true);
+		}
+	};
 
 	var ui = this;
 	var keyHandlerEscape = keyHandler.escape;
 	keyHandler.escape = function(evt)
 	{
+		// Escape in the diagram clears the selection if it has no other effect
+		var clear = mxUtils.isAncestorNode(graph.container, mxEvent.getSource(evt)) &&
+			!graph.isSelectionEmpty() && !ui.isEscapeHandled(evt);
 		keyHandlerEscape.apply(this, arguments);
+
+		if (clear)
+		{
+			graph.clearSelection();
+
+			// Shows the focus ring of the diagram, which got the focus from the
+			// selected cell (see installTypingShim)
+			if (document.activeElement == graph.container)
+			{
+				graph.container.classList.add('geFocusVisible');
+			}
+		}
 	};
 
 	// Ignores enter keystroke. Remove this line if you want the
@@ -7471,6 +13601,10 @@ EditorUi.prototype.createKeyHandler = function(editor)
 	keyHandler.bindAction(222, true, 'zoomIn'); // Ctrl Minus (CH: '/?)  tested by GA, CH keyboard
 	keyHandler.bindAction(173, true, 'zoomOut'); // Ctrl - (US)   tested by DB, firefox only.
 	keyHandler.bindAction(189, true, 'zoomOut'); // Ctrl Slash (CH: -/_)   tested by DB, chrome and desktop
+	bindAltActions(this.altActions, false, false);
+	bindAltActions(this.altShiftActions, false, true);
+	bindAltActions(this.ctrlAltActions, true, false);
+	bindAltActions(this.ctrlAltShiftActions, true, true);
 	
 	if (!this.editor.chromeless || this.editor.editable)
 	{
@@ -7478,6 +13612,7 @@ EditorUi.prototype.createKeyHandler = function(editor)
 		keyHandler.bindControlKey(36, function() { if (graph.isEnabled()) { graph.foldCells(true); }}); // Ctrl+Home
 		keyHandler.bindControlKey(35, function() { if (graph.isEnabled()) { graph.foldCells(false); }}); // Ctrl+End
 		keyHandler.bindControlKey(13, function() { ui.ctrlEnter(); }); // Ctrl+Enter
+		keyHandler.bindShiftKey(13, function() { ui.focusFormatPanel(); }); // Shift+Enter
 		keyHandler.bindAction(8, false, 'delete'); // Backspace
 		keyHandler.bindAction(8, true, 'deleteAll'); // Ctrl+Backspace
 		keyHandler.bindAction(8, false, 'deleteLabels', true); // Shift+Backspace
@@ -7531,7 +13666,78 @@ EditorUi.prototype.createKeyHandler = function(editor)
 		keyHandler.bindAction(13, false, 'keyPressEnter'); // Enter
 		keyHandler.bindKey(113, function() { if (graph.isEnabled()) { graph.startEditingAtCell(); }}); // F2
 	}
-	
+
+	// Ctrl+Alt+P shows the omnibox only where it is enabled; elsewhere the
+	// keystroke does what it did before (eg. AltGr+P types a character)
+	var keyHandlerGetOmniboxFunction = keyHandler.getFunction;
+
+	keyHandler.getFunction = function(evt)
+	{
+		if (evt.keyCode == 80 && this.isControlDown(evt) && mxEvent.isAltDown(evt) &&
+			!mxEvent.isShiftDown(evt) && graph.isEnabled() && editorUi.isOmniboxEnabled())
+		{
+			return function()
+			{
+				editorUi.actions.get('searchActions').funct();
+			};
+		}
+
+		return keyHandlerGetOmniboxFunction.apply(this, arguments);
+	};
+
+	// The keys of the Hand tool (setPanMode) where it is offered: H turns it
+	// on and V (the action selectTool, Select as in other editors) leaves it
+	// and ends drawing where the letters of the tools work (nothing selected,
+	// so that both type into a selected label, no shape picker, and nothing
+	// else bound to the key, eg. by keyboardShortcuts) and no gesture runs (a
+	// connection dragged from a hover arrow would end in the Hand tool, which
+	// masks only a new mouse down), the letter of another tool (eg. A, D or
+	// X) leaves it and picks that tool where the graph is enabled (the app
+	// makes the Hand read-only, where the tools are disabled and their
+	// letters do nothing, as in Read-only, but V leaves it as Select does)
+	var keyHandlerGetHandFunction = keyHandler.getFunction;
+
+	keyHandler.getFunction = function(evt)
+	{
+		var fn = keyHandlerGetHandFunction.apply(this, arguments);
+		var letter = evt != null && evt.keyCode >= 65 && evt.keyCode <= 90 &&
+			!mxEvent.isControlDown(evt) && !mxEvent.isMetaDown(evt) &&
+			!mxEvent.isAltDown(evt) && !mxEvent.isShiftDown(evt);
+
+		if (letter && !graph.isEditing() && editorUi.isHandToolEnabled())
+		{
+			var select = (evt.keyCode == 86 /* V */) ? editorUi.actions.get('selectTool') : null;
+
+			if (fn == null && (evt.keyCode == 72 /* H */ || select != null) &&
+				graph.isSelectionEmpty() && !editorUi.isShapePickerVisible() &&
+				!graph.isMouseDown)
+			{
+				return function()
+				{
+					if (select != null)
+					{
+						select.funct();
+					}
+					else
+					{
+						editorUi.setPanMode(true);
+					}
+				};
+			}
+			else if (fn != null && editorUi.isPanMode() && graph.isEnabled())
+			{
+				return function()
+				{
+					editorUi.setPanMode(false);
+
+					return fn.apply(this, arguments);
+				};
+			}
+		}
+
+		return fn;
+	};
+
 	return keyHandler;
 };
 
@@ -7555,9 +13761,10 @@ EditorUi.prototype.addMenuHandler = function(elt, funct, clickFn, handleKeyUp)
 {
 	if (funct != null)
 	{
+		var button = elt.nodeName != 'INPUT';
 		var showingMenu = null;
 		var show = true;
-		
+
 		var clickHandler = mxUtils.bind(this, function(evt)
 		{
 			if (clickFn != null)
@@ -7581,6 +13788,11 @@ EditorUi.prototype.addMenuHandler = function(elt, funct, clickFn, handleKeyUp)
 					this.resetCurrentMenu();
 					showingMenu = null;
 					menu.destroy();
+
+					if (button)
+					{
+						elt.setAttribute('aria-expanded', 'false');
+					}
 				});
 
 				if (!this.menus.autoPopup &&
@@ -7593,6 +13805,39 @@ EditorUi.prototype.addMenuHandler = function(elt, funct, clickFn, handleKeyUp)
 				menu.popup(offset.x, offset.y + elt.offsetHeight, null, evt);
 				this.setCurrentMenu(menu, elt);
 				showingMenu = menu
+
+				// Keystrokes in the menu move to the previous and next menu and
+				// focus the diagram after an action (see mxPopupMenu.keyDown) or
+				// the window or dialog that the action opened, eg. Layers or Print
+				if (button && menu.isMenuShowing())
+				{
+					var windows = this.getVisibleWindows();
+					var dialog = this.dialog;
+					var menuRestoreFocus = menu.restoreFocus;
+
+					elt.setAttribute('aria-expanded', 'true');
+					menu.actionFocus = this.editor.graph.container;
+					menu.restoreFocus = mxUtils.bind(this, function()
+					{
+						if (!this.focusOpenedWindow(windows) &&
+							!this.focusOpenedDialog(dialog))
+						{
+							menuRestoreFocus.apply(menu, arguments);
+						}
+					});
+
+					menu.moveToSiblingMenu = mxUtils.bind(this, function(previous, keyEvent)
+					{
+						var next = this.focusSiblingMenu(elt, previous);
+
+						if (next != null)
+						{
+							next.showMenuWithKeyboard(keyEvent);
+						}
+
+						return next != null;
+					});
+				}
 			}
 			
 			if (!handleKeyUp)
@@ -7645,12 +13890,81 @@ EditorUi.prototype.addMenuHandler = function(elt, funct, clickFn, handleKeyUp)
 			show = true;
 		}));
 
+		// Opens the menu with Enter, Space, Arrow Down or Arrow Up (last item)
+		// and moves the focus into it, Arrow Left and Right move the focus to
+		// the previous and next menu, eg. in the menubar (see mxPopupMenu.keyDown)
+		if (button)
+		{
+			elt.setAttribute('role', 'button');
+			elt.setAttribute('aria-haspopup', 'menu');
+			elt.setAttribute('aria-expanded', 'false');
+
+			if (!elt.hasAttribute('tabindex'))
+			{
+				elt.setAttribute('tabindex', '0');
+			}
+
+			elt.showMenuWithKeyboard = mxUtils.bind(this, function(evt, last)
+			{
+				this.hideCurrentMenu();
+				show = true;
+				clickHandler(evt);
+
+				if (showingMenu != null)
+				{
+					showingMenu.returnFocus = elt;
+					showingMenu.focusFirstItem(last);
+				}
+			});
+
+			mxEvent.addListener(elt, 'keydown', mxUtils.bind(this, function(evt)
+			{
+				if (!mxEvent.isAltDown(evt) && !mxEvent.isControlDown(evt) &&
+					!mxEvent.isMetaDown(evt))
+				{
+					if (evt.keyCode == 13 /* Enter */ || evt.keyCode == 32 /* Space */)
+					{
+						elt.showMenuWithKeyboard(evt);
+						mxEvent.consume(evt);
+					}
+					// Moves to the control above or below in the same part of the user
+					// interface, eg. in the format panel, or opens the menu with the focus
+					// on its first or last item, eg. in the menubar. Shift+arrow keys only
+					// move the focus (see isArrowKeyEvent).
+					else if ((evt.keyCode == 38 /* Up */ || evt.keyCode == 40 /* Down */) &&
+						!mxEvent.isShiftDown(evt))
+					{
+						if (this.dialog != null || !this.focusTabStopInDirection(elt, evt.keyCode, true))
+						{
+							elt.showMenuWithKeyboard(evt, evt.keyCode == 38);
+						}
+
+						mxEvent.consume(evt);
+					}
+					// Moves to the control in that direction in the same part of the
+					// user interface, eg. in a toolbar, or wraps around to the first or
+					// last menu, eg. in the menubar
+					else if ((evt.keyCode == 37 /* Left */ || evt.keyCode == 39 /* Right */) &&
+						!mxEvent.isShiftDown(evt) && ((this.dialog == null &&
+						this.focusTabStopInDirection(elt, evt.keyCode, true)) ||
+						this.focusSiblingMenu(elt, evt.keyCode == 37) != null))
+					{
+						mxEvent.consume(evt);
+					}
+				}
+			}));
+		}
+
 		if (handleKeyUp)
 		{
+			// Arrow keys only move the focus (see focusTabStopInDirection)
 			mxEvent.addListener(elt, 'focus', mxUtils.bind(this, function(evt)
 			{
-				clickHandler(evt);
-				show = true;
+				if (!this.arrowFocus)
+				{
+					clickHandler(evt);
+					show = true;
+				}
 			}));
 
 			mxEvent.addListener(elt, 'blur', mxUtils.bind(this, function(evt)
@@ -7661,10 +13975,13 @@ EditorUi.prototype.addMenuHandler = function(elt, funct, clickFn, handleKeyUp)
 				}
 			}));
 
+			// Keys that do not change the text, eg. Shift after Shift+Arrow Down
+			// moved the focus here, keep the menu as it is
 			mxEvent.addListener(elt, 'keyup', mxUtils.bind(this, function(evt)
 			{
-				if (evt.keyCode == 38 /* ArrowUp */ ||
-					evt.keyCode == 40 /* ArrowDown */)
+				if ((evt.keyCode >= 37 /* Left */ && evt.keyCode <= 40 /* Down */) ||
+					(evt.keyCode >= 16 /* Shift */ && evt.keyCode <= 18 /* Alt */) ||
+					evt.keyCode == 91 || evt.keyCode == 93 || evt.keyCode == 224 /* Meta */)
 				{
 					return;
 				}
@@ -7683,6 +14000,38 @@ EditorUi.prototype.addMenuHandler = function(elt, funct, clickFn, handleKeyUp)
 };
 
 /**
+ * Moves the focus to the previous or next visible element with a menu next
+ * to the given element, eg. in the menubar, and returns it or null if there
+ * is none (see addMenuHandler).
+ */
+EditorUi.prototype.focusSiblingMenu = function(elt, previous)
+{
+	var elts = [];
+
+	if (elt.parentNode != null)
+	{
+		for (var child = elt.parentNode.firstChild; child != null; child = child.nextSibling)
+		{
+			if (child.showMenuWithKeyboard != null && child.getClientRects().length > 0)
+			{
+				elts.push(child);
+			}
+		}
+	}
+
+	var index = mxUtils.indexOf(elts, elt);
+	var next = (index >= 0 && elts.length > 1) ? elts[(index +
+		((previous) ? elts.length - 1 : 1)) % elts.length] : null;
+
+	if (next != null)
+	{
+		next.focus();
+	}
+
+	return next;
+};
+
+/**
  * Adds a submenu to this menubar.
  */
 EditorUi.prototype.addShapePicker = function(elt, vertical)
@@ -7695,7 +14044,10 @@ EditorUi.prototype.addShapePicker = function(elt, vertical)
 		{
 			this.hideShapePicker();
 		}
-		else
+		// Not while the graph is disabled (eg. a locked diagram, where Simple
+		// and Sketch only grey the button out) or the button is disabled with
+		// Insert (Toolbar.followInsertMenu, jgraph/drawio#5865)
+		else if (graph.isEnabled() && elt.enabled !== false)
 		{
 			var off = mxUtils.getOffset(elt);
 			
@@ -7748,7 +14100,7 @@ EditorUi.prototype.createZoomInput = function(readOnly)
 	{
 		zoomInput.setAttribute('title',
 			mxResources.get('zoom') +
-				' (Alt+Mousewheel)');
+				' (Ctrl+Mousewheel)');
 	}));
 
 	if (readOnly || mxClient.IS_TOUCH)
@@ -7832,17 +14184,41 @@ EditorUi.prototype.createZoomInput = function(readOnly)
 		{
 			if (evt.keyCode == 27 || evt.keyCode == 13 || evt.keyCode == 9)
 			{
-				if (evt.keyCode == 27 || isNaN(parseInt(zoomInput.value)))
+				// The value is read first as the blur resets it (see updateZoom)
+				var value = parseInt(zoomInput.value);
+
+				// Tab moves the focus before the zoom changes, which focuses the
+				// diagram if the zoom input still has the focus (see updateZoom),
+				// or leaves an editor in a frame at the ends of the order
+				var leave = evt.keyCode == 9 && this.isTabOrderEnd(zoomInput, mxEvent.isShiftDown(evt));
+
+				if (leave)
+				{
+					this.focusFrameExit(mxEvent.isShiftDown(evt));
+				}
+				else if (evt.keyCode == 9)
+				{
+					this.moveTabFocus(mxEvent.isShiftDown(evt), mxUtils.bind(this, function()
+					{
+						return this.focusAdjacentTabStop(zoomInput, mxEvent.isShiftDown(evt));
+					}));
+				}
+
+				if (evt.keyCode == 27 || isNaN(value))
 				{
 					updateZoom();
 				}
 				else
 				{
-					this.editor.graph.zoomTo(parseInt(zoomInput.value) / 100);
+					this.editor.graph.zoomTo(value / 100);
 				}
 
 				this.hideCurrentMenu();
-				mxEvent.consume(evt);
+
+				if (!leave)
+				{
+					mxEvent.consume(evt);
+				}
 			}
 		}));
 
@@ -7877,7 +14253,14 @@ EditorUi.prototype.createHelpIcon = function(href, noCssClass)
 		this.openLink(href);
 		mxEvent.consume(evt);
 	}));
-	
+
+	// Opens the link with Enter and Space
+	Editor.initKeyboardButton(link, mxUtils.bind(this, function()
+	{
+		this.hideCurrentMenu();
+		this.openLink(href);
+	}));
+
 	return link;
 };
 
@@ -7887,6 +14270,33 @@ EditorUi.prototype.createHelpIcon = function(href, noCssClass)
 EditorUi.prototype.destroy = function()
 {
 	var graph = this.editor.graph;
+
+	// Closes dialogs and menus outside of the containers, which would call
+	// into the destroyed editor, eg. after Escape closed the lightbox
+	this.hideCurrentMenu();
+
+	if (this.dialogs != null)
+	{
+		var dialogs = this.dialogs;
+		this.dialogs = null;
+		this.dialog = null;
+
+		for (var i = dialogs.length - 1; i >= 0; i--)
+		{
+			// Closes dialogs that refuse to close without their handler
+			if (dialogs[i].close(true) == false)
+			{
+				dialogs[i].onDialogClose = null;
+				dialogs[i].close(true);
+			}
+		}
+	}
+
+	if (this.colorWindow != null)
+	{
+		this.colorWindow.destroy();
+		this.colorWindow = null;
+	}
 
 	if (graph != null && this.selectionStateListener != null)
 	{
@@ -7901,6 +14311,15 @@ EditorUi.prototype.destroy = function()
 	{
 		this.inlineToolbar.destroy();
 		this.inlineToolbar = null;
+	}
+
+	// Escape of the Hand tool (installHandTool)
+	if (this.handToolEscapeListener != null)
+	{
+		document.removeEventListener('keydown', this.handToolEscapeSourceListener, true);
+		document.removeEventListener('keydown', this.handToolEscapeListener);
+		this.handToolEscapeSourceListener = null;
+		this.handToolEscapeListener = null;
 	}
 
 	if (this.sidebar != null)
@@ -7938,17 +14357,56 @@ EditorUi.prototype.destroy = function()
 		mxEvent.removeListener(document, 'keydown', this.keydownHandler);
 		this.keydownHandler = null;
 	}
-		
+
+	if (this.ellipsisTitleHandler != null)
+	{
+		mxEvent.removeListener(this.container, 'mouseover', this.ellipsisTitleHandler);
+		this.ellipsisTitleHandler = null;
+	}
+
+	if (this.tabStartHandler != null)
+	{
+		for (var i = 0; i < this.tabStartEvents.length; i++)
+		{
+			document.removeEventListener(this.tabStartEvents[i], this.tabStartHandler, true);
+		}
+
+		this.tabStartHandler = null;
+	}
+
+	if (this.liveRegion != null)
+	{
+		if (this.liveRegion.parentNode != null)
+		{
+			this.liveRegion.parentNode.removeChild(this.liveRegion);
+		}
+
+		this.liveRegion = null;
+	}
+
 	if (this.keyupHandler != null)
 	{
 		mxEvent.removeListener(document, 'keyup', this.keyupHandler);
 		this.keyupHandler = null;
+	}
+
+	if (this.pinchGestureHandler != null)
+	{
+		mxEvent.removeListener(document, 'gesturestart', this.pinchGestureHandler);
+		mxEvent.removeListener(document, 'gesturechange', this.pinchGestureHandler);
+		this.pinchGestureHandler = null;
 	}
 	
 	if (this.resizeHandler != null)
 	{
 		mxEvent.removeListener(window, 'resize', this.resizeHandler);
 		this.resizeHandler = null;
+	}
+
+	if (this.fitWindowObserver != null)
+	{
+		this.fitWindowObserver.disconnect();
+		this.fitWindowObserver = null;
 	}
 	
 	if (this.gestureHandler != null)

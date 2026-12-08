@@ -159,6 +159,9 @@ mxAbstractCanvas2D.prototype.createState = function()
 		fontColor: '#000000',
 		fontBackgroundColor: null,
 		fontBorderColor: null,
+		fontBorderWidth: 1,
+		labelPadding: null,
+		blockOverflow: null,
 		fontSize: mxConstants.DEFAULT_FONTSIZE,
 		fontFamily: mxConstants.DEFAULT_FONTFAMILY,
 		fontStyle: 0,
@@ -333,11 +336,12 @@ mxAbstractCanvas2D.prototype.setStrokeAlpha = function(value)
 /**
  * Function: setFillColor
  * 
- * Sets the current fill color.
+ * Sets the current fill color. Colors that reference
+ * resources are ignored (see <mxUtils.hasResourceReference>).
  */
 mxAbstractCanvas2D.prototype.setFillColor = function(value)
 {
-	if (value == mxConstants.NONE)
+	if (value == mxConstants.NONE || mxUtils.hasResourceReference(value))
 	{
 		value = null;
 	}
@@ -348,30 +352,35 @@ mxAbstractCanvas2D.prototype.setFillColor = function(value)
 
 /**
  * Function: setFillStyle
- * 
- * Sets the current fill style.
+ *
+ * Sets the current fill style and the optional hachure gap, fill weight
+ * and hachure angle that configure pattern fill styles.
  */
- mxAbstractCanvas2D.prototype.setFillStyle = function(value)
+ mxAbstractCanvas2D.prototype.setFillStyle = function(value, hachureGap, fillWeight, hachureAngle)
  {
 	 if (value == mxConstants.NONE)
 	 {
 		 value = null;
 	 }
-	 
+
 	 this.state.fillStyle = value;
+	 this.state.hachureGap = hachureGap;
+	 this.state.fillWeight = fillWeight;
+	 this.state.hachureAngle = hachureAngle;
  };
  
 /**
  * Function: setGradient
  * 
- * Sets the current gradient.
+ * Sets the current gradient. Colors that reference resources are
+ * ignored (see <mxUtils.hasResourceReference>).
  */
 mxAbstractCanvas2D.prototype.setGradient = function(color1, color2, x, y, w, h, direction, alpha1, alpha2)
 {
 	var s = this.state;
-	s.fillColor = color1;
+	s.fillColor = (mxUtils.hasResourceReference(color1)) ? null : color1;
 	s.gradientFillAlpha = (alpha1 != null) ? alpha1 : 1;
-	s.gradientColor = color2;
+	s.gradientColor = (mxUtils.hasResourceReference(color2)) ? null : color2;
 	s.gradientAlpha = (alpha2 != null) ? alpha2 : 1;
 	s.gradientDirection = direction;
 };
@@ -379,11 +388,12 @@ mxAbstractCanvas2D.prototype.setGradient = function(color1, color2, x, y, w, h, 
 /**
  * Function: setStrokeColor
  * 
- * Sets the current stroke color.
+ * Sets the current stroke color. Colors that reference
+ * resources are ignored (see <mxUtils.hasResourceReference>).
  */
 mxAbstractCanvas2D.prototype.setStrokeColor = function(value)
 {
-	if (value == mxConstants.NONE)
+	if (value == mxConstants.NONE || mxUtils.hasResourceReference(value))
 	{
 		value = null;
 	}
@@ -457,11 +467,12 @@ mxAbstractCanvas2D.prototype.setMiterLimit = function(value)
 /**
  * Function: setFontColor
  * 
- * Sets the current font color.
+ * Sets the current font color. Colors that reference
+ * resources are ignored (see <mxUtils.hasResourceReference>).
  */
 mxAbstractCanvas2D.prototype.setFontColor = function(value)
 {
-	if (value == mxConstants.NONE)
+	if (value == mxConstants.NONE || mxUtils.hasResourceReference(value))
 	{
 		value = null;
 	}
@@ -472,11 +483,12 @@ mxAbstractCanvas2D.prototype.setFontColor = function(value)
 /**
  * Function: setFontBackgroundColor
  * 
- * Sets the current font background color.
+ * Sets the current font background color. Colors that reference
+ * resources are ignored (see <mxUtils.hasResourceReference>).
  */
 mxAbstractCanvas2D.prototype.setFontBackgroundColor = function(value)
 {
-	if (value == mxConstants.NONE)
+	if (value == mxConstants.NONE || mxUtils.hasResourceReference(value))
 	{
 		value = null;
 	}
@@ -485,18 +497,56 @@ mxAbstractCanvas2D.prototype.setFontBackgroundColor = function(value)
 };
 
 /**
+ * Function: setLabelPadding
+ *
+ * Sets the current label padding, a CSS-style spacing shorthand of 1-4
+ * space-separated numbers for the padding between the label text and
+ * its background box (see <mxUtils.parseCssSpacing>).
+ */
+mxAbstractCanvas2D.prototype.setLabelPadding = function(value)
+{
+	this.state.labelPadding = mxUtils.parseCssSpacing(value);
+};
+
+/**
+ * Function: setBlockOverflow
+ *
+ * Sets where text with overflow block and a middle vertical alignment that
+ * is larger than its box overflows the box (see
+ * <mxConstants.STYLE_BLOCK_OVERFLOW>). Values other than 'both' are the
+ * default, 'bottom'.
+ */
+mxAbstractCanvas2D.prototype.setBlockOverflow = function(value)
+{
+	this.state.blockOverflow = (value == 'both') ? value : null;
+};
+
+/**
  * Function: setFontBorderColor
- * 
- * Sets the current font border color.
+ *
+ * Sets the current font border color. Colors that reference
+ * resources are ignored (see <mxUtils.hasResourceReference>).
  */
 mxAbstractCanvas2D.prototype.setFontBorderColor = function(value)
 {
-	if (value == mxConstants.NONE)
+	if (value == mxConstants.NONE || mxUtils.hasResourceReference(value))
 	{
 		value = null;
 	}
 	
 	this.state.fontBorderColor = value;
+};
+
+/**
+ * Function: setFontBorderWidth
+ *
+ * Sets the width of the font border in pixels. Values that are not finite
+ * numbers of at least 0 are ignored. Default is 1.
+ */
+mxAbstractCanvas2D.prototype.setFontBorderWidth = function(value)
+{
+	value = parseFloat(value);
+	this.state.fontBorderWidth = (isFinite(value) && value >= 0) ? value : 1;
 };
 
 /**

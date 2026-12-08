@@ -298,7 +298,7 @@ mxCellEditor.prototype.setAlign = function (align)
 		var dir = mxUtils.getValue(state.style, mxConstants.STYLE_TEXT_DIRECTION,
 			mxConstants.DEFAULT_TEXT_DIRECTION);
 
-		if (dir == null || dir.substring(0, 9) != 'vertical-')
+		if (!mxUtils.isVerticalTextDirection(dir))
 		{
 			this.textarea.style.textAlign = align;
 		}
@@ -484,9 +484,28 @@ mxCellEditor.prototype.installListeners = function(elt)
 	});
 	
 	mxEvent.addListener(elt, evtName, resizeHandler);
-	mxEvent.addListener(window, 'resize', resizeHandler);
 	mxEvent.addListener(elt, 'cut', resizeHandler);
 	mxEvent.addListener(elt, 'paste', resizeHandler);
+
+	// Each edit has a new textarea (see stopEditing), so the listener of
+	// the window for the previous one is removed (it kept that textarea)
+	this.removeWindowResizeHandler();
+	this.windowResizeHandler = resizeHandler;
+	mxEvent.addListener(window, 'resize', resizeHandler);
+};
+
+/**
+ * Function: removeWindowResizeHandler
+ * 
+ * Removes the resize listener of the window that <installListeners> added.
+ */
+mxCellEditor.prototype.removeWindowResizeHandler = function()
+{
+	if (this.windowResizeHandler != null)
+	{
+		mxEvent.removeListener(window, 'resize', this.windowResizeHandler);
+		this.windowResizeHandler = null;
+	}
 };
 
 /**
@@ -583,7 +602,7 @@ mxCellEditor.prototype.resize = function()
 			{
 				var dir = mxUtils.getValue(state.style, mxConstants.STYLE_TEXT_DIRECTION,
 					mxConstants.DEFAULT_TEXT_DIRECTION);
-				var vertical = dir != null && dir.substring(0, 9) == 'vertical-';
+				var vertical = mxUtils.isVerticalTextDirection(dir);
 				this.textarea.style.wordWrap = mxConstants.WORD_WRAP;
 				this.textarea.style.whiteSpace = 'normal';
 				
@@ -602,7 +621,10 @@ mxCellEditor.prototype.resize = function()
 					if (state.style[mxConstants.STYLE_OVERFLOW] == 'block' ||
 						state.style[mxConstants.STYLE_OVERFLOW] == 'width')
 					{
-						if (m.y == -0.5 || state.style[mxConstants.STYLE_OVERFLOW] == 'width')
+						// Taller text is top aligned in a middle aligned block unless
+						// it overflows both sides (see mxConstants.STYLE_BLOCK_OVERFLOW)
+						if ((m.y == -0.5 && state.style[mxConstants.STYLE_BLOCK_OVERFLOW] != 'both') ||
+							state.style[mxConstants.STYLE_OVERFLOW] == 'width')
 						{
 							this.textarea.style.maxHeight = Math.round(this.bounds.height / scale) + 'px';
 						}
@@ -719,7 +741,13 @@ mxCellEditor.prototype.updateTextAreaStyle = function(state)
 	{
 		txtDecor.push('line-through');
 	}
-	
+
+	if (txtDecor.length > 0 && (mxUtils.getValue(state.style, mxConstants.STYLE_FONTSTYLE, 0) &
+		mxConstants.FONT_UNDERLINE_DOTTED) == mxConstants.FONT_UNDERLINE_DOTTED)
+	{
+		txtDecor.push('dotted');
+	}
+
 	this.textarea.style.lineHeight = (mxConstants.ABSOLUTE_LINE_HEIGHT) ?
 		Math.round(size * mxConstants.LINE_HEIGHT) + 'px' : mxConstants.LINE_HEIGHT;
 	this.textarea.style.textDecoration = txtDecor.join(' ');
@@ -810,7 +838,7 @@ mxCellEditor.prototype.setEditingValue = function(state, value)
  * 
  * cell - <mxCell> to start editing.
  * trigger - Optional mouse event that triggered the editor.
- * initialText - Optional string that specifies the initial editing value.
+ * initialText - Optional plain text that replaces the initial editing value.
  */
 mxCellEditor.prototype.startEditing = function(cell, trigger, initialText)
 {
@@ -885,10 +913,19 @@ mxCellEditor.prototype.startEditing = function(cell, trigger, initialText)
 				this.textarea.scrollIntoView(
 					{block: 'nearest', inline: 'nearest'});
 				this.textarea.focus();
-				
+
+				// A focus or blur handler may have stopped editing
+				if (this.textarea == null)
+				{
+					return;
+				}
+
 				if (initialText != null)
 				{
-					this.textarea.innerHTML = initialText;
+					// Initial text is plain text (eg. from an input method,
+					// dictation or a menu paste) and is never parsed as HTML
+					this.textarea.innerHTML = mxUtils.htmlEntities(
+						initialText, false).replace(/\n/g, '<br>');
 
 					// Moves cursor after initial text
 					var range = document.createRange();
@@ -1138,4 +1175,6 @@ mxCellEditor.prototype.destroy = function ()
 		this.graph.view.removeListener(this.zoomHandler);
 		this.zoomHandler = null;
 	}
+
+	this.removeWindowResizeHandler();
 };

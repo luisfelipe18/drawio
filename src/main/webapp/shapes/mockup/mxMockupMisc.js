@@ -366,6 +366,13 @@ mxShapeMockupRating.prototype.customProperties = [
 ];
 
 /**
+ * Variable: maxIcons
+ *
+ * Maximum number of filled and of empty icons. Default is 1000.
+ */
+mxShapeMockupRating.prototype.maxIcons = 1000;
+
+/**
  * Function: paintVertexShape
  * 
  * Paints the vertex shape.
@@ -380,7 +387,7 @@ mxShapeMockupRating.prototype.paintVertexShape = function(c, x, y, w, h)
 
 	if (ratingStyle === mxShapeMockupRating.prototype.cst.RATING_STAR)
 	{
-		for (var i = 0; i < grade; i++)
+		for (var i = 0; i < grade && i < this.maxIcons; i++)
 		{
 			c.begin();
 			c.moveTo(i * h * 1.5, 0.33 * h);
@@ -399,7 +406,7 @@ mxShapeMockupRating.prototype.paintVertexShape = function(c, x, y, w, h)
 	}
 	else if (ratingStyle === mxShapeMockupRating.prototype.cst.RATING_HEART)
 	{
-		for (var i = 0; i < grade; i++)
+		for (var i = 0; i < grade && i < this.maxIcons; i++)
 		{
 			c.begin();
 			c.moveTo(i * h * 1.5 + h * 0.519, h * 0.947);
@@ -418,7 +425,7 @@ mxShapeMockupRating.prototype.paintVertexShape = function(c, x, y, w, h)
 
 	if (ratingStyle === mxShapeMockupRating.prototype.cst.RATING_STAR)
 	{
-		for (var i = grade; i < ratingScale; i++)
+		for (var i = grade, n = 0; i < ratingScale && n < this.maxIcons; i++, n++)
 		{
 			c.begin();
 			c.moveTo(i * h * 1.5, 0.33 * h);
@@ -437,7 +444,7 @@ mxShapeMockupRating.prototype.paintVertexShape = function(c, x, y, w, h)
 	}
 	else if (ratingStyle === mxShapeMockupRating.prototype.cst.RATING_HEART)
 	{
-		for (var i = grade; i < ratingScale; i++)
+		for (var i = grade, n = 0; i < ratingScale && n < this.maxIcons; i++, n++)
 		{
 			c.begin();
 			c.moveTo(i * h * 1.5 + h * 0.519, h * 0.947);
@@ -1080,6 +1087,13 @@ mxShapeMockupRuler.prototype.cst = {
 };
 
 /**
+ * Variable: maxTicks
+ *
+ * Maximum number of ticks. Default is 10000.
+ */
+mxShapeMockupRuler.prototype.maxTicks = 10000;
+
+/**
 * Function: paintVertexShape
 * 
 * Paints the vertex shape.
@@ -1113,7 +1127,7 @@ mxShapeMockupRuler.prototype.foreground = function(c, w, h)
 	{
 		c.begin();
 		
-		while (currX < w)
+		while (currX < w && i <= this.maxTicks)
 		{
 			var remainder = i % 10;
 
@@ -1143,7 +1157,7 @@ mxShapeMockupRuler.prototype.foreground = function(c, w, h)
 	{
 		c.begin();
 		
-		while (currX < w)
+		while (currX < w && i <= this.maxTicks)
 		{
 			var remainder = i % 10;
 
@@ -1209,6 +1223,13 @@ mxShapeMockupRuler2.prototype.customProperties = [
 ];
 
 /**
+ * Variable: maxTicks
+ *
+ * Maximum number of ticks. Default is 10000.
+ */
+mxShapeMockupRuler2.prototype.maxTicks = 10000;
+
+/**
 * Function: paintVertexShape
 * 
 * Paints the vertex shape.
@@ -1232,6 +1253,9 @@ mxShapeMockupRuler2.prototype.foreground = function(c, x, y, w, h)
 {
 	var facing = mxUtils.getValue(this.style, mxShapeMockupRuler2.prototype.cst.ORIENTATION, mxShapeMockupRuler2.prototype.cst.FACE_DOWN);
 	var fontColor = mxUtils.getValue(this.style, mxConstants.STYLE_FONTCOLOR, '#000000');
+	var fontSize = mxUtils.getValue(this.style, mxConstants.STYLE_FONTSIZE, mxConstants.DEFAULT_FONTSIZE);
+	var fontFamily = mxUtils.getValue(this.style, mxConstants.STYLE_FONTFAMILY, mxConstants.DEFAULT_FONTFAMILY);
+	var fontStyle = mxUtils.getValue(this.style, mxConstants.STYLE_FONTSTYLE, 0);
 	var dx = mxUtils.getValue(this.style, 'dx', '100');
 	var unitSize = dx / 10;
 	this.state.style['spacingLeft'] = Math.round(1000 * Math.max(0, Math.min(w, dx))) / 1000 - 4;
@@ -1239,6 +1263,9 @@ mxShapeMockupRuler2.prototype.foreground = function(c, x, y, w, h)
 	unitSize = Math.max(unitSize, 1);
 	
 	c.setFontColor(fontColor);
+	c.setFontSize(fontSize);
+	c.setFontFamily(fontFamily);
+	c.setFontStyle(fontStyle);
 	
 	var currX = unitSize;
 	var i = 1;
@@ -1247,7 +1274,7 @@ mxShapeMockupRuler2.prototype.foreground = function(c, x, y, w, h)
 	{
 		c.begin();
 		
-		while (currX < w)
+		while (currX < w && i <= this.maxTicks)
 		{
 			var remainder = i % 10;
 
@@ -1292,7 +1319,7 @@ mxShapeMockupRuler2.prototype.foreground = function(c, x, y, w, h)
 	{
 		c.begin();
 		
-		while (currX < w)
+		while (currX < w && i <= this.maxTicks)
 		{
 			var remainder = i % 10;
 

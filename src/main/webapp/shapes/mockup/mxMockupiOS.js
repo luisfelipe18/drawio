@@ -236,7 +236,8 @@ mxShapeMockupiPhone.prototype.foreground = function(c, x, y, w, h, rSize)
 		var i = 5;
 		c.begin();
 
-		while (i < w)
+		// Limits the number of stripes for huge widths
+		while (i < w && i <= 5 * 10000)
 		{
 			c.moveTo(i, 0);
 			c.lineTo(i, h);
@@ -785,7 +786,8 @@ mxShapeMockupiBgStriped.prototype.foreground = function(c, x, y, w, h)
 	var i = 5;
 	c.begin();
 
-	while (i < w)
+	// Limits the number of stripes for huge widths
+	while (i < w && i <= 5 * 10000)
 	{
 		c.moveTo(i, 0);
 		c.lineTo(i, h);
@@ -1234,7 +1236,7 @@ mxShapeMockupiButtonBar.prototype.customProperties = [
  */
 mxShapeMockupiButtonBar.prototype.paintVertexShape = function(c, x, y, w, h)
 {
-	var textStrings = decodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, '+Button 1, Button 2, Button 3').toString()).split(',');
+	var textStrings = mxUtils.safeDecodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, '+Button 1, Button 2, Button 3').toString()).split(',');
 	var fontColor = mxUtils.getValue(this.style, mxMockupC.STYLE_TEXTCOLOR, '#666666');
 	var selectedFontColor = mxUtils.getValue(this.style, mxMockupC.STYLE_TEXTCOLOR2, '#ffffff');
 	var fontSize = mxUtils.getValue(this.style, mxConstants.STYLE_FONTSIZE, '17').toString();
@@ -1891,7 +1893,7 @@ mxUtils.extend(mxShapeMockupiButton, mxShape);
  */
 mxShapeMockupiButton.prototype.paintVertexShape = function(c, x, y, w, h)
 {
-	var mainText = decodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, 'Main Text'));
+	var mainText = mxUtils.safeDecodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, 'Main Text'));
 	var fontColor = mxUtils.getValue(this.style, mxMockupC.STYLE_TEXTCOLOR2, '#666666').toString();
 	var fontSize = mxUtils.getValue(this.style, mxConstants.STYLE_FONTSIZE, '8.5').toString();
 	c.translate(x, y);
@@ -1947,7 +1949,7 @@ mxUtils.extend(mxShapeMockupiButtonBack, mxShape);
  */
 mxShapeMockupiButtonBack.prototype.paintVertexShape = function(c, x, y, w, h)
 {
-	var mainText = decodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, 'Main Text'));
+	var mainText = mxUtils.safeDecodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, 'Main Text'));
 	var fontColor = mxUtils.getValue(this.style, mxMockupC.STYLE_TEXTCOLOR2, '#666666').toString();
 	var fontSize = mxUtils.getValue(this.style, mxConstants.STYLE_FONTSIZE, '17').toString();
 	c.translate(x, y);
@@ -1962,7 +1964,7 @@ mxShapeMockupiButtonBack.prototype.background = function(c, x, y, w, h)
 	var fillColor2 = mxUtils.getValue(this.style, mxMockupC.STYLE_FILLCOLOR2, '').toString();
 	c.setGradient(fillColor, fillColor2, 0, 0, w, h, mxConstants.DIRECTION_SOUTH, 1, 1);
 
-	rSize = 2.5;
+	var rSize = 2.5;
 	c.begin();
 	c.moveTo(w, rSize);
 	c.arcTo(rSize, rSize, 0, 0, 0, w - rSize, 0);
@@ -2013,7 +2015,7 @@ mxUtils.extend(mxShapeMockupiButtonForward, mxShape);
  */
 mxShapeMockupiButtonForward.prototype.paintVertexShape = function(c, x, y, w, h)
 {
-	var mainText = decodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, 'Main Text'));
+	var mainText = mxUtils.safeDecodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, 'Main Text'));
 	var fontColor = mxUtils.getValue(this.style, mxMockupC.STYLE_TEXTCOLOR2, '#666666').toString();
 	var fontSize = mxUtils.getValue(this.style, mxConstants.STYLE_FONTSIZE, '17').toString();
 	c.translate(x, y);
@@ -2028,7 +2030,7 @@ mxShapeMockupiButtonForward.prototype.background = function(c, x, y, w, h)
 	var fillColor2 = mxUtils.getValue(this.style, mxMockupC.STYLE_FILLCOLOR2, '').toString();
 	c.setGradient(fillColor, fillColor2, 0, 0, w, h, mxConstants.DIRECTION_SOUTH, 1, 1);
 
-	rSize = 2.5;
+	var rSize = 2.5;
 	c.begin();
 	c.moveTo(0, rSize);
 	c.arcTo(rSize, rSize, 0, 0, 1, rSize, 0);
@@ -2150,7 +2152,7 @@ mxUtils.extend(mxShapeMockupiTextInput, mxShape);
  */
 mxShapeMockupiTextInput.prototype.paintVertexShape = function(c, x, y, w, h)
 {
-	var mainText = decodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, 'Main Text'));
+	var mainText = mxUtils.safeDecodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, 'Main Text'));
 	var fontColor = mxUtils.getValue(this.style, mxMockupC.STYLE_TEXTCOLOR2, '#000000').toString();
 	var fontSize = mxUtils.getValue(this.style, mxConstants.STYLE_FONTSIZE, '8').toString();
 	c.translate(x, y);
@@ -2206,7 +2208,7 @@ mxShapeMockupiRadioGroup.prototype.paintVertexShape = function(c, x, y, w, h)
 
 	var fontColor = mxUtils.getValue(this.style, mxMockupC.STYLE_TEXTCOLOR2, '#666666').toString();
 	var fontSize = mxUtils.getValue(this.style, mxConstants.STYLE_FONTSIZE, '8').toString();
-	var optionText = decodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, 'Option 1').toString()).split(',');
+	var optionText = mxUtils.safeDecodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, 'Option 1').toString()).split(',');
 	var optionNum = optionText.length;
 	var buttonSize = 5;
 	var lineH = Math.max(fontSize * 1.5, buttonSize);
@@ -2317,7 +2319,7 @@ mxShapeMockupiCheckboxGroup.prototype.paintVertexShape = function(c, x, y, w, h)
 
 	var fontColor = mxUtils.getValue(this.style, mxMockupC.STYLE_TEXTCOLOR2, '#666666').toString();
 	var fontSize = mxUtils.getValue(this.style, mxConstants.STYLE_FONTSIZE, '8').toString();
-	var optionText = decodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, 'Option 1').toString()).split(',');
+	var optionText = mxUtils.safeDecodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, 'Option 1').toString()).split(',');
 	var optionNum = optionText.length;
 	var buttonSize = 5;
 	var lineH = Math.max(fontSize * 1.5, buttonSize);
@@ -2435,7 +2437,7 @@ mxShapeMockupiComboBox.prototype.customProperties = [
  */
 mxShapeMockupiComboBox.prototype.paintVertexShape = function(c, x, y, w, h)
 {
-	var mainText = decodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, 'Main Text'));
+	var mainText = mxUtils.safeDecodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, 'Main Text'));
 	var fontColor = mxUtils.getValue(this.style, mxMockupC.STYLE_TEXTCOLOR2, '#666666').toString();
 	var fontSize = mxUtils.getValue(this.style, mxConstants.STYLE_FONTSIZE, '8.5').toString();
 	c.translate(x, y);
@@ -2618,7 +2620,7 @@ mxShapeMockupiAlertBox.prototype.paintVertexShape = function(c, x, y, w, h)
 	w = Math.max(w, 15);
 	h = Math.max(h, 15);
 	c.translate(x, y);
-	rSize = 7.5;
+	var rSize = 7.5;
 	this.background(c, x, y, w, h, rSize);
 	c.setShadow(false);
 	this.foreground(c, x, y, w, h, rSize);
@@ -2635,7 +2637,7 @@ mxShapeMockupiAlertBox.prototype.background = function(c, x, y, w, h, rSize)
 
 mxShapeMockupiAlertBox.prototype.foreground = function(c, x, y, w, h, rSize)
 {
-	var mainText = decodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, 'Main Text').toString()).split(',');
+	var mainText = mxUtils.safeDecodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, 'Main Text').toString()).split(',');
 
 	c.setStrokeColor('#497198');
 	c.setGradient('#497198', '#c5cee1', 0, 0, w, 22.5, mxConstants.DIRECTION_SOUTH, 1, 1);
@@ -2705,7 +2707,7 @@ mxShapeMockupiDialogBox.prototype.paintVertexShape = function(c, x, y, w, h)
 	w = Math.max(w, 15);
 	h = Math.max(h, 15);
 	c.translate(x, y);
-	rSize = 7.5;
+	var rSize = 7.5;
 	this.background(c, x, y, w, h, rSize);
 	c.setShadow(false);
 	this.foreground(c, x, y, w, h, rSize);
@@ -2722,7 +2724,7 @@ mxShapeMockupiDialogBox.prototype.background = function(c, x, y, w, h, rSize)
 
 mxShapeMockupiDialogBox.prototype.foreground = function(c, x, y, w, h, rSize)
 {
-	var mainText = decodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, 'Main Text').toString()).split(',');
+	var mainText = mxUtils.safeDecodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, 'Main Text').toString()).split(',');
 
 	c.setStrokeColor('#497198');
 	c.setGradient('#497198', '#c5cee1', 0, 0, w, 22.5, mxConstants.DIRECTION_SOUTH, 1, 1);
@@ -3297,8 +3299,8 @@ mxShapeMockupiKeybLetters.prototype.background = function(c, x, y, w, h)
 mxShapeMockupiKeybLetters.prototype.foreground = function(c, x, y, w, h, strokeColor)
 {
 	c.setGradient(mxUtils.getValue(this.style, 'keyGradient', '#EEF3F9'), mxUtils.getValue(this.style, 'keyColor', '#DBE2E9'), w * 0.0086, h * 0.03, w * 0.0776, h * 0.19, mxConstants.DIRECTION_SOUTH, 1, 1);
-	rSizeX = w * 0.0144;
-	rSizeY = h * 0.025;
+	var rSizeX = w * 0.0144;
+	var rSizeY = h * 0.025;
 	c.setFontSize(10.5);
 	c.setFontColor(mxUtils.getValue(this.style, 'textColor', '#000000'));
 
@@ -3524,8 +3526,8 @@ mxShapeMockupiKeybNumbers.prototype.background = function(c, x, y, w, h)
 mxShapeMockupiKeybNumbers.prototype.foreground = function(c, x, y, w, h, strokeColor)
 {
 	c.setGradient(mxUtils.getValue(this.style, 'keyGradient', '#EEF3F9'), mxUtils.getValue(this.style, 'keyColor', '#DBE2E9'), w * 0.0086, h * 0.03, w * 0.0776, h * 0.19, mxConstants.DIRECTION_SOUTH, 1, 1);
-	rSizeX = w * 0.0144;
-	rSizeY = h * 0.025;
+	var rSizeX = w * 0.0144;
+	var rSizeY = h * 0.025;
 	c.setFontSize(10.5);
 	c.setFontColor(mxUtils.getValue(this.style, 'textColor', '#000000'));
 
@@ -3733,8 +3735,8 @@ mxShapeMockupiKeybSymbols.prototype.background = function(c, x, y, w, h)
 mxShapeMockupiKeybSymbols.prototype.foreground = function(c, x, y, w, h, strokeColor)
 {
 	c.setGradient(mxUtils.getValue(this.style, 'keyGradient', '#EEF3F9'), mxUtils.getValue(this.style, 'keyColor', '#DBE2E9'), w * 0.0086, h * 0.03, w * 0.0776, h * 0.19, mxConstants.DIRECTION_SOUTH, 1, 1);
-	rSizeX = w * 0.0144;
-	rSizeY = h * 0.025;
+	var rSizeX = w * 0.0144;
+	var rSizeY = h * 0.025;
 	c.setFontSize(10.5);
 	c.setFontColor(mxUtils.getValue(this.style, 'textColor', '#000000'));
 
@@ -4119,7 +4121,7 @@ mxShapeMockupiLocationBar.prototype.background = function(c, x, y, w, h)
 mxShapeMockupiLocationBar.prototype.foreground = function(c, x, y, w, h)
 {
 	var pointerPos = mxUtils.getValue(this.style, mxMockupC.POINTER_POS, mxMockupC.POINTER_BOTTOM);
-	var locText = decodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, 'Some Location'));
+	var locText = mxUtils.safeDecodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, 'Some Location'));
 	c.setAlpha(1);
 	c.setFontColor('#ffffff');
 	c.setFontSize(9.5);
@@ -4609,7 +4611,7 @@ mxShapeMockupiOption.prototype.background = function(c, x, y, w, h)
 
 mxShapeMockupiOption.prototype.foreground = function(c, x, y, w, h)
 {
-	var locText = decodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, 'Some Location'));
+	var locText = mxUtils.safeDecodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, 'Some Location'));
 	var pointerPos = mxUtils.getValue(this.style, mxMockupC.POINTER_POS, mxMockupC.POINTER_BOTTOM);
 	c.setAlpha(1);
 	c.setFontColor(mxUtils.getValue(this.style, mxConstants.STYLE_FONTCOLOR, '#ffffff'));
@@ -4739,7 +4741,7 @@ mxShapeMockupiHorButtonBar.prototype.customProperties = [
  */
 mxShapeMockupiHorButtonBar.prototype.paintVertexShape = function(c, x, y, w, h)
 {
-	var textStrings = decodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, '+Button 1, Button 2, Button 3').toString()).split(',');
+	var textStrings = mxUtils.safeDecodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, '+Button 1, Button 2, Button 3').toString()).split(',');
 	var fontColor = mxUtils.getValue(this.style, mxMockupC.STYLE_TEXTCOLOR, '#666666');
 	var selectedFontColor = mxUtils.getValue(this.style, mxMockupC.STYLE_TEXTCOLOR2, '#ffffff');
 	var fontSize = mxUtils.getValue(this.style, mxConstants.STYLE_FONTSIZE, '8.5').toString();
@@ -4817,18 +4819,16 @@ mxShapeMockupiHorButtonBar.prototype.background = function(c, w, h, rSize, butto
 	//draw the button separators
 	c.setStrokeColor(separatorColor);
 	c.begin();
+	// Sum of the widths of the buttons before the separator
+	var sumWidth = 0;
+
 	for (var i = 1; i < buttonNum; i++)
 	{
+		sumWidth += buttonWidths[i - 1] + 2 * labelOffset;
+
 		if (i !== selectedButton && i !== (selectedButton + 1))
 		{
-			var currWidth = 0;
-
-			for (var j = 0; j < i; j++)
-			{
-				currWidth += buttonWidths[j] + 2 * labelOffset;
-			}
-
-			currWidth = currWidth * w / minW;
+			var currWidth = sumWidth * w / minW;
 			c.moveTo(currWidth, 0);
 			c.lineTo(currWidth, h);
 		}
@@ -5247,7 +5247,7 @@ mxShapeMockupiURLBar.prototype.foreground = function(c, w, h)
 	c.lineTo(w * 0.7471 - 3.5, h * 0.625 - 2.5);
 	c.stroke();
 
-	var fieldText = decodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, '').toString()).split(',');
+	var fieldText = mxUtils.safeDecodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, '').toString()).split(',');
 	c.setFontColor('#425664');
 	c.setFontStyle(mxConstants.FONT_BOLD);
 	c.setFontSize(8);
@@ -5557,7 +5557,7 @@ mxShapeMockupiDownloadBar.prototype.paintVertexShape = function(c, x, y, w, h)
 
 mxShapeMockupiDownloadBar.prototype.foreground = function(c, w, h)
 {
-	var fieldText = decodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, ''));
+	var fieldText = mxUtils.safeDecodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, ''));
 	c.setFontColor('#ffffff');
 	c.setFontStyle(mxConstants.FONT_BOLD);
 	c.setFontSize(8);
@@ -5648,7 +5648,7 @@ mxShapeMockupiScreenNameBar.prototype.foreground = function(c, w, h, rSize)
 	c.rect(0, 0, w, h * 0.5);
 	c.fill();
 
-	var fieldText = decodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, ''));
+	var fieldText = mxUtils.safeDecodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, ''));
 	var textColor = mxUtils.getValue(this.style, mxMockupC.STYLE_TEXTCOLOR, '#00ff00');
 	c.setFontColor(textColor);
 	c.setFontSize(9.5);
@@ -5682,6 +5682,13 @@ mxShapeMockupiIconGrid.prototype.customProperties = [
 ];
 
 /**
+ * Variable: maxIcons
+ *
+ * Maximum number of icons. Default is 1000.
+ */
+mxShapeMockupiIconGrid.prototype.maxIcons = 1000;
+
+/**
  * Function: paintVertexShape
  * 
  * Paints the vertex shape.
@@ -5689,7 +5696,7 @@ mxShapeMockupiIconGrid.prototype.customProperties = [
 mxShapeMockupiIconGrid.prototype.paintVertexShape = function(c, x, y, w, h)
 {
 	c.translate(x, y);
-	var gridSize = decodeURIComponent(mxUtils.getValue(this.style, mxMockupC.GRID_SIZE, '3,3').toString()).split(',');
+	var gridSize = mxUtils.safeDecodeURIComponent(mxUtils.getValue(this.style, mxMockupC.GRID_SIZE, '3,3').toString()).split(',');
 	this.background(c, w, h, gridSize);
 	c.setShadow(false);
 
@@ -5706,9 +5713,10 @@ mxShapeMockupiIconGrid.prototype.background = function(c, w, h, gridSize)
 	var boxSizeX = w / (parseInt(gridSize[0],10) + (gridSize[0]-1) * 0.5);
 	var boxSizeY = h / (parseInt(gridSize[1],10) + (gridSize[1]-1) * 0.5);
 
-	for (var i = 0; i < gridSize[0]; i++)
+	// Limits the number of rows and icons for huge grid sizes
+	for (var i = 0, n = 0; i < gridSize[0] && i < this.maxIcons; i++)
 	{
-		for (var j = 0; j < gridSize[1]; j++)
+		for (var j = 0; j < gridSize[1] && n < this.maxIcons; j++, n++)
 		{
 			c.rect(boxSizeX * 1.5 * i, boxSizeY * 1.5 * j, boxSizeX, boxSizeY);
 			c.fillAndStroke();
@@ -5721,9 +5729,10 @@ mxShapeMockupiIconGrid.prototype.foreground = function(c, w, h, gridSize)
 	var boxSizeX = w / (parseInt(gridSize[0],10) + (gridSize[0]-1) * 0.5);
 	var boxSizeY = h / (parseInt(gridSize[1],10) + (gridSize[1]-1) * 0.5);
 
-	for (var i = 0; i < gridSize[0]; i++)
+	// Limits the number of rows and icons for huge grid sizes
+	for (var i = 0, n = 0; i < gridSize[0] && i < this.maxIcons; i++)
 	{
-		for (var j = 0; j < gridSize[1]; j++)
+		for (var j = 0; j < gridSize[1] && n < this.maxIcons; j++, n++)
 		{
 			c.begin();
 			c.moveTo(boxSizeX * 1.5 * i, boxSizeY * 1.5 * j);
@@ -5804,7 +5813,7 @@ mxShapeMockupiCopy.prototype.foreground = function(c, w, h, rSize)
 	c.close();
 	c.fill();
 
-	var fieldText = decodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, ''));
+	var fieldText = mxUtils.safeDecodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, ''));
 	var textColor = mxUtils.getValue(this.style, mxMockupC.STYLE_TEXTCOLOR, '#00ff00');
 	c.setFontColor(textColor);
 	c.setFontSize(8.5);
@@ -5923,7 +5932,7 @@ mxShapeMockupiCopyArea.prototype.foreground = function(c, w, h, rSize)
 	c.close();
 	c.fill();
 
-	var fieldText = decodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, ''));
+	var fieldText = mxUtils.safeDecodeURIComponent(mxUtils.getValue(this.style, mxMockupC.BUTTON_TEXT, ''));
 	var textColor = mxUtils.getValue(this.style, mxMockupC.STYLE_TEXTCOLOR, '#00ff00');
 	c.setFontColor(textColor);
 	c.setFontSize(8.5);
@@ -6184,7 +6193,8 @@ mxShapeMockupiPad.prototype.foreground = function(c, x, y, w, h, rSize)
 		var i = 7;
 		c.begin();
 
-		while (i < w)
+		// Limits the number of stripes for huge widths
+		while (i < w && i <= 7 * 10000)
 		{
 			c.moveTo(i, 0);
 			c.lineTo(i, h);

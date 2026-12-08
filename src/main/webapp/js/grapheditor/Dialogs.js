@@ -65,6 +65,7 @@ var ColorPicker = function()
 
 	var currentHsv = [0, 0, 1];
 	var currentAlpha = 1;
+	var padWidth = 180;
 	
 	function hsv2rgb(h, s, v)
 	{
@@ -124,7 +125,7 @@ var ColorPicker = function()
 	colorPanel.appendChild(cross);
 	div.appendChild(colorPanel);
 
-	sliderBox = document.createElement('div');
+	var sliderBox = document.createElement('div');
 	sliderBox.style.position = 'absolute';
 	sliderBox.style.cursor = 'pointer';
 	sliderBox.style.width = '38px';
@@ -147,7 +148,7 @@ var ColorPicker = function()
 
 	var update = mxUtils.bind(this, function(quiet)
 	{
-		var x = Math.round((currentHsv[0] / 6) * 180);
+		var x = Math.round((currentHsv[0] / 6) * padWidth);
 		var y = Math.round((1 - currentHsv[1]) * 100);
 
 		cross.style.left = (x - 8) + 'px';
@@ -213,7 +214,7 @@ var ColorPicker = function()
 			cross.style.left = (x - 8) + 'px';
 			cross.style.top = (y - 8) + 'px';
 
-			var temp = fromHSV(x * (6 / 180), 1 - y / 100);
+			var temp = fromHSV(x * (6 / padWidth), 1 - y / 100);
 
 			this.fromString('#' +
 				('0' + Math.floor(temp[0] * 255).toString(16)).slice(-2) +
@@ -278,7 +279,7 @@ var ColorPicker = function()
 		quiet = (quiet != null) ? quiet : false;
 
 		if (color == null || color == '' ||
-			mxUtils.isVarColor(color) ||
+			mxUtils.isVarOrSystemColor(color) ||
 			color == mxConstants.NONE)
 		{
 			color = '#ffffff';
@@ -301,6 +302,22 @@ var ColorPicker = function()
 		currentHsv[2] = hsv[2];
 		currentAlpha = rgb.a;
 		update(quiet);
+	};
+
+	/**
+	 * Sets the width of the pad (181 by default) and of the picker with the
+	 * slider after it, eg. to fill the width of a dialog. The image of the
+	 * pad is stretched to the width.
+	 */
+	this.setPadWidth = function(width)
+	{
+		width = Math.max(2, Math.round(width));
+		padWidth = width - 1;
+		colorPanel.style.width = width + 'px';
+		colorPanel.style.backgroundSize = '100% 100%';
+		sliderBox.style.left = (width + 12 + x0) + 'px';
+		div.style.width = (width + 49) + 'px';
+		update(true);
 	};
 
 	this.fromString('#ffffff');
@@ -328,7 +345,7 @@ ColorPicker.prototype.arrowImage = 'data:image/gif;base64,R0lGODlhBwALAKECAAAAAP
 /**
  * Constructs a new color dialog.
  */
-var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defaultColorValue, singleColorMode, liveApply)
+var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defaultColorValue, singleColorMode, liveApply, allowInherit)
 {
 	var cssDefaultColor = (defaultColorValue != null) ?
 		mxUtils.getLightDarkColor(defaultColorValue,
@@ -346,7 +363,7 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 	if (color != 'default' &&
 		color != 'transparent' &&
 		color != mxConstants.NONE &&
-		!mxUtils.isVarColor(color) &&
+		!mxUtils.isVarOrSystemColor(color) &&
 		!mxUtils.isHexColor(color) &&
 		!mxUtils.isRgbColor(color) &&
 		!mxUtils.isLightDarkColor(color))
@@ -355,6 +372,7 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 	}
 
 	var input = document.createElement('input');
+	input.setAttribute('aria-label', mxResources.get('light'));
 	input.style.textOverflow = 'ellipsis';
 	input.style.marginLeft = '6px';
 	input.style.width = '100%';
@@ -367,6 +385,7 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 	wrapper.appendChild(inputDiv);
 	
 	var darkInput = document.createElement('input');
+	darkInput.setAttribute('aria-label', mxResources.get('dark'));
 	darkInput.style.textOverflow = 'ellipsis';
 	darkInput.style.margin = '0 6px';
 	darkInput.style.maxWidth = '70px';
@@ -415,17 +434,29 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 	advancedDiv.style.cursor = 'pointer';
 	advancedDiv.style.marginTop = '4px';
 	
+	// The arrow and the text are the button for the keyboard, next to the
+	// other buttons of the row as screen readers do not announce buttons
+	// inside of buttons
+	var advancedLabel = document.createElement('span');
+	advancedLabel.style.display = 'inline-flex';
+	advancedLabel.style.alignItems = 'center';
+	advancedDiv.appendChild(advancedLabel);
+
 	var collapse = document.createElement('img');
 	collapse.setAttribute('title', mxResources.get('dark'));
+	collapse.setAttribute('alt', '');
 	collapse.className = 'geAdaptiveAsset';
-	advancedDiv.appendChild(collapse);
+	advancedLabel.appendChild(collapse);
 
-	mxUtils.write(advancedDiv, mxResources.get('advanced'));
+	mxUtils.write(advancedLabel, mxResources.get('advanced'));
 
 	var swapBtn = document.createElement('img');
 	swapBtn.setAttribute('title', mxResources.get('swap'));
 	swapBtn.className = 'geAdaptiveAsset';
-	swapBtn.style.marginLeft = '6px';
+
+	// The padding makes the buttons 24 px targets and the margin keeps the row (WCAG 2.5.8)
+	swapBtn.style.margin = '-4px 0 -4px 2px';
+	swapBtn.style.padding = '4px';
 	swapBtn.style.width = '16px';
 	swapBtn.style.height = '16px';
 	swapBtn.style.cursor = 'pointer';
@@ -451,7 +482,7 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 
 	var copyBtn = swapBtn.cloneNode();
 	copyBtn.setAttribute('title', mxResources.get('copy'));
-	copyBtn.style.marginLeft = '2px';
+	copyBtn.style.marginLeft = '0px';
 	copyBtn.src = Editor.doubleArrowUpImage;
 
 	mxEvent.addListener(copyBtn, 'click', function(evt)
@@ -509,6 +540,10 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 	});
 
 	advancedDiv.appendChild(opacityBtn);
+	Editor.initKeyboardButton(advancedLabel);
+	Editor.initKeyboardButton(swapBtn);
+	Editor.initKeyboardButton(copyBtn);
+	Editor.initKeyboardButton(opacityBtn);
 
 	function updateCollapseIcon()
 	{
@@ -520,6 +555,9 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 		{
 			collapse.src = Editor.arrowDownImage;
 		}
+
+		advancedLabel.setAttribute('aria-expanded', (darkColorDiv.style.display != 'none') ?
+			'true' : 'false');
 	};
 
 	updateCollapseIcon();
@@ -579,7 +617,7 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 				cssDefaultColor.light;
 		}
 		else if (input.value == '' || input.value == mxConstants.NONE ||
-			mxUtils.isVarColor(input.value))
+			mxUtils.isVarOrSystemColor(input.value))
 		{
 			input.style.background = 'transparent';
 		}
@@ -595,9 +633,8 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 		}
 		else
 		{
-			input.style.color =
-				(mxUtils.isDarkColor(input.style.background)) ?
-				'#ffffff' : '#000000';
+			input.style.color = (ColorDialog.hasDarkText(input.style.background)) ?
+				'#000000' : '#ffffff';
 		}
 	};
 
@@ -704,7 +741,7 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 		else
 		{
 			if (elt.value != mxConstants.NONE &&
-				!mxUtils.isVarColor(elt.value))
+				!mxUtils.isVarOrSystemColor(elt.value))
 			{
 				elt.value = validateColor(elt.value);
 				picker.fromString('#' + elt.value);
@@ -725,7 +762,7 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 				{
 					darkInput.value = mxConstants.NONE;
 				}
-				else if (mxUtils.isVarColor(input.value))
+				else if (mxUtils.isVarOrSystemColor(input.value))
 				{
 					darkInput.value = input.value;
 				}
@@ -765,8 +802,8 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 
 		// Blocks any non-alphabetic chars in colors
 		if ((useDefault && cssDefaultColor != null) ||
-			((/(^#?[a-zA-Z0-9]*$)/.test(color) || mxUtils.isVarColor(color)) &&
-			(/(^#?[a-zA-Z0-9]*$)/.test(dark) || mxUtils.isVarColor(dark))))
+			((/(^#?[a-zA-Z0-9]*$)/.test(color) || mxUtils.isVarOrSystemColor(color)) &&
+			(/(^#?[a-zA-Z0-9]*$)/.test(dark) || mxUtils.isVarOrSystemColor(dark))))
 		{
 			if (useDefault)
 			{
@@ -785,14 +822,14 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 				}
 
 				if (color != mxConstants.NONE &&
-					!mxUtils.isVarColor(color) &&
+					!mxUtils.isVarOrSystemColor(color) &&
 					color.charAt(0) != '#')
 				{
 					color = '#' + validateColor(color);
 				}
 
 				if (dark != mxConstants.NONE &&
-					!mxUtils.isVarColor(dark) &&
+					!mxUtils.isVarOrSystemColor(dark) &&
 					dark.charAt(0) != '#')
 				{
 					dark = '#' + validateColor(dark);
@@ -828,8 +865,8 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 		var dark = darkInput.value;
 
 		if (!((useDefault && cssDefaultColor != null) ||
-			((/(^#?[a-zA-Z0-9]*$)/.test(color) || mxUtils.isVarColor(color)) &&
-			(/(^#?[a-zA-Z0-9]*$)/.test(dark) || mxUtils.isVarColor(dark)))))
+			((/(^#?[a-zA-Z0-9]*$)/.test(color) || mxUtils.isVarOrSystemColor(color)) &&
+			(/(^#?[a-zA-Z0-9]*$)/.test(dark) || mxUtils.isVarOrSystemColor(dark)))))
 		{
 			return;
 		}
@@ -840,14 +877,14 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 			if (dark == '') dark = mxConstants.NONE;
 
 			if (color != mxConstants.NONE &&
-				!mxUtils.isVarColor(color) &&
+				!mxUtils.isVarOrSystemColor(color) &&
 				color.charAt(0) != '#')
 			{
 				color = '#' + validateColor(color);
 			}
 
 			if (dark != mxConstants.NONE &&
-				!mxUtils.isVarColor(dark) &&
+				!mxUtils.isVarOrSystemColor(dark) &&
 				dark.charAt(0) != '#')
 			{
 				dark = '#' + validateColor(dark);
@@ -912,6 +949,19 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 	// Debounced apply for live mode (picker drag)
 	var liveApplyTimer = null;
 
+	function runLiveApply()
+	{
+		liveApplyTimer = null;
+		var result = buildFinalColor();
+
+		if (result.valid)
+		{
+			addCurrentToRecent();
+			applyFunction(result.color);
+			refreshRecentColors();
+		}
+	};
+
 	function doLiveApply(delay)
 	{
 		if (liveApply)
@@ -921,18 +971,29 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 				clearTimeout(liveApplyTimer);
 			}
 
-			liveApplyTimer = setTimeout(function()
-			{
-				liveApplyTimer = null;
-				var result = buildFinalColor();
+			liveApplyTimer = setTimeout(runLiveApply, delay || 0);
+		}
+	};
 
-				if (result.valid)
-				{
-					addCurrentToRecent();
-					applyFunction(result.color);
-					refreshRecentColors();
-				}
-			}, delay || 0);
+	/**
+	 * Applies the color of a live apply that is still pending now, or drops it
+	 * if cancel is true: the window that reuses the dialog calls it before
+	 * it applies to another color or closes, and drops it where its colors
+	 * apply to nothing (see ColorWindow), so that the timer neither applies
+	 * to the next color nor adds a recent color while the window is disabled
+	 * (Codex's review of #1668).
+	 */
+	this.endLiveApply = function(cancel)
+	{
+		if (liveApplyTimer != null)
+		{
+			clearTimeout(liveApplyTimer);
+			liveApplyTimer = null;
+
+			if (!cancel)
+			{
+				runLiveApply();
+			}
 		}
 	};
 
@@ -1054,9 +1115,15 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 
 		var rows = presets.length / rowLength;
 		
+		// The colors are one control for Tab with the arrow keys between them
+		var grid = Editor.createKeyboardGrid(table, null, true);
+		var controls = [];
+		grid.begin();
+
 		for (var row = 0; row < rows; row++)
 		{
 			var tr = document.createElement('tr');
+			controls = [];
 			
 			for (var i = 0; i < rowLength; i++)
 			{
@@ -1102,6 +1169,10 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 						{
 							td.setAttribute('title', name);
 						}
+						else
+						{
+							td.setAttribute('aria-label', clr);
+						}
 					}
 					
 					tr.appendChild(td);
@@ -1109,6 +1180,8 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 					if (clr != null)
 					{
 						td.style.cursor = 'pointer';
+						td.setAttribute('role', 'button');
+						controls.push(td);
 						
 						mxEvent.addListener(td, 'click', function()
 						{
@@ -1194,12 +1267,18 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 			}
 			
 			tbody.appendChild(tr);
+
+			if (row + 1 < rows || !addResetOption)
+			{
+				grid.addRow(row, controls);
+			}
 		}
 		
 		if (addResetOption)
 		{
 			var td = document.createElement('td');
 			td.setAttribute('title', mxResources.get('reset'));
+			td.setAttribute('role', 'button');
 			td.className = 'geAdaptiveAsset';
 			td.style.border = '1px solid black';
 			td.style.padding = '0px';
@@ -1212,9 +1291,12 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 			td.style.cursor = 'pointer';
 			
 			tr.appendChild(td);
+			controls.push(td);
+			grid.addRow(row, controls);
 
 			mxEvent.addListener(td, 'click', function()
 			{
+				var focused = mxUtils.isAncestorNode(table, document.activeElement);
 				ColorDialog.resetRecentColors();
 				var newTable = createRecentColorTable();
 
@@ -1224,9 +1306,16 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 				}
 
 				recentTable = newTable;
+
+				// Keeps the focus in the colors for the keyboard
+				if (focused)
+				{
+					newTable.querySelector('[tabindex="0"]').focus();
+				}
 			});
 		}
 		
+		grid.end();
 		center.appendChild(table);
 		
 		return table;
@@ -1336,9 +1425,11 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 		}
 	});
 
+	dropperBtn.setAttribute('title', mxResources.get('colorPicker', null, 'Color Picker'));
 	dropperBtn.style.cursor = 'pointer';
 
 	var dropper = document.createElement('img');
+	dropper.setAttribute('alt', '');
 	dropper.src = Editor.colorDropperImage;
 	dropper.className = 'geAdaptiveAsset';
 	dropper.style.position = 'relative';
@@ -1367,14 +1458,16 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 
 	function refreshRecentColors()
 	{
-		if (recentTable != null && recentTable.parentNode != null)
-		{
-			recentTable.parentNode.removeChild(recentTable);
-		}
-
+		var prev = recentTable;
 		recentTable = createRecentColorTable();
 
-		if (center.firstChild != recentTable)
+		// The new table takes the place of the previous one (layouts that
+		// rearrange the dialog may have moved it, see ColorDialog.controls)
+		if (prev != null && prev.parentNode != null)
+		{
+			prev.parentNode.replaceChild(recentTable, prev);
+		}
+		else if (center.firstChild != recentTable)
 		{
 			center.insertBefore(recentTable, center.firstChild);
 		}
@@ -1387,6 +1480,40 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 	table.style.marginBottom = '0';
 
 	div.appendChild(center);
+
+	// Offers an explicit "Inherit" choice so a color can be set to inherit from
+	// the parent (eg. a table/swimlane cell using its container's color). Shown
+	// only when the caller marks the value as inheritable (allowInherit). Applies
+	// the 'inherit' sentinel and closes the picker like choosing a color.
+	var inheritBtn = mxUtils.button(mxResources.get('inherit'), function()
+	{
+		applyFunction('inherit');
+
+		if (liveApply)
+		{
+			if (self.closeFn != null)
+			{
+				self.closeFn();
+			}
+		}
+		else
+		{
+			editorUi.hideDialog();
+		}
+	});
+
+	inheritBtn.setAttribute('title', mxResources.get('inherit'));
+	// allowInherit may be a live predicate (re-evaluated as the selection changes
+	// while the reused color window stays open) or a plain boolean
+	function inheritAllowed(v)
+	{
+		return (typeof v === 'function') ? v() : v;
+	};
+
+	inheritBtn.style.display = (inheritAllowed(allowInherit)) ? '' : 'none';
+	inheritBtn.style.width = '100%';
+	inheritBtn.style.margin = '6px 0 0 0';
+	div.appendChild(inheritBtn);
 
 	var buttons = null;
 
@@ -1401,7 +1528,7 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 
 		if (!editorUi.isOffline())
 		{
-			buttons.appendChild(editorUi.createHelpIcon('https://github.com/jgraph/drawio/discussions/4713'));
+			buttons.appendChild(editorUi.createHelpIcon('https://www.drawio.com/docs/manual/editor/appearance/adaptive-colours/'));
 		}
 
 		var cancelBtn = mxUtils.button(mxResources.get('cancel'), function()
@@ -1447,7 +1574,7 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 			}
 			else
 			{
-				if (mxUtils.isVarColor(cssColor.light))
+				if (mxUtils.isVarOrSystemColor(cssColor.light))
 				{
 					input.value = cssColor.light;
 				}
@@ -1473,7 +1600,7 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 			}
 			else
 			{
-				if (mxUtils.isVarColor(cssColor.dark))
+				if (mxUtils.isVarOrSystemColor(cssColor.dark))
 				{
 					darkInput.value = cssColor.dark;
 				}
@@ -1512,6 +1639,17 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 
 	this.picker = picker;
 	this.colorInput = input;
+
+	// The parts of the dialog for layouts that rearrange them (see
+	// SimpleColor.js); recent returns the table of the recent colors, which
+	// is replaced when they change
+	this.controls = {picker: picker.div, wrapper: wrapper, inputDiv: inputDiv, input: input,
+		advanced: advancedDiv, dark: darkColorDiv, center: center, inherit: inheritBtn,
+		buttons: buttons, apply: applyBtn, cancel: cancelBtn, dropper: dropperBtn,
+		defaultBtn: defaultBtn, liveApply: liveApply, recent: function()
+		{
+			return recentTable;
+		}};
 
 	function keyPressed(e)
 	{
@@ -1568,7 +1706,7 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 		applyFunction = fn;
 	};
 
-	this.setColor = function(newColor, newDefaultColor, newDefaultColorValue, newSingleColorMode)
+	this.setColor = function(newColor, newDefaultColor, newDefaultColorValue, newSingleColorMode, newAllowInherit)
 	{
 		// Reset session tracking for recent colors
 		sessionRecentColor = null;
@@ -1577,6 +1715,9 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 		defaultColor = newDefaultColor;
 		defaultColorValue = newDefaultColorValue;
 		singleColorMode = newSingleColorMode;
+
+		// Toggles the inherit affordance for the reused (non-modal) picker
+		inheritBtn.style.display = (inheritAllowed(newAllowInherit)) ? '' : 'none';
 		cssDefaultColor = (newDefaultColorValue != null) ?
 			mxUtils.getLightDarkColor(newDefaultColorValue,
 				null, null, newSingleColorMode) : null;
@@ -1660,7 +1801,7 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 			if (newColor != 'default' &&
 				newColor != 'transparent' &&
 				newColor != mxConstants.NONE &&
-				!mxUtils.isVarColor(newColor) &&
+				!mxUtils.isVarOrSystemColor(newColor) &&
 				!mxUtils.isHexColor(newColor) &&
 				!mxUtils.isRgbColor(newColor) &&
 				!mxUtils.isLightDarkColor(newColor))
@@ -1694,7 +1835,7 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 				}
 				else
 				{
-					if (mxUtils.isVarColor(cssColor.light))
+					if (mxUtils.isVarOrSystemColor(cssColor.light))
 					{
 						input.value = cssColor.light;
 					}
@@ -1720,7 +1861,7 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 				}
 				else
 				{
-					if (mxUtils.isVarColor(cssColor.dark))
+					if (mxUtils.isVarOrSystemColor(cssColor.dark))
 					{
 						darkInput.value = cssColor.dark;
 					}
@@ -1759,6 +1900,12 @@ var ColorDialog = function(editorUi, color, apply, cancelFn, defaultColor, defau
 			self.resizeFn();
 		}
 	};
+
+	// The application may lay out the dialog (decorateColorDialog)
+	if (editorUi != null && typeof editorUi.decorateColorDialog === 'function')
+	{
+		editorUi.decorateColorDialog(this);
+	}
 };
 
 /**
@@ -1779,6 +1926,26 @@ ColorDialog.prototype.defaultColors = ['none', 'FFFFFF', 'E6E6E6', 'CCCCCC', 'B3
 		'99FF33', '33FF33', '33FF99', '33FFFF', '3399FF', '3333FF', '9933FF', 'FF33FF', 'FF3399', 'FF0000', 'FF8000', 'FFFF00', '80FF00', '00FF00', '00FF80', '00FFFF', '007FFF', '0000FF', '7F00FF', 'FF00FF', 'FF0080', 'CC0000', 'CC6600', 'CCCC00', '66CC00', '00CC00', '00CC66',
 		'00CCCC', '0066CC', '0000CC', '6600CC', 'CC00CC', 'CC0066', '990000', '994C00', '999900', '4D9900', '009900', '00994D', '009999', '004C99', '000099', '4C0099', '990099', '99004D', '660000', '663300', '666600', '336600', '006600', '006633', '006666', '003366', '000066',
 		'330066', '660066', '660033', '330000', '331A00', '333300', '1A3300', '003300', '00331A', '003333', '001933', '000033', '190033', '330033', '33001A'];
+
+/**
+ * Returns true if black text has more contrast than white text on the given
+ * color, which is the case for a relative luminance above 0.179 (WCAG 2.x).
+ * Colors with an alpha of 0.3 or less count as light, like in isDarkColor.
+ */
+ColorDialog.hasDarkText = function(color)
+{
+	var rgb = mxUtils.parseColor(color);
+
+	var linear = function(value)
+	{
+		value /= 255;
+
+		return (value <= 0.04045) ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+	};
+
+	return rgb == null || rgb.a <= 0.3 || 0.2126 * linear(rgb.r) +
+		0.7152 * linear(rgb.g) + 0.0722 * linear(rgb.b) > 0.179;
+};
 
 /**
  * Creates function to apply value
@@ -1863,6 +2030,9 @@ var ColorWindow = function(editorUi, x, y, w)
 
 	this.window = new mxWindow('', container,
 		x, y, w, initH, true, true);
+	// Shown where other windows are hidden (see geInlineNoUi in grapheditor.css)
+	this.window.div.classList.add('geColorWindow');
+	this.window.table.classList.add('geColorWindow');
 	this.window.minimumSize = new mxRectangle(0, 0, 260, 200);
 	this.window.destroyOnClose = false;
 	this.window.setMaximizable(false);
@@ -1885,7 +2055,17 @@ var ColorWindow = function(editorUi, x, y, w)
 		var titleH = self.window.title.offsetHeight || titleHeight;
 		var contentH = container.scrollHeight;
 		var newH = titleH + contentH + self.window.contentHeightCorrection;
-		self.window.setSize(parseInt(self.window.div.style.width), newH);
+
+		// The window and its borders are no higher than the viewport, eg. an
+		// inline editor that is no higher than the diagram, and its content
+		// scrolls if the window is lower than the content
+		var div = self.window.div;
+		var border = Math.max(0, div.offsetHeight - parseInt(div.style.height)) || 0;
+		var maxH = (window.innerHeight || document.body.clientHeight ||
+			document.documentElement.clientHeight) - border;
+		self.window.minimumSize.height = Math.min(200, maxH);
+		self.window.setSize(parseInt(div.style.width), Math.min(newH, maxH));
+		self.window.contentWrapper.style.overflowY = (newH > maxH) ? 'auto' : '';
 		self.window.fit();
 	};
 
@@ -1904,15 +2084,81 @@ var ColorWindow = function(editorUi, x, y, w)
 		this.fitHeight();
 	}));
 
+	// Returns the focus to the control that opened the window with the
+	// keyboard (see EditorUi.pickColor) or to the diagram if it was removed,
+	// if the focus was in the window
+	this.returnFocus = null;
+
+	this.window.addListener(mxEvent.HIDE, mxUtils.bind(this, function()
+	{
+		var elt = this.returnFocus;
+		var active = document.activeElement;
+		this.returnFocus = null;
+
+		if (elt != null && (active == null || active == document.body ||
+			mxUtils.isAncestorNode(this.window.div, active)) &&
+			!editorUi.restoreFocus(elt) && graph.container != null)
+		{
+			graph.container.focus();
+		}
+	}));
+
 	// State for auto-refresh
 	this.getColorFn = null;
 	this.currentDefaultColor = null;
 	this.currentDefaultColorValue = null;
 	this.currentSingleColorMode = null;
+	this.currentAllowInherit = null;
 	this.applying = false;
+
+	// Text selection of the in-place editor that colors are applied to
+	this.selState = null;
+
+	// The reason why the colors apply to nothing (see setDisabledReasonFn)
+	this.disabledReasonFn = null;
+	this.disabledReason = null;
+	this.owner = null;
+
+	// The controls of a disabled window take no input: pointers are off in
+	// the CSS (geColorWindowDisabled), and keys other than Tab, Escape (which
+	// closes the window) and the shortcuts with Ctrl or Cmd (undo and redo,
+	// see below) are stopped in the capture phase, so that Enter applies and
+	// closes nothing and a field takes no typing
+	var stopDisabled = mxUtils.bind(this, function(evt)
+	{
+		if (this.disabledReason != null && (evt.type != 'keydown' &&
+			evt.type != 'keypress' || (evt.key != 'Tab' && evt.key != 'Escape' &&
+			!evt.ctrlKey && !evt.metaKey)))
+		{
+			mxEvent.consume(evt);
+		}
+	});
+
+	var stopEvents = ['keydown', 'keypress', 'mousedown', 'pointerdown',
+		'click', 'dblclick'];
+
+	for (var i = 0; i < stopEvents.length; i++)
+	{
+		container.addEventListener(stopEvents[i], stopDisabled, true);
+	}
+
+	this.window.addListener(mxEvent.HIDE, mxUtils.bind(this, function()
+	{
+		// A color of the window that is still pending applies to the
+		// cells of its opener before they are reset (see endLiveApply)
+		this.colorDialog.endLiveApply();
+		this.owner = null;
+		this.disabledReasonFn = null;
+		this.setDisabledReason(null);
+	}));
 
 	var refreshColor = mxUtils.bind(this, function()
 	{
+		if (this.window.isVisible())
+		{
+			this.updateDisabled();
+		}
+
 		if (this.window.isVisible() && this.getColorFn != null &&
 			!this.applying)
 		{
@@ -1920,8 +2166,17 @@ var ColorWindow = function(editorUi, x, y, w)
 
 			if (color != null)
 			{
+				// Passes allowInherit so an external change (eg. collaborator
+				// edit) does not drop the Inherit button while the window is open
 				this.colorDialog.setColor(color, this.currentDefaultColor,
-					this.currentDefaultColorValue, this.currentSingleColorMode);
+					this.getDefaultColorValue(), this.currentSingleColorMode,
+					this.currentAllowInherit);
+
+				// Controls that the dialog built again are disabled too
+				if (this.disabledReason != null)
+				{
+					this.updateDisabledControls();
+				}
 			}
 		}
 	});
@@ -1930,26 +2185,255 @@ var ColorWindow = function(editorUi, x, y, w)
 	graph.getModel().addListener(mxEvent.CHANGE, refreshColor);
 	editorUi.addListener('styleChanged', refreshColor);
 
-	editorUi.installResizeHandler(this, true);
+	// Updates a default color that depends on the text selection of the
+	// in-place editor (see Graph.setEditingFontColor) if the selection is
+	// changed there, eg. from a part of the text to all text. Single color
+	// mode is skipped as it focuses the input of the dialog.
+	var selectionChangeHandler = mxUtils.bind(this, function()
+	{
+		if (typeof this.currentDefaultColorValue === 'function' &&
+			!this.currentSingleColorMode && graph.cellEditor.textarea != null &&
+			document.activeElement == graph.cellEditor.textarea)
+		{
+			refreshColor();
+		}
+	});
+
+	mxEvent.addListener(document, 'selectionchange', selectionChangeHandler);
+
+	// Saves the text selection if the in-place editor has the focus when the
+	// window is used, so that colors apply to text selected after opening it
+	mxEvent.addGestureListeners(this.window.div, mxUtils.bind(this, function()
+	{
+		if (document.activeElement == graph.cellEditor.textarea)
+		{
+			this.selState = graph.cellEditor.saveSelection();
+		}
+	}));
+
+	// The color dialog focuses its hex input when it opens and after each
+	// color change, and the key handler ignores keys from outside the diagram,
+	// so undo and redo shortcuts are routed here. Native undo is kept while a
+	// value is being typed, and while a label is being edited, where
+	// EditorUi.undo expects the focus in the in-place editor.
+	var typing = false;
+
+	mxEvent.addListener(this.window.div, 'focusin', function()
+	{
+		typing = false;
+	});
+
+	mxEvent.addListener(this.window.div, 'input', function(evt)
+	{
+		var source = mxEvent.getSource(evt);
+		typing = source.nodeName == 'INPUT' && source.type == 'text';
+	});
+
+	mxEvent.addListener(this.window.div, 'keydown', function(evt)
+	{
+		var keyHandler = editorUi.keyHandler;
+
+		// Same shortcuts as in EditorUi.createKeyHandler: Ctrl+Z for undo,
+		// Ctrl+Shift+Z and Ctrl+Y for redo (Cmd on macOS)
+		if (!typing && !graph.isEditing() && keyHandler != null &&
+			keyHandler.isEnabled() && keyHandler.isControlDown(evt) &&
+			!mxEvent.isAltDown(evt) && (evt.keyCode == 90 ||
+			(evt.keyCode == 89 && !mxEvent.isShiftDown(evt))) &&
+			(editorUi.dialogs == null || editorUi.dialogs.length == 0))
+		{
+			var action = editorUi.actions.get((evt.keyCode == 90 &&
+				!mxEvent.isShiftDown(evt)) ? 'undo' : 'redo');
+
+			if (action.isEnabled())
+			{
+				action.funct();
+			}
+
+			mxEvent.consume(evt);
+		}
+	});
+
+	// Removes the listeners outside of the window in destroy, as they keep
+	// the editor alive (the window removes the listeners of its elements)
+	editorUi.installResizeHandler(this, true, function()
+	{
+		graph.getSelectionModel().removeListener(refreshColor);
+		graph.getModel().removeListener(refreshColor);
+		editorUi.removeListener(refreshColor);
+		mxEvent.removeListener(document, 'selectionchange', selectionChangeHandler);
+	});
 };
 
 /**
- * Updates the color window state for a new color property.
+ * Returns the default color value, which may be given as a function.
+ */
+ColorWindow.prototype.getDefaultColorValue = function()
+{
+	return (typeof this.currentDefaultColorValue === 'function') ?
+		this.currentDefaultColorValue() : this.currentDefaultColorValue;
+};
+
+/**
+ * Updates the color window state for a new color property. The default
+ * color value may be a function that returns it, eg. if it depends on the
+ * text selection.
  */
 ColorWindow.prototype.update = function(color, applyFn, title,
-	defaultColor, defaultColorValue, singleColorMode, getColorFn)
+	defaultColor, defaultColorValue, singleColorMode, getColorFn, allowInherit)
 {
+	// A color that is still pending applies to the color property of before,
+	// not to the new one (see ColorDialog.endLiveApply)
+	this.colorDialog.endLiveApply();
 	this.getColorFn = getColorFn || null;
 	this.currentDefaultColor = defaultColor;
 	this.currentDefaultColorValue = defaultColorValue;
 	this.currentSingleColorMode = singleColorMode;
+	this.currentAllowInherit = allowInherit;
+
+	// A new color property applies to the cells of its opener, which may
+	// disable the window again (see setDisabledReasonFn)
+	this.owner = null;
+	this.disabledReasonFn = null;
+	this.setDisabledReason(null);
 
 	this.window.setTitle(title);
-	this.colorDialog.setApplyFn(applyFn);
-	this.colorDialog.setColor(color, defaultColor, defaultColorValue, singleColorMode);
+
+	// Colors apply to nothing while the window is disabled
+	this.colorDialog.setApplyFn(mxUtils.bind(this, function()
+	{
+		if (this.disabledReason == null)
+		{
+			applyFn.apply(null, arguments);
+		}
+	}));
+
+	this.colorDialog.setColor(color, defaultColor, this.getDefaultColorValue(),
+		singleColorMode, allowInherit);
 	this.window.setVisible(true);
 	this.fitHeight();
 	this.colorDialog.init();
+};
+
+/**
+ * Sets the function that returns the reason why the colors of the window
+ * apply to nothing, eg. Nothing selected, or null if they apply, and the
+ * owner of the window (eg. the inline toolbar that opened it). The window
+ * then stays open while it returns a reason, with its controls disabled and
+ * the reason as a hint, and applies to the cells of the opener again once it
+ * returns null; it asks the function when the selection, the diagram or a
+ * style changes. update and closing the window reset both.
+ */
+ColorWindow.prototype.setDisabledReasonFn = function(fn, owner)
+{
+	this.disabledReasonFn = fn;
+	this.owner = owner;
+	this.updateDisabled();
+};
+
+/**
+ * Disables or enables the window for the reason that the function of
+ * setDisabledReasonFn returns.
+ */
+ColorWindow.prototype.updateDisabled = function()
+{
+	this.setDisabledReason((this.disabledReasonFn != null) ?
+		this.disabledReasonFn() : null);
+};
+
+/**
+ * Disables the controls of the window and shows the given reason as a hint
+ * above them, or enables them if the reason is null. Disabled controls stay
+ * where they are and keep the focus (aria-disabled and read-only, not
+ * disabled), the hint is a status that screen readers announce, and the
+ * title with its close button and Escape keep working.
+ */
+ColorWindow.prototype.setDisabledReason = function(reason)
+{
+	reason = (reason != null && reason != '') ? reason : null;
+
+	if (reason != this.disabledReason)
+	{
+		var container = this.colorDialog.container;
+		this.disabledReason = reason;
+
+		// A color that is still pending applies to nothing and is not added
+		// to the recent colors (see ColorDialog.endLiveApply)
+		if (reason != null)
+		{
+			this.colorDialog.endLiveApply(true);
+		}
+
+		if (this.disabledHint == null && reason != null)
+		{
+			this.disabledHint = document.createElement('div');
+			this.disabledHint.className = 'geColorWindowHint';
+			this.disabledHint.setAttribute('role', 'status');
+			container.insertBefore(this.disabledHint, container.firstChild);
+		}
+
+		if (this.disabledHint != null)
+		{
+			this.disabledHint.textContent = (reason != null) ? reason : '';
+			this.disabledHint.style.display = (reason != null) ? '' : 'none';
+		}
+
+		container.classList.toggle('geColorWindowDisabled', reason != null);
+		this.updateDisabledControls();
+
+		if (this.window.isVisible())
+		{
+			this.fitHeight();
+		}
+	}
+};
+
+/**
+ * Marks the controls of the window as disabled while it has a reason (see
+ * setDisabledReason) and restores them otherwise.
+ */
+ColorWindow.prototype.updateDisabledControls = function()
+{
+	var disabled = this.disabledReason != null;
+	var elts = this.colorDialog.container.querySelectorAll('input, button, select, ' +
+		'textarea, a[href], [tabindex], [role="button"], [data-ge-aria-disabled]');
+
+	for (var i = 0; i < elts.length; i++)
+	{
+		var elt = elts[i];
+		var marked = elt.hasAttribute('data-ge-aria-disabled');
+
+		if (disabled && !marked)
+		{
+			elt.setAttribute('data-ge-aria-disabled', elt.getAttribute('aria-disabled') || '');
+			elt.setAttribute('aria-disabled', 'true');
+
+			if (elt.nodeName == 'INPUT' && !elt.readOnly)
+			{
+				elt.setAttribute('data-ge-read-only', '1');
+				elt.readOnly = true;
+			}
+		}
+		else if (!disabled && marked)
+		{
+			var prev = elt.getAttribute('data-ge-aria-disabled');
+			elt.removeAttribute('data-ge-aria-disabled');
+
+			if (prev != '')
+			{
+				elt.setAttribute('aria-disabled', prev);
+			}
+			else
+			{
+				elt.removeAttribute('aria-disabled');
+			}
+
+			if (elt.getAttribute('data-ge-read-only') == '1')
+			{
+				elt.removeAttribute('data-ge-read-only');
+				elt.readOnly = false;
+			}
+		}
+	}
 };
 
 /**
@@ -1991,13 +2475,20 @@ var AboutDialog = function(editorUi)
 /**
  * Constructs a simple textarea dialog.
  */
-var SimpleTextareaDialog = function(editorUi, value, fn, buttonLabel, helpLink)
+var SimpleTextareaDialog = function(editorUi, value, fn, buttonLabel, helpLink, headerControl, applyKeepsOpen, previewFn)
 {
+	var initialValue = (value != null) ? value : '';
+	var applying = false;
+
 	var div = document.createElement('div');
 	div.style.display = 'flex';
 	div.style.flexDirection = 'column';
 	div.style.height = '100%';
 	div.style.boxSizing = 'border-box';
+	// the flex column never overflows (the textarea scrolls internally),
+	// so opt out of the .geDialog > :first-child scroll container — it
+	// clips the focus halo of the bottom-row controls
+	div.style.overflow = 'visible';
 
 	var textarea = document.createElement('textarea');
 	textarea.style.flex = '1';
@@ -2025,6 +2516,26 @@ var SimpleTextareaDialog = function(editorUi, value, fn, buttonLabel, helpLink)
 		buttons.appendChild(editorUi.createHelpIcon(helpLink));
 	}
 
+	// Optional caller-supplied control (e.g. a select) placed left of the
+	// action buttons, matching the type dropdown in ParseDialog.
+	if (headerControl != null)
+	{
+		buttons.appendChild(headerControl);
+	}
+
+	// Optional preview of the current text (wired by the caller), keeping
+	// the dialog open and the text unapplied.
+	if (previewFn != null)
+	{
+		var previewBtn = mxUtils.button(mxResources.get('preview'), function(evt)
+		{
+			previewFn(textarea.value, evt);
+		});
+
+		previewBtn.className = 'geBtn';
+		buttons.appendChild(previewBtn);
+	}
+
 	var cancelBtn = mxUtils.button(mxResources.get('cancel'), function()
 	{
 		editorUi.hideDialog();
@@ -2041,7 +2552,30 @@ var SimpleTextareaDialog = function(editorUi, value, fn, buttonLabel, helpLink)
 	var okBtn = mxUtils.button((buttonLabel != null) ?
 		buttonLabel : mxResources.get('apply'), function()
 	{
-		editorUi.hideDialog();
+		// applyKeepsOpen leaves the dialog open for an async fn that may
+		// fail (e.g. mermaid parsing) so the input isn't lost; the caller
+		// hides it via this.hide() once the apply succeeds, like the
+		// mermaid branch in ParseDialog.
+		if (applyKeepsOpen)
+		{
+			fn(textarea.value);
+
+			return;
+		}
+
+		// suppresses the unsaved-changes confirmation a caller may have
+		// wired into the dialog's onClose (see shouldConfirmClose)
+		applying = true;
+
+		try
+		{
+			editorUi.hideDialog();
+		}
+		finally
+		{
+			applying = false;
+		}
+
 		fn(textarea.value);
 	});
 
@@ -2066,6 +2600,36 @@ var SimpleTextareaDialog = function(editorUi, value, fn, buttonLabel, helpLink)
 	{
 		textarea.focus();
 		textarea.scrollTop = 0;
+	};
+
+	/**
+	 * True when closing now would lose the user's edits: the text differs
+	 * from the initial value and the close wasn't triggered by Apply.
+	 * Callers use this from the dialog's onClose to show an
+	 * "all changes will be lost" confirmation.
+	 */
+	this.shouldConfirmClose = function()
+	{
+		return !applying && textarea.value != initialValue;
+	};
+
+	/**
+	 * Hides the dialog with the unsaved-changes confirmation suppressed.
+	 * Used with applyKeepsOpen: the caller closes the dialog once its
+	 * async apply has succeeded.
+	 */
+	this.hide = function()
+	{
+		applying = true;
+
+		try
+		{
+			editorUi.hideDialog();
+		}
+		finally
+		{
+			applying = false;
+		}
 	};
 
 	div.appendChild(buttons);
@@ -2107,6 +2671,11 @@ var TextareaDialog = function(editorUi, title, url, fn, cancelFn, cancelTitle, w
 	div.appendChild(top);
 
 	var nameInput = document.createElement('textarea');
+
+	if (title != null && title.length > 0)
+	{
+		nameInput.setAttribute('aria-label', title.replace(/:\s*$/, ''));
+	}
 
 	if (noWrap)
 	{
@@ -2233,6 +2802,505 @@ var TextareaDialog = function(editorUi, title, url, fn, cancelFn, cancelTitle, w
 };
 
 /**
+ * Constructs a small WYSIWYG HTML editor dialog with a formatting
+ * toolbar and a source view. Used for tooltips and notes where plain
+ * HTML is the established format.
+ */
+var MarkupDialog = function(editorUi, title, value, fn, cancelFn, helpLink)
+{
+	var div = document.createElement('div');
+	div.style.display = 'flex';
+	div.style.flexDirection = 'column';
+	div.style.height = '100%';
+	div.style.boxSizing = 'border-box';
+
+	var hd = document.createElement('h3');
+	mxUtils.write(hd, title);
+	div.appendChild(hd);
+
+	// Formatting toolbar
+	var toolbar = document.createElement('div');
+	toolbar.className = 'geMarkupToolbar';
+	div.appendChild(toolbar);
+
+	// Source view, hidden behind the WYSIWYG area initially
+	var textarea = document.createElement('textarea');
+	textarea.setAttribute('spellcheck', 'false');
+	textarea.setAttribute('autocorrect', 'off');
+	textarea.setAttribute('autocomplete', 'off');
+	textarea.setAttribute('autocapitalize', 'off');
+	textarea.style.overflow = 'auto';
+	textarea.style.resize = 'none';
+	textarea.style.flex = '1';
+	textarea.style.minHeight = '0';
+	textarea.style.width = '100%';
+	textarea.style.boxSizing = 'border-box';
+	textarea.style.display = 'none';
+	mxUtils.write(textarea, value || '');
+	div.appendChild(textarea);
+
+	this.textarea = textarea;
+
+	// WYSIWYG editing area shares the note box content styles
+	Graph.installNoteBoxStyle();
+	var wysiwyg = document.createElement('div');
+	wysiwyg.className = 'geNoteBox geMarkupWysiwyg';
+	wysiwyg.setAttribute('contenteditable', 'true');
+	wysiwyg.setAttribute('spellcheck', 'false');
+	wysiwyg.style.flex = '1';
+	wysiwyg.style.minHeight = '0';
+	div.appendChild(wysiwyg);
+
+	var sourceVisible = false;
+
+	// Style elements apply to the whole document while editing
+	function sourceToWysiwyg()
+	{
+		wysiwyg.innerHTML = Graph.disableHtmlStyles(Graph.sanitizeHtml(
+			textarea.value), Graph.backupCssAttribute);
+	};
+
+	function wysiwygToSource()
+	{
+		return Graph.sanitizeHtml(Graph.getHtmlWithStyleElements(
+			wysiwyg, Graph.backupCssAttribute));
+	};
+
+	function getValue()
+	{
+		return (sourceVisible) ? textarea.value : wysiwygToSource();
+	};
+
+	sourceToWysiwyg();
+
+	// Pastes as plain text
+	mxEvent.addListener(wysiwyg, 'paste', function(evt)
+	{
+		if (evt.clipboardData != null)
+		{
+			var text = evt.clipboardData.getData('text/plain');
+			evt.preventDefault();
+
+			if (text != null && text.length > 0)
+			{
+				document.execCommand('insertText', false, text);
+			}
+		}
+	});
+
+	// Wraps the selection with the given markup or, in block mode, wraps
+	// the selected lines with prefix/suffix and the whole block with the
+	// given container markup
+	function applyFormat(prefix, suffix, block, containerStart, containerEnd)
+	{
+		var start = textarea.selectionStart;
+		var end = textarea.selectionEnd;
+		var text = textarea.value;
+		suffix = (suffix != null) ? suffix : '';
+
+		if (block)
+		{
+			// Expands the selection to whole lines
+			while (start > 0 && text.charAt(start - 1) != '\n')
+			{
+				start--;
+			}
+
+			while (end < text.length && text.charAt(end) != '\n')
+			{
+				end++;
+			}
+
+			var lines = text.substring(start, end).split('\n');
+
+			for (var i = 0; i < lines.length; i++)
+			{
+				lines[i] = prefix.replace('{1}', i + 1) + lines[i] + suffix;
+			}
+
+			var replaced = lines.join('\n');
+
+			if (containerStart != null)
+			{
+				replaced = containerStart + '\n' + replaced + '\n' + containerEnd;
+			}
+
+			textarea.value = text.substring(0, start) + replaced + text.substring(end);
+			textarea.selectionStart = start;
+			textarea.selectionEnd = start + replaced.length;
+		}
+		else
+		{
+			var selected = text.substring(start, end);
+			textarea.value = text.substring(0, start) + prefix + selected +
+				suffix + text.substring(end);
+
+			if (selected.length == 0)
+			{
+				textarea.selectionStart = start + prefix.length;
+				textarea.selectionEnd = textarea.selectionStart;
+			}
+			else
+			{
+				textarea.selectionStart = start;
+				textarea.selectionEnd = end + prefix.length + suffix.length;
+			}
+		}
+
+		textarea.focus();
+	};
+
+	// Returns the selection range if it is inside the WYSIWYG area
+	function getRange()
+	{
+		var sel = window.getSelection();
+
+		if (sel != null && sel.rangeCount > 0)
+		{
+			var range = sel.getRangeAt(0);
+
+			if (mxUtils.isAncestorNode(wysiwyg, range.commonAncestorContainer))
+			{
+				return range;
+			}
+		}
+
+		return null;
+	};
+
+	function execCmd(cmd, arg)
+	{
+		wysiwyg.focus();
+		document.execCommand(cmd, false, (arg != null) ? arg : null);
+	};
+
+	function wrapInline(tag)
+	{
+		var range = getRange();
+
+		if (range != null && !range.collapsed)
+		{
+			var node = document.createElement(tag);
+
+			try
+			{
+				range.surroundContents(node);
+			}
+			catch (e)
+			{
+				// Partial element selections cannot be surrounded
+				node.appendChild(range.extractContents());
+				range.insertNode(node);
+			}
+
+			var sel = window.getSelection();
+			sel.removeAllRanges();
+			range = document.createRange();
+			range.selectNodeContents(node);
+			sel.addRange(range);
+		}
+
+		wysiwyg.focus();
+	};
+
+	function insertLink()
+	{
+		var range = getRange();
+		range = (range != null) ? range.cloneRange() : null;
+
+		var dlg = new FilenameDialog(editorUi, 'https://',
+			mxResources.get('apply'), function(href)
+		{
+			if (href != null && href.length > 0 && href != 'https://')
+			{
+				wysiwyg.focus();
+
+				if (range != null)
+				{
+					var sel = window.getSelection();
+					sel.removeAllRanges();
+					sel.addRange(range);
+				}
+
+				if (range != null && !range.collapsed)
+				{
+					document.execCommand('createLink', false, href);
+				}
+				else
+				{
+					var temp = mxUtils.htmlEntities(href);
+					document.execCommand('insertHTML', false,
+						'<a href="' + temp + '">' + temp + '</a>');
+				}
+			}
+		}, mxResources.get('link'));
+
+		editorUi.showDialog(dlg.container, 340, 96, true, true);
+		dlg.init();
+	};
+
+	function addFormatButton(html, title, fn)
+	{
+		// Not a geButton as those are inverted in dark mode which would
+		// cancel out the light-dark colors of the button styles
+		var btn = document.createElement('a');
+		btn.className = 'geMarkupTbBtn';
+		btn.innerHTML = html;
+		btn.setAttribute('title', title);
+
+		// Keeps the focus and selection in the editing area
+		mxEvent.addListener(btn, 'mousedown', function(evt)
+		{
+			evt.preventDefault();
+		});
+
+		mxEvent.addListener(btn, 'click', function(evt)
+		{
+			fn();
+			evt.preventDefault();
+			mxEvent.consume(evt);
+		});
+
+		toolbar.appendChild(btn);
+
+		return btn;
+	};
+
+	addFormatButton('<b>B</b>', mxResources.get('bold'), function()
+	{
+		if (sourceVisible)
+		{
+			applyFormat('<b>', '</b>');
+		}
+		else
+		{
+			execCmd('bold');
+		}
+	});
+	addFormatButton('<i>I</i>', mxResources.get('italic'), function()
+	{
+		if (sourceVisible)
+		{
+			applyFormat('<i>', '</i>');
+		}
+		else
+		{
+			execCmd('italic');
+		}
+	});
+	addFormatButton('<s>S</s>', mxResources.get('strikethrough'), function()
+	{
+		if (sourceVisible)
+		{
+			applyFormat('<s>', '</s>');
+		}
+		else
+		{
+			execCmd('strikeThrough');
+		}
+	});
+	addFormatButton('&lt;/&gt;', mxResources.get('code'), function()
+	{
+		if (sourceVisible)
+		{
+			applyFormat('<code>', '</code>');
+		}
+		else
+		{
+			wrapInline('code');
+		}
+	});
+	addFormatButton('<u>a</u>', mxResources.get('link'), function()
+	{
+		if (sourceVisible)
+		{
+			var start = textarea.selectionStart;
+			var end = textarea.selectionEnd;
+			var selected = textarea.value.substring(start, end);
+			var label = (selected.length > 0) ? selected : mxResources.get('link');
+			var prefix = '<a href="';
+			var suffix = '">' + label + '</a>';
+			textarea.value = textarea.value.substring(0, start) + prefix +
+				'https://' + suffix + textarea.value.substring(end);
+			textarea.selectionStart = start + prefix.length;
+			textarea.selectionEnd = textarea.selectionStart + 8;
+			textarea.focus();
+		}
+		else
+		{
+			insertLink();
+		}
+	});
+	addFormatButton('H', mxResources.get('heading'), function()
+	{
+		if (sourceVisible)
+		{
+			applyFormat('<h1>', '</h1>', true);
+		}
+		else
+		{
+			var block = null;
+
+			try
+			{
+				block = String(document.queryCommandValue('formatBlock')).toLowerCase();
+			}
+			catch (e)
+			{
+				// ignored
+			}
+
+			execCmd('formatBlock', (block == 'h1') ? '<div>' : '<h1>');
+		}
+	});
+	addFormatButton('&bull;&ndash;', mxResources.get('bulletedList'), function()
+	{
+		if (sourceVisible)
+		{
+			applyFormat('<li>', '</li>', true, '<ul>', '</ul>');
+		}
+		else
+		{
+			execCmd('insertUnorderedList');
+		}
+	});
+	addFormatButton('1.', mxResources.get('numberedList'), function()
+	{
+		if (sourceVisible)
+		{
+			applyFormat('<li>', '</li>', true, '<ol>', '</ol>');
+		}
+		else
+		{
+			execCmd('insertOrderedList');
+		}
+	});
+
+	// Source view toggle on the right of the toolbar
+	var sourceBtn = document.createElement('a');
+	sourceBtn.className = 'geMarkupTbBtn geMarkupSourceBtn';
+	mxUtils.write(sourceBtn, mxResources.get('html'));
+
+	mxEvent.addListener(sourceBtn, 'click', function(evt)
+	{
+		if (!sourceVisible)
+		{
+			textarea.value = wysiwygToSource();
+			sourceBtn.classList.add('geActiveItem');
+		}
+		else
+		{
+			sourceToWysiwyg();
+			sourceBtn.classList.remove('geActiveItem');
+		}
+
+		sourceVisible = !sourceVisible;
+		textarea.style.display = (sourceVisible) ? '' : 'none';
+		wysiwyg.style.display = (sourceVisible) ? 'none' : '';
+		((sourceVisible) ? textarea : wysiwyg).focus();
+
+		evt.preventDefault();
+		mxEvent.consume(evt);
+	});
+
+	toolbar.appendChild(sourceBtn);
+
+	this.init = function()
+	{
+		try
+		{
+			// Semantic tags instead of styled spans for editing commands
+			document.execCommand('styleWithCSS', false, false);
+		}
+		catch (e)
+		{
+			// ignored
+		}
+
+		wysiwyg.focus();
+	};
+
+	var buttons = document.createElement('div');
+	buttons.style.display = 'flex';
+	buttons.style.whiteSpace = 'nowrap';
+	buttons.style.alignItems = 'center';
+	buttons.style.justifyContent = 'end';
+	buttons.style.marginTop = '14px';
+	buttons.style.flexShrink = '0';
+
+	if (helpLink != null && !editorUi.isOffline())
+	{
+		buttons.appendChild(editorUi.createHelpIcon(helpLink));
+	}
+
+	var cancelBtn = mxUtils.button(mxResources.get('cancel'), function()
+	{
+		editorUi.hideDialog();
+
+		if (cancelFn != null)
+		{
+			cancelFn();
+		}
+	});
+
+	cancelBtn.setAttribute('title', 'Escape');
+	cancelBtn.className = 'geBtn';
+
+	if (editorUi.editor.cancelFirst)
+	{
+		buttons.appendChild(cancelBtn);
+	}
+
+	var applyBtn = mxUtils.button(mxResources.get('apply'), function()
+	{
+		var newValue = getValue();
+		editorUi.hideDialog();
+		fn(newValue);
+	});
+
+	applyBtn.setAttribute('title', 'Ctrl+Enter');
+	applyBtn.className = 'geBtn gePrimaryBtn';
+	buttons.appendChild(applyBtn);
+
+	function keyHandler(e)
+	{
+		if (e.keyCode == 13 && mxEvent.isControlDown(e))
+		{
+			e.preventDefault();
+			applyBtn.click();
+		}
+	};
+
+	mxEvent.addListener(textarea, 'keydown', keyHandler);
+	mxEvent.addListener(wysiwyg, 'keydown', keyHandler);
+
+	if (!editorUi.editor.cancelFirst)
+	{
+		buttons.appendChild(cancelBtn);
+	}
+
+	div.appendChild(buttons);
+
+	// The parts of the dialog for layouts that rearrange them (the Form
+	// template of the app, see installFormLayout)
+	this.controls = {title: hd, toolbar: toolbar, textarea: textarea, wysiwyg: wysiwyg,
+		source: sourceBtn, buttons: buttons, apply: applyBtn};
+	this.container = div;
+
+	/**
+	 * Returns the value of Apply: the sanitized HTML of the formatted text or
+	 * the HTML of the source as typed.
+	 */
+	this.getValue = getValue;
+
+	// Hook for the layout of the dialog in the look of the app
+	if (typeof editorUi.installFormLayout === 'function')
+	{
+		editorUi.installFormLayout(this, 'markup');
+	}
+};
+
+/**
  * Constructs a new edit file dialog.
  */
 var EditDiagramDialog = function(editorUi)
@@ -2245,7 +3313,6 @@ var EditDiagramDialog = function(editorUi)
 
 	var hd = document.createElement('h3');
 	mxUtils.write(hd, mxResources.get('editDiagram'));
-	hd.style.cssText = 'width:100%;text-align:center;margin-top:0px;margin-bottom:10px;flex-shrink:0';
 	div.appendChild(hd);
 
 	var textarea = document.createElement('textarea');
@@ -2278,21 +3345,25 @@ var EditDiagramDialog = function(editorUi)
 			evt.stopPropagation();
 			evt.preventDefault();
 
-			if (evt.dataTransfer.files.length > 0)
+			// Drop events created by scripts may have no dataTransfer and no data
+			if (evt.dataTransfer != null)
 			{
-				var file = evt.dataTransfer.files[0];
-				var reader = new FileReader();
-
-				reader.onload = function(e)
+				if (evt.dataTransfer.files.length > 0)
 				{
-					textarea.value = e.target.result;
-				};
+					var file = evt.dataTransfer.files[0];
+					var reader = new FileReader();
 
-				reader.readAsText(file);
-			}
-			else
-			{
-				textarea.value = editorUi.extractGraphModelFromEvent(evt);
+					reader.onload = function(e)
+					{
+						textarea.value = e.target.result;
+					};
+
+					reader.readAsText(file);
+				}
+				else
+				{
+					textarea.value = editorUi.extractGraphModelFromEvent(evt);
+				}
 			}
 		};
 
@@ -2327,6 +3398,7 @@ var EditDiagramDialog = function(editorUi)
 		editorUi.hideDialog();
 	});
 
+	cancelBtn.setAttribute('title', 'Escape');
 	cancelBtn.className = 'geBtn';
 
 	if (editorUi.editor.cancelFirst)
@@ -2347,10 +3419,15 @@ var EditDiagramDialog = function(editorUi)
 	mxUtils.write(placeholderOption, mxResources.get('select') + '...');
 	select.appendChild(placeholderOption);
 
-	var copyOption = document.createElement('option');
-	copyOption.setAttribute('value', 'copy');
-	mxUtils.write(copyOption, mxResources.get('copyDiagramToClipboard'));
-	select.appendChild(copyOption);
+	// The clipboard API is missing in insecure contexts, eg. embeds in pages
+	// served over http
+	if (navigator.clipboard != null && navigator.clipboard.writeText != null)
+	{
+		var copyOption = document.createElement('option');
+		copyOption.setAttribute('value', 'copy');
+		mxUtils.write(copyOption, mxResources.get('copyDiagramToClipboard'));
+		select.appendChild(copyOption);
+	}
 
 	var newOption = document.createElement('option');
 	newOption.setAttribute('value', 'new');
@@ -2450,15 +3527,12 @@ var EditDiagramDialog = function(editorUi)
 				}
 				else
 				{
-					if (node.nodeName == 'mxfile')
-					{
-						editorUi.editor.setGraphXml(node);
-					}
-					else
-					{
-						editorUi.updateDiagramData(snapshot, node);
-					}
-
+					// Whole files and other wrappers are unwrapped in
+					// updateDiagramData: replacing the model directly
+					// leaves the page pointing at its old root, and
+					// realtime files flush and save the pages, so the
+					// change is lost there (jgraph/drawio#5795)
+					editorUi.updateDiagramData(snapshot, node);
 					editorUi.hideDialog();
 				}
 			}
@@ -2472,8 +3546,17 @@ var EditDiagramDialog = function(editorUi)
 				editorUi.handleError(error);
 			}
 		});
+		applyBtn.setAttribute('title', 'Ctrl+Enter');
 		applyBtn.className = 'geBtn gePrimaryBtn';
 		buttons.appendChild(applyBtn);
+
+		mxEvent.addListener(textarea, 'keydown', function(e)
+		{
+			if (e.keyCode == 13 && mxEvent.isControlDown(e))
+			{
+				applyBtn.click();
+			}
+		});
 	}
 
 	if (!editorUi.editor.cancelFirst)
@@ -2493,7 +3576,7 @@ EditDiagramDialog.showNewWindowOption = true;
 /**
  * URL for the user-facing documentation of this dialog.
  */
-EditDiagramDialog.helpLink = 'https://github.com/jgraph/drawio/discussions/5592';
+EditDiagramDialog.helpLink = 'https://www.drawio.com/docs/manual/advanced/diagram-source-edit/';
 
 /**
  * Constructs a new export dialog.
@@ -2932,6 +4015,11 @@ var ExportDialog = function(editorUi)
 
 	container.appendChild(btnRow);
 	this.container = container;
+
+	// Hook for the layout of the dialog in other looks
+	this.controls = {name: nameInput, format: imageFormatSelect, zoom: zoomInput,
+		width: widthInput, height: heightInput, dpi: dpiSelect, customDpi: customDpi,
+		transparent: transparentCheckbox, grid: gridCheckbox, border: borderInput};
 };
 
 /**
@@ -3026,7 +4114,7 @@ ExportDialog.saveLocalFile = function(editorUi, data, filename, format)
 	else
 	{
 		mxUtils.alert(mxResources.get('drawingTooLarge'));
-		mxUtils.popup(xml);
+		mxUtils.popup(data);
 	}
 };
 
@@ -3041,16 +4129,35 @@ var EditDataDialog = function(ui, cell, optionalGraph)
 	container.style.height = '100%';
 	var graph = optionalGraph || ui.editor.graph;
 
-	var value = graph.getModel().getValue(cell);
+	// Names the dialog for screen readers as it has no title
+	container.setAttribute('aria-label', mxResources.get('editData'));
 
-	// Converts the value to an XML node
-	if (!mxUtils.isNode(value))
+	// Accepts an array of cells for editing the data of multiple
+	// cells at once, using the first cell as the reference cell
+	var cells = (cell instanceof Array) ? cell : [cell];
+	cell = cells[0];
+	var multi = cells.length > 1;
+
+	// Resolves the value of each cell as an XML node
+	var values = [];
+
+	for (var i = 0; i < cells.length; i++)
 	{
-		var doc = mxUtils.createXmlDocument();
-		var obj = doc.createElement('object');
-		obj.setAttribute('label', value || '');
-		value = obj;
+		var cellValue = graph.getModel().getValue(cells[i]);
+
+		// Converts the value to an XML node
+		if (!mxUtils.isNode(cellValue))
+		{
+			var doc = mxUtils.createXmlDocument();
+			var obj = doc.createElement('object');
+			obj.setAttribute('label', cellValue || '');
+			cellValue = obj;
+		}
+
+		values.push(cellValue);
 	}
+
+	var value = values[0];
 
 	var meta = {};
 
@@ -3072,13 +4179,26 @@ var EditDataDialog = function(ui, cell, optionalGraph)
 	var names = [];
 	var texts = [];
 	var rows = [];
+	var mixed = [];
+	var placeholdersTouched = false;
 	var count = 0;
 
-	var id = (EditDataDialog.getDisplayIdForCell != null) ?
+	var id = (!multi && EditDataDialog.getDisplayIdForCell != null) ?
 		EditDataDialog.getDisplayIdForCell(ui, cell, optionalGraph) : null;
 
 	// Properties container for dynamic rows
 	var propertiesContainer = document.createElement('div');
+	var propsSection = null;
+
+	// Hides the properties section while it has no rows so that
+	// no empty section box is shown for cells without properties
+	var updatePropsSection = function()
+	{
+		if (propsSection != null)
+		{
+			propsSection.style.display = (propertiesContainer.firstChild != null) ? '' : 'none';
+		}
+	};
 
 	var addRemoveButton = function(row, name)
 	{
@@ -3089,7 +4209,6 @@ var EditDataDialog = function(ui, cell, optionalGraph)
 
 		removeAttr.className = 'geButton';
 		removeAttr.setAttribute('title', mxResources.get('delete'));
-		removeAttr.style.marginLeft = '8px';
 		removeAttr.style.cursor = 'pointer';
 		removeAttr.style.flexShrink = '0';
 		removeAttr.appendChild(img);
@@ -3105,6 +4224,7 @@ var EditDataDialog = function(ui, cell, optionalGraph)
 						texts[j] = null;
 						rows[j] = null;
 						row.parentNode.removeChild(row);
+						updatePropsSection();
 
 						break;
 					}
@@ -3116,7 +4236,7 @@ var EditDataDialog = function(ui, cell, optionalGraph)
 		row.appendChild(removeAttr);
 	};
 
-	var addTextArea = function(index, name, value)
+	var addTextArea = function(index, name, value, isMixed)
 	{
 		names[index] = name;
 
@@ -3134,6 +4254,16 @@ var EditDataDialog = function(ui, cell, optionalGraph)
 		textarea.setAttribute('rows', (value.indexOf('\n') > 0) ? '3' : '2');
 		textarea.value = value;
 		textarea.style.resize = 'vertical';
+
+		// Empty fields for differing values are only applied
+		// to the cells if a value is entered by the user
+		if (isMixed)
+		{
+			mixed[index] = true;
+			textarea.setAttribute('placeholder',
+				mxResources.get('multipleValues'));
+		}
+
 		row.appendChild(textarea);
 
 		texts[index] = textarea;
@@ -3152,13 +4282,52 @@ var EditDataDialog = function(ui, cell, optionalGraph)
 	var isLayer = graph.getModel().getParent(cell) == graph.getModel().getRoot();
 	var style = graph.getCellStyle(cell);
 
-	for (var i = 0; i < attrs.length; i++)
+	if (multi)
 	{
-		if ((attrs[i].nodeName != 'label' || style['metaEdit'] == '1' ||
-			Graph.translateDiagram || isLayer) &&
-			attrs[i].nodeName != 'placeholders')
+		// Shows the union of the attribute names of all cells with
+		// the value shown if it is the same for all cells and an
+		// empty field with a placeholder for differing values
+		var seen = {};
+
+		for (var i = 0; i < values.length; i++)
 		{
-			temp.push({name: attrs[i].nodeName, value: attrs[i].nodeValue});
+			var attrs2 = values[i].attributes;
+
+			for (var j = 0; j < attrs2.length; j++)
+			{
+				var name = attrs2[j].nodeName;
+
+				if (name != 'label' && name != 'placeholders' &&
+					!seen['$' + name])
+				{
+					seen['$' + name] = true;
+					var common = attrs2[j].nodeValue;
+
+					for (var k = 0; k < values.length && common != null; k++)
+					{
+						if (values[k].getAttribute(name) != common)
+						{
+							common = null;
+						}
+					}
+
+					temp.push({name: name, value: (common != null) ?
+						common : '', mixed: common == null});
+				}
+			}
+		}
+	}
+	else
+	{
+		for (var i = 0; i < attrs.length; i++)
+		{
+			if ((attrs[i].nodeName != 'label' || style['metaEdit'] == '1' ||
+				Graph.translateDiagram || isLayer) &&
+				attrs[i].nodeName != 'placeholders' &&
+				!Graph.isDataSourceBaseAttribute(attrs[i].nodeName))
+			{
+				temp.push({name: attrs[i].nodeName, value: attrs[i].nodeValue});
+			}
 		}
 	}
 
@@ -3202,10 +4371,9 @@ var EditDataDialog = function(ui, cell, optionalGraph)
 		idRow.appendChild(idLabel);
 
 		var idText = document.createElement('span');
-		idText.style.fontSize = '12px';
 		idText.style.cursor = 'pointer';
-		idText.style.opacity = '0.6';
-		idText.setAttribute('title', mxResources.get('doubleClickToEdit'));
+		idText.setAttribute('title', mxResources.get('doubleClickToEdit',
+			null, 'Double-click to edit'));
 		mxUtils.write(idText, id);
 		idRow.appendChild(idText);
 
@@ -3224,16 +4392,9 @@ var EditDataDialog = function(ui, cell, optionalGraph)
 						{
 							if (ui.getPageById(value) == null)
 							{
-								var index = ui.getPageIndex(page);
-
-								if (index >= 0)
-								{
-									ui.removePage(page);
-									page.node.setAttribute('id', value);
-									id = value;
-									idText.innerHTML = mxUtils.htmlEntities(value);
-									ui.insertPage(page, index);
-								}
+								ui.setPageId(page, value);
+								id = value;
+								idText.innerHTML = mxUtils.htmlEntities(value);
 							}
 							else
 							{
@@ -3246,11 +4407,10 @@ var EditDataDialog = function(ui, cell, optionalGraph)
 					{
 						if (graph.getModel().getCell(value) == null)
 						{
-							graph.getModel().cellRemoved(cell);
-							cell.setId(value);
+							graph.getModel().execute(new ChangeCellId(
+								graph.getModel(), cell, value));
 							id = value;
 							idText.innerHTML = mxUtils.htmlEntities(value);
-							graph.getModel().cellAdded(cell);
 						}
 						else
 						{
@@ -3269,18 +4429,19 @@ var EditDataDialog = function(ui, cell, optionalGraph)
 
 	for (var i = 0; i < temp.length; i++)
 	{
-		addTextArea(count, temp[i].name, temp[i].value);
+		addTextArea(count, temp[i].name, temp[i].value, temp[i].mixed);
 		count++;
 	}
 
 	// --- Properties section ---
-	var propsSection = document.createElement('div');
+	propsSection = document.createElement('div');
 	propsSection.className = 'geDialogSection';
 	propsSection.style.flex = '1';
 	propsSection.style.minHeight = '0';
 	propsSection.style.overflowY = 'auto';
 	propsSection.appendChild(propertiesContainer);
 	container.appendChild(propsSection);
+	updatePropsSection();
 
 	// --- Add Property section ---
 	var addSection = document.createElement('div');
@@ -3298,9 +4459,8 @@ var EditDataDialog = function(ui, cell, optionalGraph)
 	{
 		var name = nameInput.value;
 
-		// Avoid ':' in attribute names which seems to be valid in Chrome
-		if (name.length > 0 && name != 'label' && name != 'id' &&
-			name != 'placeholders' && name.indexOf(':') < 0 &&
+		// Avoids reserved names and ':' in attribute names which seems to be valid in Chrome
+		if (name.length > 0 && !Graph.isReservedDataName(name) &&
 			EditDataDialog.isValidAttributeName(name))
 		{
 			try
@@ -3322,10 +4482,12 @@ var EditDataDialog = function(ui, cell, optionalGraph)
 						names.splice(idx, 1);
 						texts.splice(idx, 1);
 						rows.splice(idx, 1);
+						mixed.splice(idx, 1);
 					}
 
 					var newIndex = names.length;
 					addTextArea(newIndex, name, '');
+					updatePropsSection();
 					texts[newIndex].focus();
 					propsSection.scrollTop = propsSection.scrollHeight;
 				}
@@ -3335,20 +4497,26 @@ var EditDataDialog = function(ui, cell, optionalGraph)
 			}
 			catch (e)
 			{
-				mxUtils.alert(e);
+				ui.handleError(e);
 			}
 		}
 		else
 		{
-			mxUtils.alert(mxResources.get('invalidName'));
+			// Lists the reserved names if a reserved name was entered
+			ui.showError(mxResources.get('error'), mxResources.get('invalidName') +
+				((Graph.isReservedDataName(name)) ? ' (' +
+				Graph.reservedDataNames.join(', ') + ', :)' : ''),
+				mxResources.get('ok'));
 		}
 	});
 
 	addBtn.setAttribute('title', mxResources.get('addProperty'));
 	addBtn.setAttribute('disabled', 'disabled');
 	addBtn.style.flexShrink = '0';
-	addBtn.style.marginLeft = '8px';
 	addBtn.className = 'geBtn';
+
+	// The row's column-gap owns the spacing
+	addBtn.style.marginLeft = '0';
 	addRow.appendChild(addBtn);
 
 	addSection.appendChild(addRow);
@@ -3391,22 +4559,32 @@ var EditDataDialog = function(ui, cell, optionalGraph)
 		var input = document.createElement('input');
 		input.setAttribute('type', 'checkbox');
 
-		if (value.getAttribute('placeholders') == '1')
+		var placeholdersCount = 0;
+
+		for (var i = 0; i < values.length; i++)
+		{
+			if (values[i].getAttribute('placeholders') == '1')
+			{
+				placeholdersCount++;
+			}
+		}
+
+		if (placeholdersCount == values.length)
 		{
 			input.setAttribute('checked', 'checked');
 			input.defaultChecked = true;
 		}
+		else if (placeholdersCount > 0)
+		{
+			input.indeterminate = true;
+		}
 
+		// Applied to the cells on apply only if toggled, as the values
+		// are the values of the cells in the model
 		mxEvent.addListener(input, 'click', function()
 		{
-			if (value.getAttribute('placeholders') == '1')
-			{
-				value.removeAttribute('placeholders');
-			}
-			else
-			{
-				value.setAttribute('placeholders', '1');
-			}
+			placeholdersTouched = true;
+			input.indeterminate = false;
 		});
 
 		checkRow.appendChild(input);
@@ -3435,16 +4613,7 @@ var EditDataDialog = function(ui, cell, optionalGraph)
 
 	var exportBtn = mxUtils.button(mxResources.get('export'), mxUtils.bind(this, function(evt)
 	{
-		var result = graph.getDataForCells([cell], true);
-
-		var dlg = new EmbedDialog(ui, JSON.stringify(result, null, 2), null, null, function()
-		{
-			console.log(result);
-			ui.alert('Written to Console (Dev Tools)');
-		}, mxResources.get('export'), null, 'Console', 'data.json');
-		ui.showDialog(dlg.container, 450, 270, true, true, null,
-			false, null, new mxRectangle(0, 0, 400, 250));
-		dlg.init();
+		ui.showDataExport(JSON.stringify(graph.getDataForCells(cells, true), null, 2), 'data.json');
 	}));
 
 	exportBtn.setAttribute('title', mxResources.get('export'));
@@ -3455,37 +4624,63 @@ var EditDataDialog = function(ui, cell, optionalGraph)
 		try
 		{
 			ui.hideDialog.apply(ui, arguments);
+			graph.getModel().beginUpdate();
 
-			// Clones and updates the value
-			value = value.cloneNode(true);
-			var removeLabel = false;
-
-			for (var i = 0; i < names.length; i++)
+			try
 			{
-				if (texts[i] == null)
+				for (var i = 0; i < cells.length; i++)
 				{
-					value.removeAttribute(names[i]);
-				}
-				else
-				{
-					value.setAttribute(names[i], texts[i].value);
-					removeLabel = removeLabel || (names[i] == 'placeholder' &&
-						value.getAttribute('placeholders') == '1');
+					// Clones and updates the value
+					var newValue = values[i].cloneNode(true);
+
+					// Applies the placeholders checkbox to all cells
+					// only if it was toggled by the user
+					if (placeholdersTouched)
+					{
+						if (input.checked)
+						{
+							newValue.setAttribute('placeholders', '1');
+						}
+						else
+						{
+							newValue.removeAttribute('placeholders');
+						}
+					}
+
+					var removeLabel = false;
+
+					for (var j = 0; j < names.length; j++)
+					{
+						if (texts[j] == null)
+						{
+							newValue.removeAttribute(names[j]);
+						}
+						else if (!mixed[j] || texts[j].value != '')
+						{
+							newValue.setAttribute(names[j], texts[j].value);
+							removeLabel = removeLabel || (names[j] == 'placeholder' &&
+								newValue.getAttribute('placeholders') == '1');
+						}
+					}
+
+					// Removes label if placeholder is assigned
+					if (removeLabel)
+					{
+						newValue.removeAttribute('label');
+					}
+
+					// Updates the value of the cell (undoable)
+					graph.getModel().setValue(cells[i], newValue);
 				}
 			}
-
-			// Removes label if placeholder is assigned
-			if (removeLabel)
+			finally
 			{
-				value.removeAttribute('label');
+				graph.getModel().endUpdate();
 			}
-
-			// Updates the value of the cell (undoable)
-			graph.getModel().setValue(cell, value);
 		}
 		catch (e)
 		{
-			mxUtils.alert(e);
+			ui.handleError(e);
 		}
 	});
 
@@ -3495,6 +4690,9 @@ var EditDataDialog = function(ui, cell, optionalGraph)
 	var btnRow = document.createElement('div');
 	btnRow.style.textAlign = 'right';
 	btnRow.style.paddingTop = '16px';
+
+	// Keeps the buttons at the bottom if the properties section is hidden
+	btnRow.style.marginTop = 'auto';
 
 	if (ui.editor.cancelFirst)
 	{
@@ -3532,23 +4730,32 @@ var EditDataDialog = function(ui, cell, optionalGraph)
 		}
 	};
 
+	// The parts of the dialog for layouts that rearrange them (the Form
+	// template of the app, see installFormLayout)
+	this.controls = {cells: cells, graph: graph, id: idText, idSection: idSection,
+		propsSection: propsSection, properties: propertiesContainer, addSection: addSection,
+		nameInput: nameInput, addButton: addBtn, optSection: optSection, placeholders: input,
+		buttons: btnRow, exportButton: exportBtn, applyButton: applyBtn};
 	this.container = container;
+
+	// Hook for the layout of the dialog in the look of the app
+	if (typeof ui.installFormLayout === 'function')
+	{
+		ui.installFormLayout(this, 'editData');
+	}
 };
 
 /**
- * Characters allowed as the first character of an XML attribute name
- * (NameStartChar in the XML Name production, restricted to the BMP).
- * See https://www.w3.org/TR/xml/#NT-Name.
+ * Characters allowed as the first character of a data property name. See
+ * Graph.xmlNameStartChars: letters that every browser's XML parser accepts,
+ * without colons, which would be undeclared namespace prefixes.
  */
-EditDataDialog.nameStartChar = ':A-Z_a-z' +
-	'\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF' +
-	'\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD';
+EditDataDialog.nameStartChar = Graph.xmlNameStartChars;
 
 /**
- * Characters allowed in an XML attribute name after the first character
- * (NameChar in the XML Name production, restricted to the BMP).
+ * Characters allowed in a data property name after the first character.
  */
-EditDataDialog.nameChar = '-.0-9\\u00B7\\u0300-\\u036F\\u203F-\\u2040' + EditDataDialog.nameStartChar;
+EditDataDialog.nameChar = Graph.xmlNameChars;
 
 /**
  * Matches a valid XML attribute name. Browsers' setAttribute does not reliably
@@ -3588,11 +4795,18 @@ EditDataDialog.getDisplayIdForCell = function(ui, cell)
 EditDataDialog.placeholderHelpLink = null;
 
 /**
- * Constructs a new link dialog.
+ * Constructs a new link dialog. mixed is an optional object whose link and
+ * linkTarget flags mark values that differ between the cells being edited.
+ * A mixed link shows an empty field and stays unchanged if the result is
+ * empty and the user neither typed into the field nor reset it. fn is then
+ * called with an object as its fourth argument whose link and linkTarget
+ * flags mark the mixed values the user left unchanged, so the caller keeps
+ * each cell's own value.
  */
-var LinkDialog = function(editorUi, initialValue, btnLabel, fn)
+var LinkDialog = function(editorUi, initialValue, btnLabel, fn, mixed)
 {
 	var div = document.createElement('div');
+	div.style.paddingBottom = '10px';
 	mxUtils.write(div, mxResources.get('editLink') + ':');
 	
 	var inner = document.createElement('div');
@@ -3604,9 +4818,13 @@ var LinkDialog = function(editorUi, initialValue, btnLabel, fn)
 	inner.style.cursor = 'default';
 	inner.style.paddingRight = '20px';
 	
+	var mixedLink = mixed != null && mixed.link == true;
+	var linkEdited = false;
+
 	var linkInput = document.createElement('input');
 	linkInput.setAttribute('value', initialValue);
-	linkInput.setAttribute('placeholder', 'http://www.example.com/');
+	linkInput.setAttribute('placeholder', (mixedLink) ?
+		mxResources.get('multipleValues') : 'http://www.example.com/');
 	linkInput.setAttribute('type', 'text');
 	linkInput.style.marginTop = '6px';
 	linkInput.style.width = '400px';
@@ -3634,7 +4852,21 @@ var LinkDialog = function(editorUi, initialValue, btnLabel, fn)
 	{
 		linkInput.value = '';
 		linkInput.focus();
+		linkEdited = true;
 	});
+
+	mxEvent.addListener(linkInput, 'input', function()
+	{
+		linkEdited = true;
+	});
+
+	// There is no target option in this dialog, so a mixed target
+	// is always unchanged
+	var getUnchanged = function()
+	{
+		return {link: mixedLink && !linkEdited && linkInput.value == '',
+			linkTarget: mixed != null && mixed.linkTarget == true};
+	};
 	
 	inner.appendChild(linkInput);
 	inner.appendChild(cross);
@@ -3655,7 +4887,7 @@ var LinkDialog = function(editorUi, initialValue, btnLabel, fn)
 	};
 	
 	var btns = document.createElement('div');
-	btns.style.marginTop = '18px';
+	btns.style.marginTop = '34px';
 	btns.style.textAlign = 'right';
 
 	mxEvent.addListener(linkInput, 'keypress', function(e)
@@ -3663,7 +4895,7 @@ var LinkDialog = function(editorUi, initialValue, btnLabel, fn)
 		if (e.keyCode == 13)
 		{
 			editorUi.hideDialog();
-			fn(linkInput.value);
+			fn(linkInput.value, null, null, getUnchanged());
 		}
 	});
 
@@ -3681,7 +4913,7 @@ var LinkDialog = function(editorUi, initialValue, btnLabel, fn)
 	var mainBtn = mxUtils.button(btnLabel, function()
 	{
 		editorUi.hideDialog();
-		fn(linkInput.value);
+		fn(linkInput.value, null, null, getUnchanged());
 	});
 	mainBtn.className = 'geBtn gePrimaryBtn';
 	btns.appendChild(mainBtn);
@@ -3747,7 +4979,7 @@ var OutlineWindow = function(editorUi, x, y, w, h)
 
 	outline.init(div);
 	
-	mxEvent.addMouseWheelListener(function(evt, up)
+	mxEvent.addMouseWheelListener(function(evt, up, force, cx, cy, pinch)
 	{
 		var outlineWheel = false;
 		var source = mxEvent.getSource(evt);
@@ -3766,18 +4998,601 @@ var OutlineWindow = function(editorUi, x, y, w, h)
 		if (outlineWheel)
 		{
 			var factor = graph.zoomFactor;
+			var smooth = false;
 
 			// Slower zoom for pinch gesture on trackpad
 			if (evt.deltaY != null && Math.round(evt.deltaY) != evt.deltaY)
 			{
 				factor = 1 + (Math.abs(evt.deltaY) / 20) * (factor - 1);
+				smooth = true;
+			}
+			// Pinch gesture on touch screens zooms by the change of the
+			// distance between the fingers
+			else if (pinch != null)
+			{
+				factor = (pinch > 1) ? pinch : 1 / pinch;
+				smooth = true;
 			}
 
-			graph.lazyZoom(up, null, null, factor);
+			graph.lazyZoom(up, null, null, factor, smooth, true);
 			mxEvent.consume(evt);
 		}
 	});
 };
+
+/**
+ * Window with the cells of the current page as a tree for screen readers and
+ * the keyboard, each with its description (see Graph.getCellDescription):
+ * the layers if there are more than one, the shapes in their containers and
+ * the connectors under the shape they start from. The selection follows the
+ * focus, Shift adds to the selection, Enter and Escape go back to the
+ * diagram. Only maxItems items are created, the others with Show More.
+ */
+var TextOutlineWindow = function(editorUi, x, y, w, h)
+{
+	var graph = editorUi.editor.graph;
+	var model = graph.getModel();
+	var maxItems = TextOutlineWindow.maxItems;
+	var collapsed = Object.create(null);
+	var items = Object.create(null);
+	var selected = [];
+	var entry = null;
+	var thread = null;
+	var dirty = true;
+	var search = '';
+	var searchTime = 0;
+
+	var div = document.createElement('div');
+	div.className = 'geTextOutline';
+
+	var tree = document.createElement('ul');
+	tree.setAttribute('role', 'tree');
+	tree.setAttribute('aria-label', mxResources.get('textOutline'));
+	tree.setAttribute('aria-multiselectable', 'true');
+	tree.setAttribute('tabindex', '-1');
+	div.appendChild(tree);
+
+	// Goes on with the first new item
+	var moreButton = mxUtils.button(mxResources.get('showMore'), function()
+	{
+		var count = getVisibleItems().length;
+		maxItems += TextOutlineWindow.maxItems;
+		refresh();
+
+		var next = getVisibleItems()[count];
+
+		if (next != null)
+		{
+			setEntry(next);
+			next.focus();
+		}
+	});
+	moreButton.className = 'geBtn';
+	div.appendChild(moreButton);
+
+	var empty = document.createElement('div');
+	empty.className = 'geTextOutlineEmpty';
+	mxUtils.write(empty, mxResources.get('noShapes'));
+	div.appendChild(empty);
+
+	this.window = new mxWindow(mxResources.get('textOutline'), div, x, y, w, h, true, true);
+	this.window.minimumSize = new mxRectangle(0, 0, 180, 120);
+	this.window.destroyOnClose = false;
+	this.window.setMaximizable(false);
+	this.window.setResizable(true);
+	this.window.setClosable(true);
+
+	// Returns the item of the given element
+	var getItem = function(elt)
+	{
+		while (elt != null && elt != tree)
+		{
+			if (elt.nodeType == mxConstants.NODETYPE_ELEMENT &&
+				elt.getAttribute('role') == 'treeitem')
+			{
+				return elt;
+			}
+
+			elt = elt.parentNode;
+		}
+
+		return null;
+	};
+
+	// Returns the items that are not in collapsed groups in their order
+	var getVisibleItems = function()
+	{
+		var result = [];
+
+		var visit = function(ul)
+		{
+			for (var li = ul.firstChild; li != null; li = li.nextSibling)
+			{
+				result.push(li);
+
+				if (li.getAttribute('aria-expanded') == 'true')
+				{
+					visit(li.lastChild);
+				}
+			}
+		};
+
+		visit(tree);
+
+		return result;
+	};
+
+	// Makes the given item the tab stop of the tree
+	var setEntry = function(li)
+	{
+		if (entry != null)
+		{
+			entry.setAttribute('tabindex', '-1');
+		}
+
+		entry = li;
+
+		if (entry != null)
+		{
+			entry.setAttribute('tabindex', '0');
+		}
+	};
+
+	// The group of the item is the last child
+	var setExpanded = function(li, expanded)
+	{
+		if (li.getAttribute('aria-expanded') != null)
+		{
+			li.setAttribute('aria-expanded', (expanded) ? 'true' : 'false');
+			li.lastChild.style.display = (expanded) ? '' : 'none';
+			collapsed[li.cell.id] = !expanded;
+		}
+	};
+
+	var toggleExpanded = function(li)
+	{
+		setExpanded(li, li.getAttribute('aria-expanded') == 'false');
+	};
+
+	// Layers have no selection
+	var selectItem = function(li, add)
+	{
+		setEntry(li);
+		li.focus();
+
+		if (!model.isLayer(li.cell))
+		{
+			if (add)
+			{
+				graph.addSelectionCell(li.cell);
+			}
+			else
+			{
+				graph.setSelectionCell(li.cell);
+			}
+
+			graph.scrollCellToVisible(li.cell);
+		}
+	};
+
+	var addText = function(parent, className, text)
+	{
+		var span = document.createElement('span');
+		span.className = className;
+		mxUtils.write(span, text);
+		parent.appendChild(span);
+	};
+
+	// The name of the item is the description, the row only shows the name
+	// and the kind of the cell, and the target of a connector under its
+	// source (see getRow)
+	var createItem = function(cell, text, level, source)
+	{
+		var li = document.createElement('li');
+		li.setAttribute('role', 'treeitem');
+		li.setAttribute('tabindex', '-1');
+		li.setAttribute('aria-label', text);
+		li.cell = cell;
+
+		if (model.isLayer(cell))
+		{
+			li.className = 'geTextOutlineLayer';
+		}
+		else
+		{
+			li.setAttribute('aria-selected', (graph.isCellSelected(cell)) ? 'true' : 'false');
+		}
+
+		var row = document.createElement('div');
+		row.className = 'geTextOutlineItem';
+		row.style.paddingLeft = (2 + level * 18) + 'px';
+		row.setAttribute('aria-hidden', 'true');
+		row.setAttribute('title', text);
+
+		var toggle = document.createElement('span');
+		toggle.className = 'geTextOutlineToggle';
+		row.appendChild(toggle);
+
+		var parts = getRow(cell, source);
+
+		if (parts.arrow)
+		{
+			addText(row, 'geTextOutlineArrow', '\u2192');
+		}
+
+		addText(row, 'geTextOutlineName', parts.name);
+
+		if (parts.kind.length > 0)
+		{
+			addText(row, 'geTextOutlineKind', parts.kind);
+		}
+
+		li.appendChild(row);
+		items[cell.id] = li;
+
+		return li;
+	};
+
+	// Name and kind of the given cell for its row, eg. the label and the
+	// shape, or the target and the label of a connector under its source
+	var getRow = function(cell, source)
+	{
+		if (model.isLayer(cell))
+		{
+			return {name: graph.getLayerName(cell), kind: mxResources.get('layer')};
+		}
+		else
+		{
+			var label = graph.getPlainLabel(cell, graph.maxDescriptionLabelLength);
+
+			if (model.isEdge(cell) && source)
+			{
+				return {name: graph.getCellName(graph.getTerminalForDescription(cell, false)),
+					kind: label, arrow: true};
+			}
+			else if (model.isEdge(cell))
+			{
+				return {name: (label.length > 0) ? label : graph.getCellTypeName(cell),
+					kind: mxResources.get('connectorFromTo', [
+						graph.getCellName(graph.getTerminalForDescription(cell, true)),
+						graph.getCellName(graph.getTerminalForDescription(cell, false))])};
+			}
+			else
+			{
+				var type = graph.getCellTypeName(cell);
+
+				return (label.length > 0) ? {name: label, kind: type} : {name: type, kind: ''};
+			}
+		}
+	};
+
+	var refresh = mxUtils.bind(this, function()
+	{
+		window.clearTimeout(thread);
+		thread = null;
+		dirty = false;
+
+		var focused = getItem(document.activeElement);
+		var focusedId = (focused != null) ? focused.cell.id : null;
+		var scrollTop = div.scrollTop;
+		var outline = graph.getTextOutline(maxItems);
+
+		var addItems = function(nodes, ul, level)
+		{
+			for (var i = 0; i < nodes.length; i++)
+			{
+				var li = createItem(nodes[i].cell, graph.getTextOutlineDescription(
+					nodes[i].cell), level, nodes[i].source);
+				ul.appendChild(li);
+
+				if (nodes[i].children.length > 0)
+				{
+					var group = document.createElement('ul');
+					group.setAttribute('role', 'group');
+					addItems(nodes[i].children, group, level + 1);
+
+					var chevron = document.createElement('img');
+					chevron.className = 'geAdaptiveAsset';
+					chevron.setAttribute('src', Editor.expandMoreImage);
+					li.firstChild.firstChild.appendChild(chevron);
+					li.appendChild(group);
+					li.setAttribute('aria-expanded', 'true');
+					setExpanded(li, !collapsed[nodes[i].cell.id]);
+				}
+			}
+		};
+
+		items = Object.create(null);
+		tree.textContent = '';
+		entry = null;
+
+		// Parses each label once, as the items name the cells that they
+		// connect to (see Graph.cachePlainLabels)
+		graph.cachePlainLabels(function()
+		{
+			addItems(outline.nodes, tree, 0);
+		});
+
+		moreButton.style.display = (outline.count < outline.total) ? '' : 'none';
+		empty.style.display = (tree.firstChild == null) ? '' : 'none';
+		selected = graph.getSelectionCells();
+
+		// Keeps the focus on the item of the same cell
+		var next = (focusedId != null) ? items[focusedId] : null;
+		var first = getFirstSelectedItem();
+		setEntry((next != null) ? next : ((first != null) ? first : tree.firstChild));
+
+		if (focused != null && entry != null)
+		{
+			entry.focus();
+		}
+
+		div.scrollTop = scrollTop;
+	});
+
+	var getFirstSelectedItem = function()
+	{
+		var cells = graph.getSelectionCells();
+
+		for (var i = 0; i < cells.length; i++)
+		{
+			if (items[cells[i].id] != null)
+			{
+				return items[cells[i].id];
+			}
+		}
+
+		return null;
+	};
+
+	var schedule = mxUtils.bind(this, function()
+	{
+		if (!this.window.isVisible())
+		{
+			dirty = true;
+		}
+		else if (thread == null)
+		{
+			// Once after all changes of an event
+			thread = window.setTimeout(refresh, 0);
+		}
+	});
+
+	var selectionChanged = mxUtils.bind(this, function()
+	{
+		if (!this.window.isVisible())
+		{
+			dirty = true;
+		}
+		else
+		{
+			for (var i = 0; i < selected.length; i++)
+			{
+				var li = items[selected[i].id];
+
+				if (li != null)
+				{
+					li.setAttribute('aria-selected', 'false');
+				}
+			}
+
+			selected = graph.getSelectionCells();
+
+			for (var i = 0; i < selected.length; i++)
+			{
+				var li = items[selected[i].id];
+
+				if (li != null)
+				{
+					li.setAttribute('aria-selected', 'true');
+				}
+			}
+
+			// Tab goes to the selection unless the tree has the focus
+			var first = getFirstSelectedItem();
+
+			if (first != null && getItem(document.activeElement) == null)
+			{
+				setEntry(first);
+			}
+		}
+	});
+
+	model.addListener(mxEvent.CHANGE, schedule);
+	graph.view.addListener(mxEvent.DOWN, schedule);
+	graph.view.addListener(mxEvent.UP, schedule);
+	graph.getSelectionModel().addListener(mxEvent.CHANGE, selectionChanged);
+
+	// Hidden tags change no model, they refresh the graph (refreshHiddenTags)
+	graph.addListener(mxEvent.REFRESH, schedule);
+
+	// The toggle in front of the name expands and collapses
+	mxEvent.addListener(tree, 'click', function(evt)
+	{
+		var source = mxEvent.getSource(evt);
+		var li = getItem(source);
+
+		if (li != null)
+		{
+			if (mxUtils.isAncestorNode(li.firstChild.firstChild, source))
+			{
+				setEntry(li);
+				li.focus();
+				toggleExpanded(li);
+			}
+			else
+			{
+				selectItem(li, mxEvent.isShiftDown(evt) ||
+					mxEvent.isControlDown(evt) || mxEvent.isMetaDown(evt));
+			}
+		}
+	});
+
+	mxEvent.addListener(tree, 'dblclick', function(evt)
+	{
+		var source = mxEvent.getSource(evt);
+		var li = getItem(source);
+
+		if (li != null && !mxUtils.isAncestorNode(li.firstChild.firstChild, source))
+		{
+			toggleExpanded(li);
+		}
+	});
+
+	mxEvent.addListener(tree, 'keydown', function(evt)
+	{
+		var li = getItem(mxEvent.getSource(evt));
+
+		// The shortcut of the window is only handled in the diagram
+		if (evt.keyCode == 85 /* U */ && mxEvent.isAltDown(evt) && mxEvent.isShiftDown(evt) &&
+			!mxEvent.isControlDown(evt) && !mxEvent.isMetaDown(evt))
+		{
+			editorUi.actions.get('textOutline').funct();
+			mxEvent.consume(evt);
+		}
+		else if (li != null && !mxEvent.isAltDown(evt) &&
+			!mxEvent.isControlDown(evt) && !mxEvent.isMetaDown(evt))
+		{
+			var visibleItems = getVisibleItems();
+			var index = mxUtils.indexOf(visibleItems, li);
+			var expanded = li.getAttribute('aria-expanded');
+			var handled = true;
+			var next = null;
+
+			if (evt.keyCode == 40 /* Down */)
+			{
+				next = visibleItems[index + 1];
+			}
+			else if (evt.keyCode == 38 /* Up */)
+			{
+				next = visibleItems[index - 1];
+			}
+			else if (evt.keyCode == 36 /* Home */)
+			{
+				next = visibleItems[0];
+			}
+			else if (evt.keyCode == 35 /* End */)
+			{
+				next = visibleItems[visibleItems.length - 1];
+			}
+			else if (evt.keyCode == 39 /* Right */)
+			{
+				if (expanded == 'false')
+				{
+					setExpanded(li, true);
+				}
+				else if (expanded == 'true')
+				{
+					next = li.lastChild.firstChild;
+				}
+			}
+			else if (evt.keyCode == 37 /* Left */)
+			{
+				if (expanded == 'true')
+				{
+					setExpanded(li, false);
+				}
+				else
+				{
+					next = getItem(li.parentNode);
+				}
+			}
+			else if (evt.keyCode == 32 /* Space */)
+			{
+				selectItem(li, mxEvent.isShiftDown(evt));
+			}
+			else if (evt.keyCode == 13 /* Enter */ || evt.keyCode == 27 /* Escape */)
+			{
+				graph.container.focus();
+			}
+			else if (evt.key != null && evt.key.length == 1 && evt.key != ' ')
+			{
+				// Goes to the next item that starts with the typed characters
+				var now = Date.now();
+				search = ((now - searchTime < 1000) ? search : '') + evt.key.toLowerCase();
+				searchTime = now;
+
+				for (var i = 1; i <= visibleItems.length && next == null; i++)
+				{
+					var temp = visibleItems[(index + ((search.length > 1) ? i - 1 : i)) % visibleItems.length];
+
+					if (temp.getAttribute('aria-label').toLowerCase().substring(0, search.length) == search)
+					{
+						next = temp;
+					}
+				}
+			}
+			else
+			{
+				handled = false;
+			}
+
+			if (next != null)
+			{
+				selectItem(next, mxEvent.isShiftDown(evt));
+			}
+
+			if (handled)
+			{
+				mxEvent.consume(evt);
+			}
+		}
+	});
+
+	this.window.addListener(mxEvent.SHOW, mxUtils.bind(this, function()
+	{
+		if (dirty)
+		{
+			refresh();
+		}
+
+		this.window.fit();
+	}));
+
+	// Keeps the focus of the keyboard if the window is hidden
+	this.window.addListener(mxEvent.HIDE, function()
+	{
+		if (document.activeElement == null || document.activeElement == document.body ||
+			mxUtils.isAncestorNode(div, document.activeElement))
+		{
+			graph.container.focus();
+		}
+	});
+
+	editorUi.installResizeHandler(this, true, function()
+	{
+		window.clearTimeout(thread);
+		model.removeListener(schedule);
+		graph.view.removeListener(schedule);
+		graph.removeListener(schedule);
+		graph.getSelectionModel().removeListener(selectionChanged);
+	});
+
+	/**
+	 * Moves the focus to the item of the selection or the first item.
+	 */
+	this.focus = function()
+	{
+		if (dirty)
+		{
+			refresh();
+		}
+
+		if (entry != null)
+		{
+			entry.focus();
+		}
+		else
+		{
+			tree.focus();
+		}
+	};
+};
+
+/**
+ * Number of items that the text outline creates at a time.
+ */
+TextOutlineWindow.maxItems = 1000;
 
 /**
  * 
@@ -3800,6 +5615,8 @@ var LayersWindow = function(editorUi, x, y, w, h)
 	listDiv.style.right = '0px';
 	listDiv.style.top = '0px';
 	listDiv.style.bottom = '32px';
+	listDiv.setAttribute('role', 'list');
+	listDiv.setAttribute('aria-label', mxResources.get('layers'));
 	div.appendChild(listDiv);
 	
 	var dragSource = null;
@@ -3807,7 +5624,12 @@ var LayersWindow = function(editorUi, x, y, w, h)
 	
 	mxEvent.addListener(div, 'dragover', function(evt)
 	{
-		evt.dataTransfer.dropEffect = 'move';
+		// Drag events created by scripts may have no dataTransfer
+		if (evt.dataTransfer != null)
+		{
+			evt.dataTransfer.dropEffect = 'move';
+		}
+
 		dropIndex = 0;
 		evt.stopPropagation();
 		evt.preventDefault();
@@ -3823,6 +5645,20 @@ var LayersWindow = function(editorUi, x, y, w, h)
 	var layerCount = null;
 	var selectionLayer = null;
 	var layerDivs = new mxDictionary();
+
+	// The layers with their buttons are one tab stop for the keyboard (see
+	// Editor.createKeyboardGrid), F2 renames a layer
+	var keyboardGrid = Editor.createKeyboardGrid(listDiv, function(evt, control, layer)
+	{
+		var result = evt.keyCode == 113 /* F2 */ && graph.isEnabled();
+
+		if (result)
+		{
+			renameLayer(layer);
+		}
+
+		return result;
+	});
 	var ldiv = document.createElement('div');
 	ldiv.className = 'geToolbarContainer geDialogToolbar';
 	
@@ -3862,6 +5698,7 @@ var LayersWindow = function(editorUi, x, y, w, h)
 		addLink.classList.add('mxDisabled');
 	}
 	
+	editorUi.initKeyboardButton(addLink);
 	ldiv.appendChild(addLink);
 	
 	function renameLayer(layer)
@@ -3936,6 +5773,8 @@ var LayersWindow = function(editorUi, x, y, w, h)
 	
 	var menuLink = link.cloneNode(false);
 	menuLink.style.backgroundImage = 'url(' + Editor.menuImage + ')';
+	menuLink.setAttribute('title', mxResources.get('options'));
+	editorUi.initKeyboardButton(menuLink);
 	ldiv.appendChild(menuLink);
 
 	function isLayersVisible(layers)
@@ -3944,7 +5783,7 @@ var LayersWindow = function(editorUi, x, y, w, h)
 
 		for (var i = 0; i < layers.length; i++)
 		{
-			if (!model.isVisible(layers[i]))
+			if (!graph.isLayerVisible(layers[i]))
 			{
 				visible = false;
 				break;
@@ -4055,12 +5894,12 @@ var LayersWindow = function(editorUi, x, y, w, h)
 				
 				menu.addItem(mxResources.get('show'), null, mxUtils.bind(this, function()
 				{
-					graph.setCellsVisible(selectedLayers, true);
+					editorUi.setLayersVisible(selectedLayers, true);
 				}), layersSubmenu, null, enabled).setAttribute('title', selectedLayers.length > 0 ?
 						mxResources.get('show') : nothingIsSelected);
 				menu.addItem(mxResources.get('hide'), null, mxUtils.bind(this, function()
 				{
-					graph.setCellsVisible(selectedLayers, false);
+					editorUi.setLayersVisible(selectedLayers, false);
 				}), layersSubmenu, null, enabled).setAttribute('title', selectedLayers.length > 0 ?
 						mxResources.get('hide') : nothingIsSelected);
 
@@ -4229,10 +6068,27 @@ var LayersWindow = function(editorUi, x, y, w, h)
 		
 			var x = mxEvent.getClientX(evt);
 			var y = mxEvent.getClientY(evt);
+
+			// Opens the menu at the button with the focus on its first item for a
+			// click with the keyboard (see Editor.clickWithKeyboard)
+			if (evt.detail == 0)
+			{
+				var bounds = menuLink.getBoundingClientRect();
+				x = bounds.left;
+				y = bounds.top;
+			}
+
 			menu.popup(x, y, null, evt);
 			
 			// Allows hiding by clicking on document
 			editorUi.setCurrentMenu(menu);
+
+			if (evt.detail == 0)
+			{
+				menu.returnFocus = menuLink;
+				menu.focusFirstItem();
+			}
+
 			mxEvent.consume(evt);
 		}
 	});
@@ -4293,6 +6149,7 @@ var LayersWindow = function(editorUi, x, y, w, h)
 		removeLink.classList.add('mxDisabled');
 	}
 
+	editorUi.initKeyboardButton(removeLink);
 	div.appendChild(ldiv);
 	
 	var dot = document.createElement('span');
@@ -4332,6 +6189,7 @@ var LayersWindow = function(editorUi, x, y, w, h)
 		}
 
 		layerCount = model.getChildCount(model.root)
+		keyboardGrid.begin();
 		listDiv.innerText = '';
 		var newLayerDivs = new mxDictionary();
 		
@@ -4388,7 +6246,11 @@ var LayersWindow = function(editorUi, x, y, w, h)
 
 			mxEvent.addListener(ldiv, 'dragover', function(evt)
 			{
-				evt.dataTransfer.dropEffect = 'move';
+				if (evt.dataTransfer != null)
+				{
+					evt.dataTransfer.dropEffect = 'move';
+				}
+
 				dropIndex = index;
 				evt.stopPropagation();
 				evt.preventDefault();
@@ -4401,7 +6263,7 @@ var LayersWindow = function(editorUi, x, y, w, h)
 					dragSource = ldiv;
 					
 					// Workaround for no DnD on DIV in FF
-					if (mxClient.IS_FF)
+					if (mxClient.IS_FF && evt.dataTransfer != null)
 					{
 						// LATER: Check what triggers a parse as XML on this in FF after drop
 						evt.dataTransfer.setData('Text', '<layer/>');
@@ -4439,7 +6301,7 @@ var LayersWindow = function(editorUi, x, y, w, h)
 				evt.preventDefault();
 			});
 
-			var visible = model.isVisible(child);
+			var visible = graph.isLayerVisible(child);
 			var inp = document.createElement('img');
 			inp.className = 'geAdaptiveAsset';
 			inp.style.width = '16px';
@@ -4459,7 +6321,7 @@ var LayersWindow = function(editorUi, x, y, w, h)
 				mxUtils.setOpacity(div, 40);
 			}
 
-			if (!graph.isEnabled())
+			if (!editorUi.isLayerVisibilityEditable())
 			{
 				mxUtils.setOpacity(inp, 50);
 			}
@@ -4468,16 +6330,16 @@ var LayersWindow = function(editorUi, x, y, w, h)
 
 			mxEvent.addListener(inp, 'click', function(evt)
 			{
-				if (graph.isEnabled())
+				if (editorUi.isLayerVisibilityEditable())
 				{
 					if (mxEvent.isShiftDown(evt))
 					{
 						var others = getSelectedLayers(child, true);
-						graph.setCellsVisible(others, !isLayersVisible(others));
+						editorUi.setLayersVisible(others, !isLayersVisible(others));
 					}
 					else
 					{
-						graph.setCellsVisible([child], !visible);
+						editorUi.setLayersVisible([child], !visible);
 					}
 				}
 
@@ -4592,7 +6454,23 @@ var LayersWindow = function(editorUi, x, y, w, h)
 					mxEvent.consume(evt);
 				}
 			});
-			
+
+			ldiv.setAttribute('role', 'listitem');
+			inp.setAttribute('role', 'button');
+			inp.setAttribute('aria-label', mxResources.get(visible ? 'hide' : 'show'));
+			btn.setAttribute('role', 'button');
+			btn.setAttribute('aria-label', mxResources.get('lockUnlock'));
+			btn.setAttribute('aria-pressed', (locked) ? 'true' : 'false');
+			title.setAttribute('role', 'button');
+			cb.setAttribute('aria-label', mxResources.get('select'));
+
+			if (graph.getDefaultParent() == child)
+			{
+				title.setAttribute('aria-current', 'true');
+			}
+
+			keyboardGrid.addRow(child, (graph.isEnabled()) ?
+				[inp, btn, title, cb] : [inp, btn, title]);
 			listDiv.appendChild(ldiv);
 		};
 		
@@ -4607,12 +6485,14 @@ var LayersWindow = function(editorUi, x, y, w, h)
 		}
 
 		layerDivs = newLayerDivs;
+		keyboardGrid.end(selectionLayer, 2);
 		updateLayerDot();
 	};
 
 	refresh();
 	model.addListener(mxEvent.CHANGE, refresh);
 	graph.addListener('defaultParentChanged', refresh);
+	graph.addListener('layerViewVisibilityChanged', refresh);
 	editorUi.addListener('lockedChanged', refresh);
 
 	graph.selectionModel.addListener(mxEvent.CHANGE, function()

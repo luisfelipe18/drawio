@@ -135,11 +135,20 @@ Actions.prototype.init = function()
 	this.addAction('editDiagram...', function()
 	{
 		var dlg = new EditDiagramDialog(ui);
-		ui.showDialog(dlg.container, 620, 420, true, false,
-			null, null, null, new mxRectangle(0, 0, 440, 280));
+		var size = ui.layoutEditDiagramDialog(dlg);
+		ui.showDialog(dlg.container, size.width, size.height, true, false,
+			null, null, null, size.minSize, null, size.key);
 		dlg.init();
 	}).isEnabled = isGraphEnabled;
-	this.addAction('pageSetup...', function() { ui.showDialog(new PageSetupDialog(ui).container, 420, null, true, true); }).isEnabled = isGraphEnabled;
+	this.addAction('pageSetup...', function()
+	{
+		var dlg = new PageSetupDialog(ui);
+
+		ui.showDialog(dlg.container, 420, null, true, true, function()
+		{
+			dlg.destroy();
+		});
+	}).isEnabled = isGraphEnabled;
 	this.addAction('print...', function() { ui.showPrintDialog(); }, null, '', Editor.ctrlKey + '+P');
 	this.addAction('preview', function() { mxUtils.show(graph, null, 10, 10); });
 	
@@ -152,10 +161,13 @@ Actions.prototype.init = function()
 		
 		try
 		{
-			cells = ui.copyXml();
+			cells = ui.copyXml(true);
 
 			if (cells != null)
 			{
+				// Fills the local clipboard as copy does, while the cells still have
+				// their view states, for a system clipboard that refused the write
+				mxClipboard.copy(graph, cells);
 				graph.removeCells(cells, false);
 			}
 		}
@@ -236,7 +248,7 @@ Actions.prototype.init = function()
 	{
 		if (graph.isEnabled() && !graph.isSelectionEmpty() && ui.copiedSize != null)
 		{
-			graph.getModel().beginUpdate();
+			var arrange = graph.beginArrange();
 			
 			try
 			{
@@ -261,7 +273,7 @@ Actions.prototype.init = function()
 			}
 			finally
 			{
-				graph.getModel().endUpdate();
+				graph.endArrange(arrange);
 			}
 		}
 	}, null, null,  Editor.altKey + '+' + Editor.shiftKey + '+V');
@@ -364,21 +376,28 @@ Actions.prototype.init = function()
 		}
 	}, null, null,  Editor.altKey + '+' + Editor.shiftKey + '+E');
 	
+	// Delete, Delete All and Delete Labels change nothing while the graph is
+	// disabled (eg. a locked diagram), also from a stale button or menu item:
+	// a patch of the file locks it without updating the actions, and a
+	// selection may start during the lock (jgraph/drawio#5865)
 	function deleteCells(includeEdges)
 	{
-		// Cancels interactive operations
-		graph.escape();
-		var select = graph.deleteCells(graph.getDeletableCells(graph.getSelectionCells()), includeEdges);
-		
-		if (select != null)
+		if (graph.isEnabled())
 		{
-			graph.setSelectionCells(select);
+			// Cancels interactive operations
+			graph.escape();
+			var select = graph.deleteCells(graph.getDeletableCells(graph.getSelectionCells()), includeEdges);
+
+			if (select != null)
+			{
+				graph.setSelectionCells(select);
+			}
 		}
 	};
 
 	function deleteLabels()
 	{
-		if (!graph.isSelectionEmpty())
+		if (graph.isEnabled() && !graph.isSelectionEmpty())
 		{
 			graph.getModel().beginUpdate();
 			try
@@ -432,11 +451,13 @@ Actions.prototype.init = function()
 			ui.handleError(e);
 		}
 	}, null, null, Editor.ctrlKey + '+D');
+	// Merge and Unmerge change nothing while the graph is disabled, also from
+	// a stale Table button after a patch that locks the file (jgraph/drawio#5865)
 	this.put('mergeCells', new Action('merge', function()
 	{
 		var ss = ui.getSelectionState();
 
-		if (ss.mergeCell != null)
+		if (graph.isEnabled() && ss.mergeCell != null)
 		{
 			graph.getModel().beginUpdate();
 			try
@@ -454,7 +475,7 @@ Actions.prototype.init = function()
 	{
 		var ss = ui.getSelectionState();
 
-		if (ss.cells.length > 0)
+		if (graph.isEnabled() && ss.cells.length > 0)
 		{
 			graph.getModel().beginUpdate();
 			try
@@ -515,6 +536,11 @@ Actions.prototype.init = function()
 	this.addAction('selectEdges', function() { graph.selectEdges(); }, null, null, Editor.ctrlKey + '+' + Editor.shiftKey + '+E');
 	this.addAction('selectAll', function() { graph.selectAll(null, true); }, null, null, Editor.ctrlKey + '+A');
 	this.addAction('selectNone', function() { graph.clearSelection(); }, null, null, Editor.ctrlKey + '+' + Editor.shiftKey + '+A');
+	this.addAction('describeSelection', function()
+	{
+		// Says all about the selection again, also if nothing changed
+		ui.announce(ui.getSelectionDetails(), true);
+	}, null, null, Editor.altKey + '+' + Editor.shiftKey + '+D');
 	this.addAction('lockUnlock', function()
 	{
 		if (!graph.isSelectionEmpty())
@@ -579,6 +605,65 @@ Actions.prototype.init = function()
 	{
 		graph.orderCells(true, null, true);
 	}, null, null, Editor.ctrlKey + '+Alt+Shift+B');
+	// Alignment and distribution as named actions so they are reachable via
+	// the omnisearch (type "/", then eg. "align top") without a keyboard
+	// shortcut. Mirrors the Arrange panel / Edit > Align and Distribute menus.
+	this.addAction('alignCellsLeft', function()
+	{
+		if (graph.isEnabled())
+		{
+			graph.alignCells(mxConstants.ALIGN_LEFT);
+		}
+	});
+	this.addAction('alignCellsCenter', function()
+	{
+		if (graph.isEnabled())
+		{
+			graph.alignCells(mxConstants.ALIGN_CENTER);
+		}
+	});
+	this.addAction('alignCellsRight', function()
+	{
+		if (graph.isEnabled())
+		{
+			graph.alignCells(mxConstants.ALIGN_RIGHT);
+		}
+	});
+	this.addAction('alignCellsTop', function()
+	{
+		if (graph.isEnabled())
+		{
+			graph.alignCells(mxConstants.ALIGN_TOP);
+		}
+	});
+	this.addAction('alignCellsMiddle', function()
+	{
+		if (graph.isEnabled())
+		{
+			graph.alignCells(mxConstants.ALIGN_MIDDLE);
+		}
+	});
+	this.addAction('alignCellsBottom', function()
+	{
+		if (graph.isEnabled())
+		{
+			graph.alignCells(mxConstants.ALIGN_BOTTOM);
+		}
+	});
+	this.addAction('distributeHorizontal', function()
+	{
+		if (graph.isEnabled())
+		{
+			graph.distributeCells(true);
+		}
+	});
+	this.addAction('distributeVertical', function()
+	{
+		if (graph.isEnabled())
+		{
+			graph.distributeCells(false);
+		}
+	});
 	this.addAction('group', function()
 	{
 		if (graph.isEnabled())
@@ -679,8 +764,9 @@ Actions.prototype.init = function()
 	}, null, null, 'F2/Enter');
 	this.addAction('editData...', function()
 	{
-		var cell = graph.getSelectionCell() || graph.getModel().getRoot();
-		ui.showDataDialog(cell);
+		var cells = graph.getSelectionCells();
+		ui.showDataDialog((cells.length > 0) ? cells :
+			graph.getModel().getRoot());
 	}, null, null, Editor.ctrlKey + '+M');
 	this.addAction('editTooltip...', function()
 	{
@@ -711,15 +797,26 @@ Actions.prototype.init = function()
 				}
 			}
 			
-	    	var dlg = new TextareaDialog(ui, mxResources.get('editTooltip') + ':', tooltip, function(newValue)
+			ui.showMarkupDialog(cell, mxResources.get('editTooltip') + ':', tooltip, function(newValue)
 			{
 				graph.setTooltipForCell(cell, newValue);
-			});
-			ui.showDialog(dlg.container, 320, 200, true, true, null, null, null,
-				new mxRectangle(0, 0, 240, 140), null, 'editTooltip');
-			dlg.init();
+			}, 'editTooltip');
 		}
 	}, null, null,  Editor.altKey + '+' + Editor.shiftKey + '+T');
+	this.addAction('editNote...', function()
+	{
+		var cell = graph.getSelectionCell();
+
+		if (graph.isEnabled() && cell != null && graph.isCellEditable(cell))
+		{
+			var note = graph.getNoteForCell(cell) || '';
+
+			ui.showMarkupDialog(cell, mxResources.get('editNote') + ':', note, function(newValue)
+			{
+				graph.setNoteForCell(cell, newValue);
+			}, 'editNote');
+		}
+	}, null, null,  Editor.altKey + '+' + Editor.shiftKey + '+N');
 	this.addAction('openLink', function()
 	{
 		var link = graph.getLinkForCell(graph.getSelectionCell());
@@ -731,25 +828,66 @@ Actions.prototype.init = function()
 	});
 	this.addAction('editLink...', function()
 	{
-		var cell = graph.getSelectionCell();
+		// Writes the link to every editable cell in the selection, so the
+		// same URL, page link or custom action can be attached to a group
+		// of shapes in one go. The cells are captured here rather than
+		// read back on save: the custom-action editor behind the Action
+		// option is non-modal, so the canvas selection has usually moved
+		// on by the time it calls back.
+		var cells = graph.getEditableCells(graph.getSelectionCells());
 		
-		if (graph.isEnabled() && cell != null && graph.isCellEditable(cell))
+		if (graph.isEnabled() && cells.length > 0)
 		{
-			var value = graph.getLinkForCell(cell, true) || '';
-			
-			ui.showLinkDialog(value, mxResources.get('ok'), function(link, docs, linkTarget)
+			// Prefills only what the whole selection agrees on. Values that
+			// differ are shown as mixed and kept per cell unless the user
+			// changes them: prefilling the first cell's value would spread
+			// it on OK, and an empty field would remove all of them.
+			var value = graph.getLinkForCell(cells[0], true) || '';
+			var target = graph.getLinkTargetForCell(cells[0]);
+			var mixed = {link: false, linkTarget: false};
+
+			for (var i = 1; i < cells.length; i++)
 			{
+				mixed.link = mixed.link ||
+					(graph.getLinkForCell(cells[i], true) || '') != value;
+				mixed.linkTarget = mixed.linkTarget ||
+					graph.getLinkTargetForCell(cells[i]) != target;
+			}
+			
+			ui.showLinkDialog((mixed.link) ? '' : value, mxResources.get('ok'),
+				function(link, docs, linkTarget, unchanged)
+			{
+				var newLink = (link.length > 0) ? link : null;
+				var keepLink = unchanged != null && unchanged.link;
+				var keepTarget = unchanged != null && unchanged.linkTarget;
+
 				graph.getModel().beginUpdate();
 				try
 				{
-					graph.setLinkForCell(cell, (link.length > 0) ? link : null);
-					graph.setAttributeForCell(cell, 'linkTarget', linkTarget);
+					for (var i = 0; i < cells.length; i++)
+					{
+						// Skips cells that have neither value: writing
+						// null through setAttributeForCell would turn a
+						// plain label into a UserObject for nothing.
+						if (!keepLink && (newLink != null ||
+							graph.getLinkForCell(cells[i], true) != null))
+						{
+							graph.setLinkForCell(cells[i], newLink);
+						}
+
+						if (!keepTarget && (linkTarget != null ||
+							graph.getLinkTargetForCell(cells[i]) != null))
+						{
+							graph.setAttributeForCell(cells[i],
+								'linkTarget', linkTarget);
+						}
+					}
 				}
 				finally
 				{
 					graph.getModel().endUpdate();
 				}
-			}, true, graph.getLinkTargetForCell(cell));
+			}, true, (mixed.linkTarget) ? null : target, mixed);
 		}
 	}, null, null,  Editor.altKey + '+' + Editor.shiftKey + '+L');
 	this.put('insertImage', new Action('image' + '...', function()
@@ -829,6 +967,7 @@ Actions.prototype.init = function()
 				var elt = graph.getSelectedElement();
 				var link = graph.getParentByName(elt, 'A', graph.cellEditor.textarea);
 				var oldValue = '';
+				var oldTarget = null;
 				
 				// Workaround for FF returning the outermost selected element after double
 				// click on a DOM hierarchy with a link inside (but not as topmost element)
@@ -850,20 +989,21 @@ Actions.prototype.init = function()
 				if (link != null && link.nodeName == 'A')
 				{
 					oldValue = link.getAttribute('href') || '';
+					oldTarget = (link.getAttribute('target') == '_blank') ? '_blank' : null;
 					graph.selectNode(link);
 				}
 				
 				var selState = graph.cellEditor.saveSelection();
 				
-				ui.showLinkDialog(oldValue, mxResources.get('ok'), mxUtils.bind(this, function(value)
+				ui.showLinkDialog(oldValue, mxResources.get('ok'), mxUtils.bind(this, function(value, docs, linkTarget)
 				{
 		    		graph.cellEditor.restoreSelection(selState);
 
 		    		if (value != null)
 		    		{
-		    			graph.insertLink(value);
+		    			graph.insertLink(value, linkTarget);
 					}
-				}));
+				}), true, oldTarget);
 			}
 			else if (graph.isSelectionEmpty())
 			{
@@ -878,26 +1018,70 @@ Actions.prototype.init = function()
 	this.addAction('autosize', function()
 	{
 		var cells = graph.getSelectionCells();
-		
+		var model = graph.getModel();
+
+		// Keeps the groupPadding style as the per-side gap
+		// between the group bounds and its children
+		function updateGroupBounds(cell)
+		{
+			var pad = graph.getTransparentBoundsPadding(cell);
+			graph.updateGroupBounds([cell], 0, true,
+				pad.n, pad.e, pad.s, pad.w);
+		};
+
+		// Shrinks nested containers bottom-up before their parent. Leaves keep
+		// their size and containers whose bounds are not defined by their
+		// children (tables, collapsed cells and child layouts) are skipped.
+		// The bounds of transparentBounds cells are derived from their
+		// children so only their descendants are updated.
+		function updateNestedGroupBounds(parent)
+		{
+			var childCount = model.getChildCount(parent);
+
+			for (var i = 0; i < childCount; i++)
+			{
+				var child = model.getChildAt(parent, i);
+
+				if (model.isVertex(child) && model.getChildCount(child) > 0 &&
+					!graph.isCellCollapsed(child) && !graph.isTable(child) &&
+					!graph.isTableRow(child) && !graph.isTableCell(child) &&
+					graph.getCurrentCellStyle(child)['childLayout'] == null)
+				{
+					updateNestedGroupBounds(child);
+
+					if (!graph.isTransparentBounds(child))
+					{
+						updateGroupBounds(child);
+					}
+				}
+			}
+		};
+
 		if (cells != null)
 		{
-			graph.getModel().beginUpdate();
+			var arrange = graph.beginArrange();
 			try
 			{
 				for (var i = 0; i < cells.length; i++)
 				{
 					var cell = cells[i];
 
-					if (graph.getModel().isVertex(cell))
+					if (model.isVertex(cell))
 					{
 						if (graph.isAutosizeTextCell(cell))
 						{
 							graph.setCellStyles('autosizeText', null, [cell]);
 						}
 
-						if (graph.getModel().getChildCount(cell) > 0)
+						if (model.getChildCount(cell) > 0)
 						{
-							graph.updateGroupBounds([cell], 0, true);
+							if (!graph.isCellCollapsed(cell) && !graph.isTable(cell) &&
+								graph.getCurrentCellStyle(cell)['childLayout'] == null)
+							{
+								updateNestedGroupBounds(cell);
+							}
+
+							updateGroupBounds(cell);
 						}
 						else
 						{
@@ -908,7 +1092,7 @@ Actions.prototype.init = function()
 			}
 			finally
 			{
-				graph.getModel().endUpdate();
+				graph.endArrange(arrange);
 			}
 		}
 	}, null, null, Editor.ctrlKey + '+' + Editor.shiftKey + '+Y');
@@ -989,13 +1173,44 @@ Actions.prototype.init = function()
     	if (state != null)
     	{
     		value = state.style[mxConstants.STYLE_ROTATION] || value;
+
+			// A stored negative angle as the same turn between 0 and 360
+			if (!isNaN(parseFloat(value)))
+			{
+				value = String(mxUtils.normalizeAngle(parseFloat(value)));
+			}
     	}
 
 		var dlg = new FilenameDialog(ui, value, mxResources.get('apply'), function(newValue)
 		{
 			if (newValue != null && newValue.length > 0)
 			{
-				graph.setCellStyles(mxConstants.STYLE_ROTATION, newValue);
+				// Stored between 0 and 360 (see setCellRotation)
+				if (!isNaN(parseFloat(newValue)))
+				{
+					newValue = mxUtils.normalizeAngle(parseFloat(newValue));
+				}
+
+				// Rotates group children as a rigid body (see setCellRotation)
+				var cells = graph.getSelectionCells();
+
+				graph.getModel().beginUpdate();
+				try
+				{
+					for (var i = 0; i < cells.length; i++)
+					{
+						graph.setCellRotation(cells[i], newValue);
+					}
+
+					// Same event as the rotation in the format panel
+					ui.fireEvent(new mxEventObject('styleChanged', 'keys',
+						[mxConstants.STYLE_ROTATION], 'values', [newValue],
+						'cells', cells));
+				}
+				finally
+				{
+					graph.getModel().endUpdate();
+				}
 			}
 		}, mxResources.get('enterValue') + ' (' + mxResources.get('rotation') + ' 0-360)');
 		
@@ -1005,6 +1220,7 @@ Actions.prototype.init = function()
 	// View actions
 	this.addAction('resetView', function()
 	{
+		ui.setFitWindowEnabled(false);
 		graph.zoomTo(1);
 		ui.resetScrollbars();
 	}, null, null, 'Enter/Home');
@@ -1018,7 +1234,7 @@ Actions.prototype.init = function()
 		{
 			graph.zoomIn();
 		}
-	}, null, null, Editor.ctrlKey + ' + / Alt+Mousewheel');
+	}, null, null, Editor.ctrlKey + ' + / Ctrl+Mousewheel');
 	this.addAction('zoomOut', function(evt)
 	{
 		if (graph.isFastZoomEnabled())
@@ -1029,13 +1245,28 @@ Actions.prototype.init = function()
 		{
 			graph.zoomOut();
 		}
-	}, null, null, Editor.ctrlKey + ' - / Alt+Mousewheel');
-	this.addAction('fitWindow', function()
+	}, null, null, Editor.ctrlKey + ' - / Ctrl+Mousewheel');
+	var fitWindowAction = this.addAction('fitWindow', function()
 	{
-		ui.fitDiagramOrPages();
+		// Keeps the diagram or the pages fitted to the window if nothing
+		// is selected, or stops fitting and keeps the zoom if it is already
+		// fitted, and fits once otherwise or without fast rendering
+		if (graph.isSelectionEmpty() && ui.isFitWindowSupported())
+		{
+			ui.setFitWindowEnabled(!ui.fitWindowEnabled);
+		}
+		else
+		{
+			ui.setFitWindowEnabled(false);
+			ui.fitDiagramOrPages();
+		}
 	}, null, null, Editor.ctrlKey + '+' + Editor.shiftKey + '+H');
+	fitWindowAction.setToggleAction(true);
+	fitWindowAction.setSelectedCallback(function() { return ui.fitWindowEnabled; });
 	this.addAction('fitPage', mxUtils.bind(this, function()
 	{
+		ui.setFitWindowEnabled(false);
+
 		if (graph.pageVisible)
 		{
 			graph.fitPages(1);
@@ -1047,6 +1278,8 @@ Actions.prototype.init = function()
 	}), null, null, Editor.ctrlKey + '+J');
 	this.addAction('fitTwoPages', mxUtils.bind(this, function()
 	{
+		ui.setFitWindowEnabled(false);
+
 		if (graph.pageVisible)
 		{
 			graph.fitPages(2);
@@ -1058,6 +1291,8 @@ Actions.prototype.init = function()
 	}), null, null, Editor.ctrlKey + '+' + Editor.shiftKey + '+J');
 	this.addAction('fitPageWidth', mxUtils.bind(this, function()
 	{
+		ui.setFitWindowEnabled(false);
+
 		if (graph.pageVisible)
 		{
 			graph.fitPages(1, true);
@@ -1139,6 +1374,41 @@ Actions.prototype.init = function()
 	action.setToggleAction(true);
 	action.setSelectedCallback(function() { return graph.tooltipHandler.isEnabled(); });
 	
+	action = this.addAction('zoomWheel', function()
+	{
+		Graph.zoomWheel = !Graph.zoomWheel;
+		ui.fireEvent(new mxEventObject('zoomWheelChanged'));
+	});
+	action.setToggleAction(true);
+	action.setSelectedCallback(function() { return Graph.zoomWheel; });
+
+	// The Hand tool where it is offered (EditorUi.isHandToolEnabled, Simple
+	// and Fusion): a drag pans and the mouse changes nothing (see
+	// EditorUi.setPanMode; the app makes Fusion's Read-only of the window,
+	// diagramly/EditorUi.js)
+	action = this.addAction('handTool', function()
+	{
+		ui.setPanMode(!ui.isPanMode());
+	}, null, null, 'H');
+	action.setToggleAction(true);
+	action.setSelectedCallback(function() { return ui.isPanMode(); });
+	action.isEnabled = function() { return ui.isHandToolEnabled(); };
+
+	// Select next to the Hand tool where it is offered: it leaves the Hand
+	// tool and ends drawing, as Select of the tool pill of Fusion and of the
+	// top bar of Simple do, with the key V of other editors (the driver, 25
+	// November 2026: Interact showed H and Select no key; see
+	// EditorUi.createKeyHandler). On while neither the Hand tool nor a tool
+	// of Draw is on.
+	action = this.put('selectTool', new Action('select', function()
+	{
+		ui.setPanMode(false);
+		ui.stopDrawing();
+	}, null, null, 'V'));
+	action.setToggleAction(true);
+	action.setSelectedCallback(function() { return !ui.isPanMode() && !ui.isDrawing(); });
+	action.isEnabled = function() { return ui.isHandToolEnabled(); };
+
 	action = this.addAction('collapseExpand', function()
 	{
 		var change = new ChangePageSetup(ui);
@@ -1153,7 +1423,22 @@ Actions.prototype.init = function()
 	action.isEnabled = isGraphEnabled;
 	action = this.addAction('pageView', mxUtils.bind(this, function()
 	{
-		ui.setPageVisible(!graph.pageVisible);
+		var value = !graph.pageVisible;
+
+		// Replaces the preserved original value so that an explicit toggle
+		// is serialized even where a URL parameter or inline embed mode has
+		// forced the loaded state (see Editor.setGraphXml/getGraphXml)
+		if (ui.editor.savedGraphState != null &&
+			ui.editor.savedGraphState.page != null)
+		{
+			ui.editor.savedGraphState.page = (value) ? '1' : '0';
+		}
+
+		// Page view is persisted with the file but does not go through the
+		// model so the editor must be marked as modified explicitly (embed
+		// mode only saves on exit if the editor is modified)
+		ui.editor.setModified(true);
+		ui.setPageVisible(value);
 	}));
 	action.setToggleAction(true);
 	action.setSelectedCallback(function() { return graph.pageVisible; });
@@ -1171,14 +1456,6 @@ Actions.prototype.init = function()
 	}, null, null,  Editor.altKey + '+' + Editor.shiftKey + '+O');
 	action.setToggleAction(true);
 	action.setSelectedCallback(function() { return graph.connectionHandler.isEnabled(); });
-	action = this.addAction('copyConnect', function()
-	{
-		graph.connectionHandler.setCreateTarget(!graph.connectionHandler.isCreateTarget());
-		ui.fireEvent(new mxEventObject('copyConnectChanged'));
-	});
-	action.setToggleAction(true);
-	action.setSelectedCallback(function() { return graph.connectionHandler.isCreateTarget(); });
-	action.isEnabled = isGraphEnabled;
 	action = this.addAction('autosave', function()
 	{
 		ui.editor.setAutosave(!ui.editor.autosave);
@@ -1340,6 +1617,27 @@ Actions.prototype.init = function()
 	});
 	
 	// Format actions
+	this.addAction('matchConnector', function()
+	{
+		if (graph.isEnabled() && !graph.isSelectionEmpty())
+		{
+			if (graph.isEditing())
+			{
+				graph.stopEditing(false);
+			}
+
+			// Reports the new styles like Paste Style (see Graph.beginArrange)
+			var arrange = graph.beginArrange();
+			try
+			{
+				graph.setLabelStyleInherited(graph.getSelectionCells());
+			}
+			finally
+			{
+				graph.endArrange(arrange);
+			}
+		}
+	});
 	this.addAction('removeFormat', function()
 	{
 		if (graph.isEnabled() && !graph.isSelectionEmpty() && !graph.isEditing())
@@ -1360,7 +1658,20 @@ Actions.prototype.init = function()
 			}
 		}
 	});
-	this.addAction('vertical', function() { ui.menus.toggleStyle(mxConstants.STYLE_HORIZONTAL, true); });
+	this.addAction('vertical', function()
+	{
+		var cells = graph.getEditableCells(graph.getSelectionCells());
+
+		if (cells.length > 0)
+		{
+			// Table rows and cells keep the side of their title region
+			var value = (mxUtils.getValue(graph.getCurrentCellStyle(cells[0]),
+				mxConstants.STYLE_HORIZONTAL, true)) ? 0 : 1;
+			graph.setTitleTextHorizontal(cells, value == 1);
+			ui.fireEvent(new mxEventObject('styleChanged', 'keys', [mxConstants.STYLE_HORIZONTAL],
+				'values', [value], 'cells', graph.getSelectionCells()));
+		}
+	});
 	this.addAction('shadow', function() { ui.menus.toggleStyle(mxConstants.STYLE_SHADOW); });
 	this.addAction('solid', function()
 	{
@@ -1450,6 +1761,11 @@ Actions.prototype.init = function()
 	    		
 				graph.setCellStyles(mxConstants.STYLE_ROUNDED, value);
 				graph.setCellStyles(mxConstants.STYLE_CURVED, null);
+				graph.setCellStyles('roundedPerimeter', (value == '1') ? '1' : null,
+					graph.getModel().filterCells(cells, function(cell)
+					{
+						return graph.getModel().isVertex(cell);
+					}));
 				ui.fireEvent(new mxEventObject('styleChanged', 'keys', [mxConstants.STYLE_ROUNDED, mxConstants.STYLE_CURVED],
 						'values', [value, '0'], 'cells', graph.getSelectionCells()));
 			}
@@ -1501,11 +1817,23 @@ Actions.prototype.init = function()
 			{
 	    		if (newValue != null)
 				{
-					graph.setCellStyle(mxUtils.trim(newValue), cells);
+					// Reports the new styles like an arrange action (see
+					// Graph.beginArrange), eg. a new rotation moves the
+					// connection points of the shape
+					var arrange = graph.beginArrange();
+					try
+					{
+						graph.setCellStyle(mxUtils.trim(newValue), cells);
+					}
+					finally
+					{
+						graph.endArrange(arrange);
+					}
 				}
 			}, null, null, 400, 220);
-			this.editorUi.showDialog(dlg.container, 420, 300, true, true, null, null, null,
-				new mxRectangle(0, 0, 300, 200), null, 'editStyle');
+			var size = this.editorUi.layoutEditStyleDialog(dlg, cells);
+			this.editorUi.showDialog(dlg.container, size.width, size.height, true, true, null, null, null,
+				size.minSize, null, size.key);
 			dlg.init();
 		}
 	}), null, null, Editor.ctrlKey + '+E');
@@ -1523,6 +1851,25 @@ Actions.prototype.init = function()
 			ui.clearDefaultStyle();
 		}
 	}, null, null, Editor.ctrlKey + '+' + Editor.shiftKey + '+R');
+	this.addAction('setAsDefaultForNewConnections', function()
+	{
+		var cell = graph.getSelectionCell();
+
+		if (graph.isEnabled() && graph.getSelectionCount() == 1 &&
+			graph.getNewEdgeStyleSource(cell) != null)
+		{
+			graph.setNewEdgeStyleFromEdge(cell);
+		}
+	});
+	this.addAction('clearDefaultForNewConnections', function()
+	{
+		var cells = graph.getEditableCells(graph.getSelectionCells());
+
+		if (graph.isEnabled() && cells.length > 0)
+		{
+			graph.setCellStyles('newEdgeStyle', null, cells);
+		}
+	});
 	this.addAction('addWaypoint', function()
 	{
 		var cell = graph.getSelectionCell();
@@ -1552,6 +1899,22 @@ Actions.prototype.init = function()
 				var x = Math.round(graph.snap(pt.x - dx));
 				var y = Math.round(graph.snap(pt.y - dy));
 				handler.addPointAt(handler.state, x, y);
+			}
+		}
+	});
+	this.addAction('addConnectionPoint', function()
+	{
+		var cell = graph.getSelectionCell();
+
+		if (cell != null && graph.isEnabled() && !graph.isCellLocked(cell))
+		{
+			var pt = graph.popupMenuHandler.getTriggerPoint();
+			var constraint = graph.getConnectionConstraintForPoint(
+				graph.view.getState(cell), pt.x, pt.y);
+
+			if (constraint != null)
+			{
+				graph.addConnectionConstraint(cell, constraint);
 			}
 		}
 	});
@@ -1614,16 +1977,17 @@ Actions.prototype.init = function()
 					if (graph.getModel().isEdge(cell))
 					{
 						var geo = graph.getCellGeometry(cell);
-			
-						if (geo != null)
+
+						// Keeps the labels where they are (see resetLabelPositions)
+						if (geo != null && geo.points != null)
 						{
 							geo = geo.clone();
 							geo.points = null;
-							geo.x = 0;
-							geo.y = 0;
-							geo.offset = null;
 							graph.getModel().setGeometry(cell, geo);
 						}
+
+						// Reverts a converted self-loop to its default routing
+						graph.setCellStyles('innerLoopWaypoints', null, [cell]);
 					}
 				}
 			}
@@ -1633,6 +1997,151 @@ Actions.prototype.init = function()
 			}
 		}
 	}, null, null,  Editor.altKey + '+' + Editor.shiftKey + '+R');
+	// Bundle and Unbundle are enabled only for a selection they change, so the
+	// menus and the search show them disabled otherwise (as in Fusion before
+	// they came to every theme, the driver, 19 November 2026): Bundle for two
+	// or more connectors that it ties
+	action = this.addAction('bundle', function()
+	{
+		var tie = graph.bundleEdges(graph.getSelectionCells());
+
+		if (tie != null)
+		{
+			graph.setSelectionCell(tie);
+		}
+	});
+	action.isEnabled = function()
+	{
+		var cells = graph.getSelectionCells();
+		var edges = 0;
+
+		// The connectors that bundleEdges ties (not locked, with a route)
+		for (var i = 0; i < cells.length && edges < 2; i++)
+		{
+			if (graph.canBundleEdge(cells[i]))
+			{
+				edges++;
+			}
+		}
+
+		return Action.prototype.isEnabled.apply(this, arguments) &&
+			graph.isEnabled() && edges > 1;
+	};
+	action = this.addAction('unbundle', function()
+	{
+		graph.unbundleCells(graph.getSelectionCells());
+	});
+	action.isEnabled = function()
+	{
+		return Action.prototype.isEnabled.apply(this, arguments) &&
+			graph.isEnabled() && graph.hasTies(graph.getSelectionCells());
+	};
+	// Selects the connectors of the selected ties, like a double click on a tie
+	action = this.addAction('selectTiedEdges', function()
+	{
+		var cells = graph.getSelectionCells();
+		var seen = new mxDictionary();
+		var result = [];
+
+		for (var i = 0; i < cells.length; i++)
+		{
+			if (graph.isTie(cells[i]))
+			{
+				var members = graph.getTieMembers(cells[i].id);
+
+				for (var j = 0; j < members.length; j++)
+				{
+					if (seen.get(members[j]) == null && graph.view.getState(members[j]) != null)
+					{
+						seen.put(members[j], true);
+						result.push(members[j]);
+					}
+				}
+			}
+		}
+
+		if (result.length > 0)
+		{
+			graph.setSelectionCells(result);
+		}
+	});
+	action.isEnabled = function()
+	{
+		var cells = graph.getSelectionCells();
+		var tie = false;
+
+		for (var i = 0; i < cells.length && !tie; i++)
+		{
+			tie = graph.isTie(cells[i]);
+		}
+
+		return Action.prototype.isEnabled.apply(this, arguments) &&
+			graph.isEnabled() && tie;
+	};
+	this.addAction('resetLabelPositions', function()
+	{
+		var cells = graph.getSelectionCells();
+
+		if (cells != null)
+		{
+			var model = graph.getModel();
+			cells = graph.getEditableCells(graph.addAllEdges(cells));
+
+			// Moves the label of an edge to the center of the edge and the label
+			// cells of an edge onto the edge at their position along it, which is
+			// where new labels and the labels of the edge templates are placed.
+			// Sized vertices in edges keep the offset that centers them.
+			var resetLabel = function(cell, center)
+			{
+				var geo = model.getGeometry(cell);
+
+				if (geo != null && (center || geo.relative) &&
+					((center && geo.x != 0) || geo.y != 0 ||
+					(geo.offset != null && (geo.offset.x != 0 ||
+					geo.offset.y != 0))))
+				{
+					geo = geo.clone();
+					geo.x = (center) ? 0 : geo.x;
+					geo.y = 0;
+					geo.offset = null;
+					model.setGeometry(cell, geo);
+				}
+			};
+
+			// Label cells are vertices (see Graph.beginArrange)
+			var arrange = graph.beginArrange();
+			try
+			{
+				for (var i = 0; i < cells.length; i++)
+				{
+					var cell = cells[i];
+
+					if (model.isEdge(cell))
+					{
+						resetLabel(cell, true);
+
+						for (var j = 0; j < model.getChildCount(cell); j++)
+						{
+							var child = model.getChildAt(cell, j);
+
+							if (graph.isEdgeLabelCell(child) && graph.isCellEditable(child))
+							{
+								resetLabel(child, false);
+							}
+						}
+					}
+					else if (graph.isEdgeLabelCell(cell))
+					{
+						resetLabel(cell, false);
+					}
+				}
+			}
+			finally
+			{
+				graph.endArrange(arrange);
+			}
+		}
+	});
 	action = this.addAction('subscript', mxUtils.bind(this, function()
 	{
 	    if (graph.cellEditor.isContentEditing())
@@ -1647,26 +2156,45 @@ Actions.prototype.init = function()
 			document.execCommand('superscript', false, null);
 		}
 	}), null, null, Editor.ctrlKey + '+.');
-	action = this.addAction('decreaseFontSize', mxUtils.bind(this, function()
+
+	// Steps the font size of each selected cell and of the parts of its label
+	function stepFontSize(delta)
 	{
 		if (!graph.isSelectionEmpty())
 		{
-			var style = graph.getCurrentCellStyle(graph.getSelectionCell());
-			var size = mxUtils.getValue(style, mxConstants.STYLE_FONTSIZE, mxConstants.DEFAULT_FONTSIZE);
-			graph.setCellStyles(mxConstants.STYLE_FONTSIZE, Math.max(1, size - 1),
-				graph.getSelectionCells());
+			var arrange = graph.beginArrange();
+			try
+			{
+				var cells = graph.getEditableCells(graph.getSelectionCells());
+
+				graph.changeFontSize(cells, function(size)
+				{
+					return Math.min(999, Math.max(1, size + delta));
+				});
+
+				for (var i = 0; i < cells.length; i++)
+				{
+					if (graph.model.getChildCount(cells[i]) == 0)
+					{
+						graph.autoSizeCell(cells[i], false);
+					}
+				}
+			}
+			finally
+			{
+				graph.endArrange(arrange);
+			}
 		}
-	}), null, null, Editor.ctrlKey + '+' + Editor.shiftKey + ' + (Numpad)');
-	action = this.addAction('increaseFontSize', mxUtils.bind(this, function()
+	};
+
+	action = this.addAction('decreaseFontSize', function()
 	{
-		if (!graph.isSelectionEmpty())
-		{
-			var style = graph.getCurrentCellStyle(graph.getSelectionCell());
-			var size = mxUtils.getValue(style, mxConstants.STYLE_FONTSIZE, mxConstants.DEFAULT_FONTSIZE);
-			graph.setCellStyles(mxConstants.STYLE_FONTSIZE, Math.min(100, size + 1),
-				graph.getSelectionCells());
-		}
-	}), null, null, Editor.ctrlKey + '+' + Editor.shiftKey + ' - (Numpad)');
+		stepFontSize(-1);
+	}, null, null, Editor.ctrlKey + '+' + Editor.shiftKey + ' - (Numpad)');
+	action = this.addAction('increaseFontSize', function()
+	{
+		stepFontSize(1);
+	}, null, null, Editor.ctrlKey + '+' + Editor.shiftKey + ' + (Numpad)');
 
 	function applyClipPath(cell, clipPath, width, height, graph)
 	{
@@ -1711,7 +2239,8 @@ Actions.prototype.init = function()
 	    	
 	    	if (state != null)
 	    	{
-	    		value = state.style[mxConstants.STYLE_IMAGE] || value;
+	    		value = graph.getStyleValueForEditing(state.cell, mxConstants.STYLE_IMAGE,
+					state.style[mxConstants.STYLE_IMAGE]) || value;
 				clipPath = state.style[mxConstants.STYLE_CLIP_PATH] || clipPath;
 		    }
 	    	
@@ -1835,8 +2364,10 @@ Actions.prototype.init = function()
 				applyClipPath(cell, clipPath, width, height, graph);
 	    	});
 	    	
-	    	ui.showDialog(dlg.container, 380, 390, true, true,
-				null, null, null, new mxRectangle(0, 0, 440, 450));
+	    	// The dialog has its size (its layout can change it)
+	    	ui.showDialog(dlg.container, (dlg.width !== undefined) ? dlg.width : 380,
+				(dlg.height !== undefined) ? dlg.height : 390, true, true, null, null, null,
+				(dlg.minSize !== undefined) ? dlg.minSize : new mxRectangle(0, 0, 440, 450));
 		}
 	}).isEnabled = isGraphEnabled;
 	action = this.addAction('layers', mxUtils.bind(this, function()
@@ -1890,6 +2421,16 @@ Actions.prototype.init = function()
 	}), null, null, Editor.ctrlKey + '+' + Editor.shiftKey + '+P');
 	action.setToggleAction(true);
 	action.setSelectedCallback(mxUtils.bind(this, function() { return ui.isFormatPanelVisible(); }));
+	this.addAction('searchActions', function()
+	{
+		if (ui.isOmniboxEnabled())
+		{
+			ui.showOmnibox();
+		}
+	}, null, null, Editor.ctrlKey + '+' + Editor.altKey + '+P').isEnabled = function()
+	{
+		return ui.isOmniboxEnabled();
+	};
 	action = this.addAction('outline', mxUtils.bind(this, function()
 	{
 		if (this.outlineWindow == null)
@@ -1935,42 +2476,54 @@ Actions.prototype.init = function()
 	action.setToggleAction(true);
 	action.setSelectedCallback(mxUtils.bind(this, function() { return this.outlineWindow != null && this.outlineWindow.window.isVisible(); }));
 
-	this.addAction('editPolygon...', function()
+	// Moves the focus into the text outline when it is shown
+	action = this.addAction('textOutline', mxUtils.bind(this, function()
 	{
-		var cell = graph.getSelectionCell();
-
-		if (graph.isEnabled() && cell != null)
+		if (this.textOutlineWindow == null)
 		{
-			var state = graph.view.getState(cell);
+			var saved = (ui.installWindowPersistence != null) ?
+				mxSettings.getWindowState('textOutline') : null;
+			var tw = (saved != null && saved.w != null) ? saved.w : 280;
+			var th = (saved != null && saved.h != null) ? saved.h : 360;
+			var tx = (saved != null && saved.x != null) ? saved.x :
+				document.body.offsetWidth - tw - 40;
+			var ty = (saved != null && saved.y != null) ? saved.y : 120;
 
-			if (state != null && mxUtils.getValue(state.style,
-				mxConstants.STYLE_SHAPE) === 'mxgraph.basic.polygon')
+			this.textOutlineWindow = new TextOutlineWindow(ui, tx, ty, tw, th);
+			this.textOutlineWindow.window.addListener('show', mxUtils.bind(this, function()
 			{
-				var dlg = new PolygonDialog(ui, cell);
-				ui.showDialog(dlg.container, 680, 540, true, true,
-					function() { dlg.destroy(); },
-					null, null, new mxRectangle(0, 0, 740, 600));
-				dlg.init();
+				ui.fireEvent(new mxEventObject('textOutline'));
+			}));
+			this.textOutlineWindow.window.addListener('hide', function()
+			{
+				ui.fireEvent(new mxEventObject('textOutline'));
+			});
+
+			if (ui.installWindowPersistence != null)
+			{
+				ui.installWindowPersistence('textOutline', this.textOutlineWindow);
+
+				if (saved != null)
+				{
+					ui.restoreWindowState('textOutline', this.textOutlineWindow);
+				}
 			}
+
+			this.textOutlineWindow.window.setVisible(true);
 		}
-	}).isEnabled = isGraphEnabled;
-
-	this.addAction('editConnectionPoints...', function()
-	{
-		var cell = graph.getSelectionCell();
-
-		if (graph.isEnabled() && !graph.isCellLocked(graph.getDefaultParent()) &&
-			cell != null && cell.geometry != null)
+		else
 		{
-			var dlg = new ConnectionPointsDialog(ui, cell);
-	    	ui.showDialog(dlg.container, 400, 450, true, false, function()
-			{
-				dlg.destroy();
-			}, null, null, new mxRectangle(0, 0, 400 + 50, 450 + 50),
-				null, 'editConnectionPoints');
-			dlg.init();
+			this.textOutlineWindow.window.setVisible(!this.textOutlineWindow.window.isVisible());
 		}
-	}, null, null,  Editor.altKey + '+' + Editor.shiftKey + '+Q').isEnabled = isGraphEnabled;
+
+		if (this.textOutlineWindow.window.isVisible())
+		{
+			this.textOutlineWindow.focus();
+		}
+	}), null, null, Editor.altKey + '+' + Editor.shiftKey + '+U');
+
+	action.setToggleAction(true);
+	action.setSelectedCallback(mxUtils.bind(this, function() { return this.textOutlineWindow != null && this.textOutlineWindow.window.isVisible(); }));
 };
 
 /**

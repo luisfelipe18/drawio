@@ -16,81 +16,106 @@
 		// Avoids having to bind all functions to "this"
 		var sb = this;
 
-		// Reusable cells
-		var flow = new mxCell('Vertical Flow Layout', new mxGeometry(0, 0, 270, 280),
-				'swimlane;startSize=20;horizontal=1;childLayout=flowLayout;flowOrientation=north;' +
-				'resizable=0;interRankCellSpacing=50;containerType=tree;fontSize=12;');
-		flow.vertex = true;
-		
-		var flow1 = new mxCell('Start', new mxGeometry(20, 20, 100, 40), 'whiteSpace=wrap;html=1;');
-		flow1.vertex = true;
-		flow.insert(flow1);
-		
-		var flow2 = new mxCell('Task', new mxGeometry(20, 20, 100, 40), 'whiteSpace=wrap;html=1;');
-		flow2.vertex = true;
-		flow.insert(flow2);
-		
-		var edge = new mxCell('', new mxGeometry(0, 0, 0, 0),
-			'html=1;rounded=1;curved=0;sourcePerimeterSpacing=0;' +
-			'targetPerimeterSpacing=0;startSize=6;endSize=6;');
-		edge.geometry.relative = true;
-		edge.edge = true;
-		flow1.insertEdge(edge, true);
-		flow2.insertEdge(edge, false);
-		flow.insert(edge);
-		
-		var flow3 = new mxCell('Task', new mxGeometry(20, 20, 100, 40), 'whiteSpace=wrap;html=1;');
-		flow3.vertex = true;
-		flow.insert(flow3);
-		
-		edge = edge.clone();
-		flow1.insertEdge(edge, true);
-		flow3.insertEdge(edge, false);
-		flow.insert(edge);
-		
-		var flow4 = new mxCell('End', new mxGeometry(20, 20, 100, 40), 'whiteSpace=wrap;html=1;');
-		flow4.vertex = true;
-		flow.insert(flow4);
-		
-		edge = edge.clone();
-		flow2.insertEdge(edge, true);
-		flow4.insertEdge(edge, false);
-		flow.insert(edge);
-		
-		edge = edge.clone();
-		flow3.insertEdge(edge, true);
-		flow4.insertEdge(edge, false);
-		flow.insert(edge);
+		// Live layout containers — configs shared with Insert > Layout via
+		// Menus.layoutContainers (the sidebar uses the titled transparent
+		// swimlane variant, sidebarStyle). The seed cells are authored at
+		// the positions the ELK layout computes: the layout can't run for
+		// the thumbnail, and dropping the template then converges without
+		// moving anything (the run anchors at the content's top-left, so
+		// only the relative positions must match the ELK output).
+		// nodes = [label, x, y]; edges = index pairs.
+		var layoutEdgeStyle = Menus.layoutContainerEdgeStyle +
+			'edgeStyle=orthogonalEdgeStyle;';
+
+		var createLayoutContainer = function(name, title, nodes, edges)
+		{
+			var def = Menus.layoutContainers[name];
+
+			// transparentBounds swimlane: the stored geometry stays pinned at
+			// (0,0,0,0) — the visible box is derived from the children plus
+			// groupPadding and the title bar (see Graph.getTransparentBounds).
+			// The label names the container, not its layout: a layout run
+			// with the container selected replaces the live layout (see
+			// EditorUi.applyLayoutToSelectedContainers), so a layout-specific
+			// title would go stale.
+			var container = new mxCell('Layout Container',
+				new mxGeometry(0, 0, 0, 0), def.sidebarStyle);
+			container.vertex = true;
+
+			var vertices = [];
+
+			for (var i = 0; i < nodes.length; i++)
+			{
+				var v = new mxCell(nodes[i][0], new mxGeometry(nodes[i][1],
+					nodes[i][2], 100, 40), def.vertexStyle);
+				v.vertex = true;
+				vertices.push(container.insert(v));
+			}
+
+			for (var i = 0; i < edges.length; i++)
+			{
+				var e = new mxCell('', new mxGeometry(), (def.edgeStyle != null) ?
+					def.edgeStyle : layoutEdgeStyle);
+				e.geometry.relative = true;
+				e.edge = true;
+				vertices[edges[i][0]].insertEdge(e, true);
+				vertices[edges[i][1]].insertEdge(e, false);
+				container.insert(e);
+			}
+
+			return container;
+		};
+
+		var addLayoutContainerEntry = function(tags, title, name, nodes, edges)
+		{
+			return sb.addEntry(tags, function()
+			{
+				var def = Menus.layoutContainers[name];
+				var container = createLayoutContainer(name, title, nodes, edges);
+
+				return sb.createVertexTemplateFromCells([container],
+					def.width, def.height, title, true);
+			});
+		};
 
 		fns = fns.concat(
 		[
 			this.addDataEntry('container swimlane pool horizontal', 480, 380, 'Horizontal Pool 1',
-				'zZRBbsMgEEVPwx4Gt+o6bptNIkXKCVA8CqhgIiCNndMXG2iUNk6rqq2ysMT8+Z/xvAWE16abO7GTS9ugJvyJ8NpZG9LJdDVqTYCqhvBHAkDjR+B5osvGLt0Jh234TgBS4FXoPSZlZa1Oog+9zqI/KKNFG6vZRirdLERv98MAH8TmpVQzh14dcVWmsw/SUnRRpVGV1qmjbYPQ2RbvcWEdnbGGc8d6GFFywZRE/nF0AbvJ5Ucpbz5HazC4PloOqgkyOaqHBIhKVFuZY7yIwidh+549sYyHjPMyWv4J7WIgCJRdw3sFxA8ZwGUGfe7mTb9CwuAXkFRTSOCWkLDqP5ncTTHht8QE7v+QSSxPL97YO3sQ3wA='),
+				'1ZTLbsMgEEW/hj0Pt+o6bptNIkXKF6B4FFDBREAaO1/fsYFGaeO+1FbtAmnm3rnGHCGIqG0393Knlq4BQ8QdEbV3LqbKdjUYQzjVDRG3hHOKi/D7CZeNLt1JD238SICnwKM0e0jKyjmTxBB7k8Vw0NbIFrtZKWvnW/ABfYbqRmnTLGTv9sO2IcrNQ+lmHoI+wqr8E3shLWWHKkVVOa+Pro3S5DH8jo9rnMSen0+shy1KLtqSyMcBH6GbRDJKmcccnIXoexw56CaqNFHdJGxUgd6qHBNFlCEJ2+fsiTAWGfJl4OIV8MXAlVP2eehv4PkiGX6ZTJ/dfP73QDH+DaCqKVD874Ni1W+SupoiJf7Blbr+QVLYnl7S0Tt7aJ8A'),
 			this.addDataEntry('container swimlane pool horizontal', 480, 360, 'Horizontal Pool 2',
-				'zZRRb8IgEMc/De/06MyerZsvmpj4CYi9CBkUA6itn360UE1da5ZlW3wg4f53f477hUBYoeul5QexNiUqwt4IK6wxPu50XaBSBKgsCVsQABoWgfeJbNZl6YFbrPx3DBANJ66OGJWNMSqKzjcqie4steJViOY7IVW54o05tg2c57uPPppbdPKCm757dieteR1UGlRhrLyYynOVhHCO9dtQGWIYVmzbFr3Pa5UOThdH67GeHL6T0uRLNBq9bULJWZZexIr8NQKiAuVeJBubJZG7KOyv3hvLsEk4x9GyL2hXLUGg2SO8D0D8kAGMM0iG9D4GSGYjSDL4BST5FBJ4RiTN3eT/guhlChF7YkSQ/yGiEN7+wy43+C4/AQ=='),
+				'1ZTRasIwFIafJvfpiZNd223eKAg+QbAHE5Y2kkRtffqdNumkrh3b2AZeFHK+c/6k/ShhIi/rpZMHtbYFGiaemcidtSGuyjpHYxhwXTDxxAA4PQxeJrpZ1+UH6bAKXwlADJykOWIkG2tNhD40JkF/1qWRFVWLfplbV6Hz1M+I7pQ2xUo29tge64PcvfbVwqHXF9z075TdoLWsiXKiyjp9sVWQJgHax4UtTVINw4lte0SfC6VJG6fPQRewnlTSoeRjibbE4BoaOesiqDgxe4zauEK9Vykm5glKH8H+PXs1TIskeVy4+CB81XoFnn1f+id6fmgGxs2kQPqXBqLmI6Iy+AVRsylRcD+imhsf/yLuYUqcuDtxMPtDcVRe79muN7iG3wA='),
 			this.addDataEntry('container swimlane pool horizontal', 360, 480, 'Vertical Pool 1',
-				'xZTRbsIgFIafhsstcKC11zrnjSYmewJiT4SMiqE42z39aMGZabss2bJekHD+n//A+S4gfFE1KyePamNLNIQvCV84a33cVc0CjSFAdUn4EwGgYRF4HnFZ79KjdHjwPwlADLxJc8KobK01Uax9a5JYn3Vl5CFU853SplzL1p66C2ovd6+Xau6w1u+4vdzObqSNbIJKgxpizr8EI9TQCcpXJiXSi9B5bEan6qU00gpthd614UgKiMdMzMSMZ7QocpELhg+MxyZnXXoVT/E8sqEK9V6lxqJIoqyjsP/sfsUYNonkMFV+R3XdwQPKviP7aygwDKVNLr0jwGCIQP4HBMQYAZiCQHMz7hREsjEifEIiIP6PSCiv/1rvffn2PgA='),
+				'zZTfTsMgFIefhksN/9r1elV3syVLfAKyngwiLQsw1/r00kJd3NpEo9FdNOF8P84pfBcgVtbtyoqD3JgKNGKPiJXWGB9XdVuC1ohiVSH2gCjF4UP0aSYlQ4oPwkLjv9JAY8Or0EeIZGuMjtD5TifoTqrWognVclyWxjZgXchJoDupdLUWnTn2v3Ve7F7GamnBqTfYjmciF2gj2kBxP9oL659DEGraA+lrnTrSOcF6aGfvOqB00RWYGrztwpbUwO8zvuALluGiyHnOCdwRFoecVOVl3MXyaAxLUHuZBvMiQeEi2H9MP8sNi+R32jW7cr3ulVJMvu/7x6rotKoupfjKC6FTXvJf8MLnvNDb8dJeSPgPT9mcJ3Zznij/O0+hPL+XQ/bpOX0H'),
 			this.addDataEntry('container swimlane pool vertical', 380, 480, 'Vertical Pool 2',
-				'vZRBbsIwEEVP470zTquuSVs2ICFxAouMsFUnRrYpCafvJHYILaRiQxaRPG/8Pfnfkpkoqmbp5EGtbYmGiQ8mCmdtiKuqKdAYBlyXTLwzAE4fg8+JbtZ3+UE6rMMjAoiCb2mOGMnGWhOhD61J0J90ZWRN1WKntClXsrXHboAPcvc1VAuHXp9xM0zP/qC1bIhyoiRzYUsNqqEDyjp9tnWQJu0YwbYbkU5Lf4suYDPpuEfJ7hJthcG1tOWky6DiDvEWU+EK9V4lWT5A6SPYX7RjgLRIGd7PU9zkuepiA579l+lNHA/5hPs+kyBd/LXtDJ5lO5+yDXPbzvI5fb9M+RazX/frE31TOT5Jfe/Xi/UD'),
-			this.addDataEntry('vertical tree layout', 280, 190, 'Vertical Tree Layout',
-				'7VZLT4NAEP413IHVqtc+7EUTYxvvWxhhk4Ulw1JKf72z7GJBimmiXtQDYeebx858MxPw2CI7rJEX6aOKQXps5bEFKqXtKTssQEov9EXssaUXhj49Xng/oQ1arV9whFxf4hBahz2XFVjkBVCLiBujLQLQ64E3qtLWsNSNdIZlLTLJc5LmpeaoN+JoNHQhm6cKxVHlmsKwZUBAlAoZu0BsqSlwJ/Rs2/vY0gQoFepVnEDp/BFKceQ72ekj4yBywG1TgItI8CvBLo8gJNlVRyXBYZKhFnL0rEFloLEhk1rEOnUs3VoW/RREknZudw7kpQWSd98T4XRwnJ/nn434fza9/8h1nQoNm4JHRq5pWgxvOuvYvajM8HyZzsHNid8MxR4JgX+GhKtv4OBqxMHCTAtBwd8i4npExKh+oJ3YOBHkTtWrEzBvAVLsuxUecIOqymOIu4WscN8KdtsqjOAJUFDOgIZfkSdOSbudgJ5Q9jd/ZlLI455k0zc5f94MKrHNYLAT9t7eiIxbhiC5Fvth9K90YDY5iuNW/OpRvPkfxYlRnP3MKJJ4+uq3usFPwRs='),
-			this.addDataEntry('horizontal tree layout', 310, 160, 'Horizontal Tree Layout',
-				'7VbbToNAEP0a3oGt+N5S9UETY/sDWxhhk4VthqWUfr2zl1oqxTRRX9QHAufMZXfOzKQN2KLa3yPflk8qBxmwZcAWqJR2X9V+AVIGcSjygKVBHIf0BPHdhDWy1nDLEWp9TUDsAnZctuCYB4XioGrNjdsaAej1yHvVaufa6F5616YTleQ1oXmjOeqVOBgLHcnm5SkNSw2RlULmPhFLNSU+goGvPY+lkcmoUC/zAhqPERpx4Bt7ts1nAkQNuO634DMS/Uq0v0cUE/b1AWrYT2pkKS/QPagKNPbk0olcl86DRU7HsARRlMewxJO8cUTxHnuSnD686pc7wEYdeDHd/6h1VwoNqy3PDO5oXoxuupJenavKjC+X6QP8pIT9ORyIEIUXRJh9gwazkQYLMy1ERX9LiJuREKP6gXZi5SHIjeqWJ2JuCTIMt2+oDqq2ziH3KGtxZ0Fo963FDJ4BBd0a0Cgs6sIbabsL0BPG4e4n5hJ1PkCuAHPrz9tBRdobnG2FO3cwJOOmIUiuxe48+1d6kEwO47gZv3oYb/+HcXIYk58ZRoKn335rO/tr8AY='),
-
-			this.addEntry('vertical flow layout', function()
-			{
-		 		return sb.createVertexTemplateFromCells([flow], flow.geometry.width, flow.geometry.height, 'Vertical Flow Layout', true);
-		 	}),
-		 	this.addEntry('horizontal flow layout', function()
-			{
-				var cell = sb.graph.cloneCell(flow);
-				cell.geometry = new mxGeometry(0, 0, 460, 150);
-				cell.style = 'swimlane;html=1;startSize=20;horizontal=0;childLayout=flowLayout;flowOrientation=west;' +
-					'resizable=0;interRankCellSpacing=50;containerType=tree;fontSize=12;';
-				cell.value = 'Horizontal Flow Layout';
-				
-				return sb.createVertexTemplateFromCells([cell], cell.geometry.width, cell.geometry.height, 'Horizontal Flow Layout', true);
-			})
+				'zZTNbsIwDICfJvf8dGhnuo0LSEg8QUQtEi1tkBNGy9OTNCndBpXYgYlDJftznNSfohBR1u0C5V6tbAWGiHciSrTWp6huSzCGcKorIt4I5zR8hH9MVFlfpXuJ0Ph7Gnhq+JLmAImsrTUJOt+ZDN1R10Y2IZsPYWmxAXShzgLdKm2qpezsIR7rvNx+DtkcwekTrId/Yr/QSraB0ri1l+g3oRByHoGyqE+28dLkFSPYxCPybnkGQA/tpIceZQkLsDV47MKSo668SivEa3JFFeidym3FAKVLYHfpHbWGIJu9bVlcWV5GmZyyv5u+knTX9Pz29LkhX5LvMhh/lIxiSgZ/Dhms+E8bL1M2xJNcjdkDbYR0fOr62o+X8Aw='),
+			addLayoutContainerEntry('vertical tree layout', 'Vertical Tree Layout',
+				'verticalTree',
+				[['Root', 90, 40], ['Child 1', 20, 120], ['Child 2', 160, 120]],
+				[[0, 1], [0, 2]]),
+			addLayoutContainerEntry('horizontal tree layout', 'Horizontal Tree Layout',
+				'horizontalTree',
+				[['Root', 40, 60], ['Child 1', 180, 20], ['Child 2', 180, 100]],
+				[[0, 1], [0, 2]]),
+			addLayoutContainerEntry('balloon tree layout radial', 'Balloon Tree Layout',
+				'balloonTree',
+				[['Root', 272, 242], ['Child 1', 392, 173], ['Child 2', 272, 380],
+					['Child 3', 153, 173], ['Child 1.1', 427, 40], ['Child 1.2', 525, 209],
+					['Child 2.1', 370, 477], ['Child 2.2', 175, 477], ['Child 3.1', 20, 209],
+					['Child 3.2', 117, 40]],
+				[[0, 1], [0, 2], [0, 3], [1, 4], [1, 5], [2, 6], [2, 7], [3, 8], [3, 9]]),
+			// Flow seeds list the tied siblings in the order ELK's model-order
+			// tie-break places them (first Task on top / left) so a drop
+			// converges without moving anything.
+			addLayoutContainerEntry('vertical flow layout', 'Vertical Flow Layout',
+				'verticalFlow',
+				[['Start', 36.67, 40], ['Task', 20, 130], ['Task', 150, 130],
+					['End', 36.67, 220]],
+				[[0, 1], [0, 2], [1, 3], [2, 3]]),
+			addLayoutContainerEntry('horizontal flow layout', 'Horizontal Flow Layout',
+				'horizontalFlow',
+				[['Start', 40, 26.67], ['Task', 190, 20], ['Task', 190, 90],
+					['End', 340, 26.67]],
+				[[0, 1], [0, 2], [1, 3], [2, 3]])
 		]);
 		
 		this.setCurrentSearchEntryLibrary();

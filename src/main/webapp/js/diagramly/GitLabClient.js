@@ -51,6 +51,29 @@ GitLabClient.prototype.authToken = 'Bearer';
 GitLabClient.prototype.redirectUri = window.DRAWIO_SERVER_URL + 'gitlab';
 
 /**
+ * Sets the token of this client. Overrides GitHubClient.setToken so that the
+ * GitLab token is not stored as the token of the GitHub client.
+ */
+GitLabClient.prototype.setToken = function(token)
+{
+	_token = token;
+};
+
+/**
+ * Adds the authorization header with the GitLab token to the given request
+ * (used in the inherited GitHubClient.updateUser).
+ */
+GitLabClient.prototype.authorizeRequest = function(req)
+{
+	var temp = this.authToken + ' ' + _token;
+
+	req.setRequestHeaders = function(request, params)
+	{
+		request.setRequestHeader('Authorization', temp);
+	};
+};
+
+/**
  * Authorizes the client, gets the userId and calls <open>.
  */
 GitLabClient.prototype.authenticate = function(success, error)
@@ -87,7 +110,13 @@ GitLabClient.prototype.authenticateStep2 = function(state, success, error)
 {
 	if (window.onGitLabCallback == null)
 	{
+		// The auth server takes every state once, so another try needs a new one
 		var auth = mxUtils.bind(this, function()
+		{
+			this.authenticate(success, error);
+		});
+
+		var signIn = mxUtils.bind(this, function()
 		{
 			var acceptAuthResponse = true;
 			
@@ -95,7 +124,7 @@ GitLabClient.prototype.authenticateStep2 = function(state, success, error)
 			
 			if (authRemembered != null)
 			{
-				var req = new mxXmlRequest(this.redirectUri + '?state=' + encodeURIComponent('cId=' + this.clientId + '&domain=' + window.location.host + '&token=' + state), null, 'GET'); //To identify which app/domain is used
+				var req = new mxXmlRequest(this.redirectUri + '?state=' + encodeURIComponent('cId=' + this.clientId + '&domain=' + window.location.host + '&token=' + state + this.getRedirectPathState()), null, 'GET'); //To identify which app/domain is used
 				
 				req.send(mxUtils.bind(this, function(req)
 				{
@@ -104,7 +133,6 @@ GitLabClient.prototype.authenticateStep2 = function(state, success, error)
 						try
 						{
 							_token = JSON.parse(req.getText()).access_token;
-							this.setToken(_token);
 							this.setUser(null);
 							success();
 						}
@@ -118,9 +146,10 @@ GitLabClient.prototype.authenticateStep2 = function(state, success, error)
 						this.clearPersistentToken();
 						this.setUser(null);
 						_token = null;
-						this.setToken(null);
 
-						if (req.getStatus() == 401) // (Unauthorized) [e.g, invalid refresh token]
+						// (Unauthorized) [e.g, invalid refresh token], which is not
+						// repeated if the token was not cleared
+						if (req.getStatus() == 401 && this.getPersistentToken(true) == null)
 						{
 							auth();
 						}
@@ -133,22 +162,31 @@ GitLabClient.prototype.authenticateStep2 = function(state, success, error)
 			}
 			else
 			{
-				this.ui.showAuthDialog(this, true, mxUtils.bind(this, function(remember, authSuccess)
+				this.ui.showAuthDialog(this, true, this.createAuthorizeFn(state, 'gitlabauth', null, function()
+				{
+					return acceptAuthResponse;
+				}, mxUtils.bind(this, function(state, remember, authSuccess)
 				{
 					var win = window.open(DRAWIO_GITLAB_URL + '/oauth/authorize?client_id=' +
 						this.clientId + '&scope=' + this.scope + 
 						'&redirect_uri=' + encodeURIComponent(this.redirectUri) +
 						'&response_type=code&state=' + encodeURIComponent('cId=' + this.clientId + //To identify which app/domain is used
-							'&domain=' + window.location.host + '&token=' + state) , 'gitlabauth'); 
+							'&domain=' + window.location.host + '&token=' + state + '&relay=1' + this.getRedirectPathState()) , 'gitlabauth');
 					
 					if (win != null)
 					{
-						window.onGitLabCallback = mxUtils.bind(this, function(newAuthInfo, authWindow)
+						window.onGitLabCallback = this.createAuthCallback(state, mxUtils.bind(this, function(newAuthInfo, authWindow)
 						{
 							if (acceptAuthResponse)
 							{
 								window.onGitLabCallback = null;
 								acceptAuthResponse = false;
+								
+								// Closes the dialog, also after a failed sign-in
+								if (authSuccess != null)
+								{
+									authSuccess();
+								}
 								
 								if (newAuthInfo == null)
 								{
@@ -156,13 +194,7 @@ GitLabClient.prototype.authenticateStep2 = function(state, success, error)
 								}
 								else
 								{
-									if (authSuccess != null)
-									{
-										authSuccess();
-									}
-									
 									_token = newAuthInfo.access_token;
-									this.setToken(_token);
 									this.setUser(null);
 									
 									if (remember)
@@ -171,25 +203,33 @@ GitLabClient.prototype.authenticateStep2 = function(state, success, error)
 									}
 									
 									success();
-									
-									if (authWindow != null)
-									{
-										authWindow.close();
-									}
+								}
+								
+								if (authWindow != null)
+								{
+									authWindow.close();
 								}
 							}
 							else if (authWindow != null)
 							{
 								authWindow.close();
 							}
-						});
+						}));
 					}
 					else
 					{
+						window.onGitLabCallback = null;
+						acceptAuthResponse = false;
+						
+						if (authSuccess != null)
+						{
+							authSuccess();
+						}
+						
 						error({message: mxResources.get('serviceUnavailableOrBlocked'), retry: auth});
 					}
 	
-				}), mxUtils.bind(this, function()
+				})), mxUtils.bind(this, function()
 				{
 					if (acceptAuthResponse)
 					{
@@ -201,7 +241,7 @@ GitLabClient.prototype.authenticateStep2 = function(state, success, error)
 			}
 		});
 		
-		auth();
+		signIn();
 	}
 	else
 	{
@@ -351,7 +391,8 @@ GitLabClient.prototype.getRefIndex = function(tokens, isFolder, success, error, 
 		{
 			if (refPos < 2)
 			{
-				error({message: mxResources.get('fileNotFound')});
+				// No URL was found (for checkExists, the other errors are failures)
+				error({message: mxResources.get('fileNotFound'), notFound: true});
 			}
 			else
 			{
@@ -376,7 +417,7 @@ GitLabClient.prototype.getRefIndex = function(tokens, isFolder, success, error, 
 					{
 						error({message: mxResources.get('fileNotFound')});
 					}
-				}), mxUtils.bind(this, function()
+				}), mxUtils.bind(this, function(err)
 				{
 					if (req.getStatus() == 404)
 					{
@@ -385,7 +426,14 @@ GitLabClient.prototype.getRefIndex = function(tokens, isFolder, success, error, 
 					}
 					else
 					{
-						error({message: mxResources.get('fileNotFound')});
+						// Passes on the cause of other failures (eg. 5xx, 429, a network
+						// error or a timeout), so that checkExists does not take them for
+						// a missing file (notFound is set only after all guesses gave 404).
+						// Some have only a code (eg. App.ERROR_BUSY of the sign-in), while
+						// the request of a network error has neither a message nor a code
+						error((err != null && (err.message != null || err.code != null)) ? err :
+							{status: req.getStatus(), message: mxResources.get('error') +
+							((req.getStatus() > 0) ? ' ' + req.getStatus() : '')});
 					}
 				}));
 			}
@@ -396,7 +444,8 @@ GitLabClient.prototype.getRefIndex = function(tokens, isFolder, success, error, 
 };
 
 /**
- * Checks if the client is authorized and calls the next step.
+ * Loads the file with the given path and passes a GitLabFile, or a
+ * GitLabLibrary if asLibrary is true, to success.
  */
 GitLabClient.prototype.getFile = function(path, success, error, asLibrary, checkExists, knownRefPos)
 {
@@ -471,10 +520,9 @@ GitLabClient.prototype.getFile = function(path, success, error, asLibrary, check
 };
 
 /**
- * Translates this point by the given vector.
- * 
- * @param {number} dx X-coordinate of the translation.
- * @param {number} dy Y-coordinate of the translation.
+ * Returns the content of the given file object. Base64 content is decoded
+ * and images and PDFs are converted to data URIs unless a PNG contains a
+ * diagram.
  */
 GitLabClient.prototype.getFileContent = function(data)
 {
@@ -521,10 +569,8 @@ GitLabClient.prototype.getFileContent = function(data)
 };
 
 /**
- * Translates this point by the given vector.
- * 
- * @param {number} dx X-coordinate of the translation.
- * @param {number} dy Y-coordinate of the translation.
+ * Returns a new GitLabFile, or a GitLabLibrary if asLibrary is true, for the
+ * given repository, ref and file object.
  */
 GitLabClient.prototype.createGitLabFile = function(org, repo, ref, data, asLibrary, refPos)
 {
@@ -542,12 +588,15 @@ GitLabClient.prototype.createGitLabFile = function(org, repo, ref, data, asLibra
 };
 
 /**
- * Translates this point by the given vector.
- * 
- * @param {number} dx X-coordinate of the translation.
- * @param {number} dy Y-coordinate of the translation.
+ * Passes a new file with the given filename and data in the folder with the
+ * given ID to success. Asks the user before replacing an existing file
+ * unless overwrite is its last commit ID (the user has confirmed to replace
+ * this version, see App.checkNewFile and checkExists). Libraries are
+ * committed immediately while other files are written when they are saved.
+ * A check of the name that fails goes to error. If active is given and
+ * returns false when the check answers, nothing is asked (see checkExists).
  */
-GitLabClient.prototype.insertFile = function(filename, data, success, error, asLibrary, folderId, base64Encoded)
+GitLabClient.prototype.insertFile = function(filename, data, success, error, asLibrary, folderId, base64Encoded, overwrite, active)
 {
 	asLibrary = (asLibrary != null) ? asLibrary : false;
 	var tok = folderId.split('/');
@@ -558,7 +607,7 @@ GitLabClient.prototype.insertFile = function(filename, data, success, error, asL
 		var org = tokens.slice(0, repoPos).join('/');
 		var repo = tokens[repoPos];
 		var ref = tokens[refPos];
-		path = tokens.slice(refPos + 1, tokens.length).join('/');
+		var path = tokens.slice(refPos + 1, tokens.length).join('/');
 	
 		if (path.length > 0)
 		{
@@ -614,25 +663,40 @@ GitLabClient.prototype.insertFile = function(filename, data, success, error, asL
 				// create if it does not exists
 				error();
 			}
-		}))
+		}), overwrite, error, active)
 	}), error, null, tok.length <= 4);
 };
 
 /**
- * Translates this point by the given vector.
- * 
- * @param {number} dx X-coordinate of the translation.
- * @param {number} dy Y-coordinate of the translation.
+ * Passes true and the last commit ID to fn if the user confirms replacing the
+ * existing file with the given path (or without asking if overwrite is its
+ * last commit ID, the version that the user has confirmed to replace
+ * before), or true if the file does not exist. Cancel and a dismissal of the
+ * question (eg. Escape) pass false. If askReplace is false, an error is
+ * shown for existing files and false is passed to fn. If error is given, a
+ * check that fails for another reason than a file that is not found goes
+ * to error (else true is passed to fn). If active is given and returns
+ * false when the answer comes (eg. the dialog that asked was closed),
+ * nothing is asked and false is passed to fn.
  */
-GitLabClient.prototype.checkExists = function(path, askReplace, fn)
+GitLabClient.prototype.checkExists = function(path, askReplace, fn, overwrite, error, active)
 {
 	this.getFile(path, mxUtils.bind(this, function(file)
 	{
-		if (askReplace)
+		if (active != null && !active())
+		{
+			this.ui.spinner.stop();
+			fn(false);
+		}
+		else if (askReplace && overwrite != null && file.getCurrentEtag() == overwrite)
+		{
+			fn(true, file.getCurrentEtag());
+		}
+		else if (askReplace)
 		{
 			var resume = this.ui.spinner.pause();
 			
-			this.ui.confirm(mxResources.get('replaceIt', [path]), function()
+			this.ui.confirmOrCancel(mxResources.get('replaceIt', [path]), function()
 			{
 				resume();
 				fn(true, file.getCurrentEtag());
@@ -653,7 +717,19 @@ GitLabClient.prototype.checkExists = function(path, askReplace, fn)
 		}
 	}), mxUtils.bind(this, function(err)
 	{
-		fn(true);
+		if (active != null && !active())
+		{
+			this.ui.spinner.stop();
+			fn(false);
+		}
+		else if (error != null && (err == null || !err.notFound))
+		{
+			error(err);
+		}
+		else
+		{
+			fn(true);
+		}
 	}), null, true);
 };
 
@@ -697,10 +773,8 @@ GitLabClient.prototype.writeFile = function(org, repo, ref, path, message, data,
 };
 
 /**
- * Translates this point by the given vector.
- * 
- * @param {number} dx X-coordinate of the translation.
- * @param {number} dy Y-coordinate of the translation.
+ * Commits the data of the given file, as PNG for .png files, with the given
+ * message. If overwrite is true, the latest commit ID is fetched first.
  */
 GitLabClient.prototype.saveFile = function(file, success, error, overwrite, message)
 {
@@ -766,7 +840,7 @@ GitLabClient.prototype.saveFile = function(file, success, error, overwrite, mess
 };
 
 /**
- * Checks if the client is authorized and calls the next step.
+ * Shows the GitLab dialog for picking a folder.
  */
 GitLabClient.prototype.pickFolder = function(fn)
 {
@@ -803,7 +877,6 @@ GitLabClient.prototype.showGitLabDialog = function(showFiles, fn, hideNoFilesErr
 
 	var hd = document.createElement('h3');
 	mxUtils.write(hd, mxResources.get((showFiles) ? 'selectFile' : 'selectFolder'));
-	hd.style.cssText = 'width:100%;text-align:center;margin-top:0px;margin-bottom:12px';
 	content.appendChild(hd);
 
 	var div = document.createElement('div');
@@ -815,6 +888,7 @@ GitLabClient.prototype.showGitLabDialog = function(showFiles, fn, hideNoFilesErr
 	div.style.lineHeight = '1.2em';
 	div.style.height = '274px';
 	content.appendChild(div);
+	Editor.keepFocusInList(div);
 
 	var listItem = document.createElement('div');
 	listItem.style.textOverflow = 'ellipsis';
@@ -841,6 +915,7 @@ GitLabClient.prototype.showGitLabDialog = function(showFiles, fn, hideNoFilesErr
 		link.style.cursor = 'pointer';
 		mxUtils.write(link,  label);
 		mxEvent.addListener(link, 'click', fn);
+		Editor.initKeyboardButton(link);
 
 		if (underline)
 		{
@@ -956,6 +1031,7 @@ GitLabClient.prototype.showGitLabDialog = function(showFiles, fn, hideNoFilesErr
 		nextPageDiv.style.display = 'block';
 		nextPageDiv.style.cursor = 'pointer';
 		mxUtils.write(nextPageDiv, mxResources.get('more') + '...');
+		Editor.initKeyboardButton(nextPageDiv);
 		
 		var nextPage = mxUtils.bind(this, function()
 		{
@@ -1101,6 +1177,7 @@ GitLabClient.prototype.showGitLabDialog = function(showFiles, fn, hideNoFilesErr
 		nextPageDiv.style.display = 'block';
 		nextPageDiv.style.cursor = 'pointer';
 		mxUtils.write(nextPageDiv, mxResources.get('more') + '...');
+		Editor.initKeyboardButton(nextPageDiv);
 		
 		var nextPage = mxUtils.bind(this, function()
 		{
@@ -1225,6 +1302,7 @@ GitLabClient.prototype.showGitLabDialog = function(showFiles, fn, hideNoFilesErr
 		nextPageDiv.style.display = 'block';
 		nextPageDiv.style.cursor = 'pointer';
 		mxUtils.write(nextPageDiv, mxResources.get('more') + '...');
+		Editor.initKeyboardButton(nextPageDiv);
 		
 		var nextPage = mxUtils.bind(this, function()
 		{
@@ -1452,7 +1530,6 @@ GitLabClient.prototype.logout = function()
 	this.clearPersistentToken();
 	this.setUser(null);
 	_token = null;
-	this.setToken(null);
 };
 
 })();

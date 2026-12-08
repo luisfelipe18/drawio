@@ -14,7 +14,8 @@ REQUIREMENTS:
   - Java JDK (for Ant and Closure Compiler)
   - Apache Ant
   - Google Closure Compiler JAR (path configured in build.properties)
-  - Xml2Js.class in etc/build/ (converts stencil XML to JS)
+  - Xml2Js.class in etc/build/ (converts stencil XML to JS). Not needed in the
+    public repository, which ships stencils.min.js without the stencil XML.
 
 OUTPUT FILES (in src/main/webapp/js/):
   - app.min.js          : Full editor application
@@ -27,11 +28,47 @@ OUTPUT FILES (in src/main/webapp/js/):
 
 ================================================================================
 -->
-<project basedir="." default="all">
+<project basedir="." default="all" xmlns:if="ant:if" xmlns:unless="ant:unless">
 	
 	<property file="build.properties.local" />
 	<property file="build.properties" />
 	<taskdef name="jscomp" classname="com.google.javascript.jscomp.ant.CompileTask" classpath="${jscompiler}" />
+
+	<!-- Closure Compiler warning level for all <jscomp> tasks. Defaults to
+	     "quiet" so the build prints only errors and the per-target
+	     "N error(s), N warning(s)" summary. Pre-minified vendor libs
+	     (pako, DOMPurify) otherwise dump their entire contents as benign
+	     warnings, drowning out anything important. Override to see warnings:
+	         ant -Djscomp.warning=default   (or =verbose) -->
+	<property name="jscomp.warning" value="quiet" />
+
+	<!-- Set if the stencil XML sources are present. The public repository
+	     ships js/stencils.min.js without them, so its build keeps that file
+	     instead of running Xml2Js, and adds it to the viewer bundles because
+	     there is no stencil XML for the viewer to load. -->
+	<condition property="stencil.sources">
+		<resourcecount when="greater" count="0">
+			<fileset dir="${war.dir}/stencils" includes="**/*.xml" erroronmissingdir="false"/>
+		</resourcecount>
+	</condition>
+
+	<!-- Set if OrgSettings.js is present (settings of the admin console). The
+	     public repository does not have it (github_excludes), so its build
+	     leaves it out of app.min.js; App.js checks that OrgSettings exists. -->
+	<available property="orgsettings.sources" file="${war.dir}/js/diagramly/OrgSettings.js"/>
+
+	<!-- Set if the sources of the theme Fusion are present (SimpleUi.js and
+	     the other Simple*.js files of fusion.min.js, styles/fusion.css). The
+	     public repository does not have them (github_excludes), so its build
+	     writes neither js/fusion.min.js nor styles/fusion.min.css, and none
+	     into Editor.fusionThemeBuild of app.min.js (FusionTheme.js), which
+	     then neither offers nor starts the theme. -->
+	<condition property="fusion.sources">
+		<and>
+			<available file="${war.dir}/js/diagramly/SimpleUi.js"/>
+			<available file="${war.dir}/styles/fusion.css"/>
+		</and>
+	</condition>
 
 	<!--
 	============================================================================
@@ -41,7 +78,8 @@ OUTPUT FILES (in src/main/webapp/js/):
 	
 	PROCESS:
 	  1. Concatenates all JS from shapes/ and stencils/ directories
-	  2. Runs Xml2Js to convert stencil XML files to JavaScript
+	  2. Runs Xml2Js to convert stencil XML files to JavaScript (only with
+	     stencil.sources, the public repository keeps the shipped file)
 	  3. Minifies combined shapes.js with Closure Compiler
 	
 	OUTPUTS:
@@ -52,15 +90,15 @@ OUTPUT FILES (in src/main/webapp/js/):
 	<target name="merge">
     	<concat destfile="${basedir}/../../build/shapes.js" fixlastline="yes" append="no">
     		<fileset dir="${war.dir}/shapes" includes="**/*.js"/>
-    		<fileset dir="${war.dir}/stencils" includes="**/*.js"/>
+    		<fileset dir="${war.dir}/stencils" includes="**/*.js" erroronmissingdir="false"/>
     	</concat>
-    	
-		<java fork="false" classname="Xml2Js" classpath=".">
+
+		<java if:set="stencil.sources" fork="false" failonerror="true" classname="Xml2Js" classpath=".">
 			<arg value="../../src/main/webapp/stencils"/>
 			<arg value="../../src/main/webapp/js/stencils.min.js"/>
 		</java>
 		
-		<jscomp compilationLevel="simple" debug="false" forceRecompile="true" output="${war.dir}/js/shapes-14-6-5.min.js">
+		<jscomp warning="${jscomp.warning}" compilationLevel="simple" debug="false" forceRecompile="true" output="${war.dir}/js/shapes-14-6-5.min.js">
 			<sources dir="${basedir}/../../build">
 				<file name="shapes.js" />
 			</sources>
@@ -75,7 +113,105 @@ OUTPUT FILES (in src/main/webapp/js/):
 
 	<!--
 	============================================================================
-	TARGET: app (depends on merge)
+	TARGET: extensions
+	============================================================================
+	Builds extensions.min.js (VSDX import, Mermaid, GraphML, OrgChart). Runs
+	before app, which depends on it, and on its own from github-deploy.xml,
+	which rebuilds the public extensions.min.js from the staged sources (the
+	internal build appends VSDX export to this bundle, see extensions-full in
+	build.xml).
+
+	OUTPUTS:
+	  - js/extensions.min.js    : Import/export extensions
+	  - js/orgchart.min.js      : Org chart layout library
+	============================================================================
+	-->
+	<target name="extensions">
+		<delete file="${war.dir}/js/extensions.min.js"/>
+
+		<jscomp warning="${jscomp.warning}" compilationLevel="simple" debug="false" forceRecompile="true" output="${war.dir}/js/extensions.min.js">
+			<sources dir="${war.dir}/js/diagramly">
+				<file name="Extensions.js" />
+				<file name="SpringMove.js" />
+			</sources>
+			<sources dir="${war.dir}/js/diagramly/vsdx">
+				<file name="bmpDecoder.js" />
+				<file name="importer.js" />
+			</sources>
+			<sources dir="${war.dir}/js/diagramly/emf">
+				<file name="emf-svg.js" />
+			</sources>
+			<sources dir="${war.dir}/js/diagramly/graphml">
+				<file name="mxGraphMlCodec.js" />
+			</sources>
+			<sources dir="${war.dir}/js/diagramly/miro">
+				<file name="MiroImporter.js" />
+			</sources>
+			<!-- Tidy up and Style My Diagram: the features and the generated
+			     forest (etc/tidy/train.js), the engine, the styles and the window.
+			     The actions are in app.min.js (TidyActions.js, loadTidy). -->
+			<sources dir="${war.dir}/js/diagramly/tidy">
+				<file name="TidyFeatures.js" />
+				<file name="TidyForest.js" />
+				<file name="Tidy.js" />
+				<file name="TidyStyle.js" />
+				<file name="TidyWindow.js" />
+			</sources>
+		</jscomp>
+
+		<!-- Build orgchart.min.js -->
+		<delete file="${war.dir}/js/orgchart.min.js"/>
+		<concat destfile="${war.dir}/js/orgchart.min.js" fixlastline="yes" append="no">
+			<filelist dir="${war.dir}/js/orgchart" files="bridge.min.js,bridge.collections.min.js,OrgChart.Layout.min.js"/>
+    	</concat>
+		<jscomp warning="${jscomp.warning}" compilationLevel="simple" debug="false" forceRecompile="true" output="${basedir}/.tmp3.js">
+			<sources dir="${war.dir}/js/orgchart">
+				<file name="mxOrgChartLayout.js" />
+			</sources>
+		</jscomp>
+		<concat destfile="${war.dir}/js/orgchart.min.js" fixlastline="yes" append="yes">
+			<filelist dir="${basedir}" files=".tmp3.js"/>
+    	</concat>
+		<delete file="${basedir}/.tmp3.js"/>
+		<jscomp warning="${jscomp.warning}" compilationLevel="simple" debug="false" forceRecompile="true" output="${basedir}/.tmpelk.js">
+			<sources dir="${war.dir}/js/diagramly">
+				<file name="ElkLayout.js" />
+			</sources>
+		</jscomp>
+		<jscomp warning="${jscomp.warning}" compilationLevel="simple" debug="false" forceRecompile="true" output="${basedir}/.tmplibavoid.js">
+			<sources dir="${war.dir}/js/diagramly">
+				<file name="LibavoidRouting.js" />
+			</sources>
+		</jscomp>
+
+		<!-- Append vendor libraries to extensions.min.js.
+		     drawio-elk must come before drawio-mermaid so that window.ELK is
+		     defined when mermaid's layout bridge reads globalThis.ELK, and
+		     before the ElkLayout editor statics so they attach immediately.
+		     The libavoid files are concatenated raw in fixed order: the pure-JS
+		     bundle (self-contained/self-publishing — defines window.Avoid
+		     synchronously on load, like drawio-mermaid) → the shared routing core
+		     (defines AvoidRouting; canonical, vendored verbatim by drawio-mcp) →
+		     the Closure-compiled LibavoidRouting editor binding. -->
+		<concat destfile="${war.dir}/js/extensions.min.js" fixlastline="yes" append="yes">
+			<fileset file="${war.dir}/js/jszip/jszip.min.js"/>
+			<!-- Binary Visio (.vsd/.vss/.vst) converter, defines window.DrawioVsd -->
+			<fileset file="${war.dir}/js/vsd/drawio-vsd.min.js"/>
+			<fileset file="${war.dir}/js/elk/drawio-elk.min.js"/>
+			<filelist dir="${basedir}" files=".tmpelk.js"/>
+			<fileset file="${war.dir}/js/mermaid/drawio-mermaid.min.js"/>
+			<fileset file="${war.dir}/js/orgchart.min.js"/>
+			<fileset file="${war.dir}/js/libavoid-js/libavoid.min.js"/>
+			<fileset file="${war.dir}/js/libavoid-js/libavoid-routing.js"/>
+			<filelist dir="${basedir}" files=".tmplibavoid.js"/>
+    	</concat>
+		<delete file="${basedir}/.tmpelk.js"/>
+		<delete file="${basedir}/.tmplibavoid.js"/>
+	</target>
+
+	<!--
+	============================================================================
+	TARGET: app (depends on merge, extensions)
 	============================================================================
 	Main compilation target - builds all core application JavaScript.
 	
@@ -88,15 +224,17 @@ OUTPUT FILES (in src/main/webapp/js/):
 	  6. Compiles client.min.js (mxGraph core + init)
 	  7. Builds base-viewer.min.js (lightweight viewer)
 	  8. Builds viewer.min.js and viewer-static.min.js
-	  9. Builds extensions.min.js (VSDX import, Mermaid, GraphML, OrgChart)
-	  10. Builds app.min.js (full editor with cloud integrations and Simple.js)
-	
+	  9. Builds app.min.js (full editor with cloud integrations, SimpleClassic.js
+	     and FusionTheme.js) and fusion.min.js (the scripts of the theme Fusion,
+	     only with fusion.sources: the public repository has no theme Fusion)
+	extensions.min.js and orgchart.min.js come from the extensions target.
+
 	OUTPUTS:
 	  - js/viewer.min.js        : Standalone viewer
 	  - js/viewer-static.min.js : Viewer with embedded shapes
 	  - js/app.min.js           : Full editor application
-	  - js/extensions.min.js    : Import/export extensions
-	  - js/orgchart.min.js      : Org chart layout library
+	  - js/fusion.min.js        : Scripts of the theme Fusion (loaded on demand, not public)
+	  - styles/fusion.min.css   : styles/fusion.css without comments (loaded on demand, not public)
 	
 	TEMPORARY FILES (created then deleted):
 	  - Graph-Stylesheet.js, Graph-Resources.js
@@ -104,20 +242,22 @@ OUTPUT FILES (in src/main/webapp/js/):
 	  - .tmp0.js, .tmp1.js, .tmp2.js, .tmp3.js, etc.
 	============================================================================
 	-->
-	<target name="app" depends="merge">
+	<target name="app" depends="merge, extensions">
 		<!-- Step 1: Create runtime configuration -->
 		<delete file="${basedir}/.tmp0.js"/>
-		<echo file="${basedir}/.tmp0.js">
-			window.PROXY_URL = window.PROXY_URL || 'https://viewer.diagrams.net/proxy';
-			window.STYLE_PATH = window.STYLE_PATH || 'https://viewer.diagrams.net/styles';
-			window.SHAPES_PATH = window.SHAPES_PATH || 'https://viewer.diagrams.net/shapes';
-			window.STENCIL_PATH = window.STENCIL_PATH || 'https://viewer.diagrams.net/stencils';
-			window.DRAW_MATH_URL = window.DRAW_MATH_URL || 'https://viewer.diagrams.net/math4/es5';
-			window.GRAPH_IMAGE_PATH  = window.GRAPH_IMAGE_PATH || 'https://viewer.diagrams.net/img';
-			window.mxImageBasePath = window.mxImageBasePath || 'https://viewer.diagrams.net/mxgraph/images';
-			window.mxBasePath = window.mxBasePath || 'https://viewer.diagrams.net/mxgraph/';
+		<!-- The URLs and paths of the viewer bundles: only a string that a script of the page
+			assigned is kept, not an element of the page of that id or name (see js/diagramly/Init.js) -->
+		<echo file="${basedir}/.tmp0.js"><![CDATA[
+			window.PROXY_URL = (typeof window.PROXY_URL === 'string' && window.PROXY_URL) || 'https://viewer.diagrams.net/proxy';
+			window.STYLE_PATH = (typeof window.STYLE_PATH === 'string' && window.STYLE_PATH) || 'https://viewer.diagrams.net/styles';
+			window.SHAPES_PATH = (typeof window.SHAPES_PATH === 'string' && window.SHAPES_PATH) || 'https://viewer.diagrams.net/shapes';
+			window.STENCIL_PATH = (typeof window.STENCIL_PATH === 'string' && window.STENCIL_PATH) || 'https://viewer.diagrams.net/stencils';
+			window.DRAW_MATH_URL = (typeof window.DRAW_MATH_URL === 'string' && window.DRAW_MATH_URL) || 'https://viewer.diagrams.net/math4/es5';
+			window.GRAPH_IMAGE_PATH = (typeof window.GRAPH_IMAGE_PATH === 'string' && window.GRAPH_IMAGE_PATH) || 'https://viewer.diagrams.net/img';
+			window.mxImageBasePath = (typeof window.mxImageBasePath === 'string' && window.mxImageBasePath) || 'https://viewer.diagrams.net/mxgraph/images';
+			window.mxBasePath = (typeof window.mxBasePath === 'string' && window.mxBasePath) || 'https://viewer.diagrams.net/mxgraph/';
 			window.mxLoadStylesheets = window.mxLoadStylesheets || false;
-		</echo>
+		]]></echo>
 
 		<!-- Step 2: Generate Graph-Stylesheet.js from default.xml -->
 		<delete file="${basedir}/.tmp1.js"/>
@@ -148,24 +288,26 @@ OUTPUT FILES (in src/main/webapp/js/):
 		<echo file="${basedir}/Graph-Resources.js" append="true">`);</echo>
 		
 		<!-- Step 4: Compile grapheditor core components -->
-		<jscomp compilationLevel="simple" forceRecompile="true" debug="false" output="${basedir}/grapheditor.min.js">
+		<jscomp warning="${jscomp.warning}" compilationLevel="simple" forceRecompile="true" debug="false" output="${basedir}/grapheditor.min.js">
 			<sources dir="${grapheditor.dir}">
 				<file name="Editor.js" />
 				<file name="EditorUi.js" />
 				<file name="Sidebar.js" />
 				<file name="Graph.js" />
 				<file name="InlineToolbar.js" />
+				<file name="InlineToolbarLook.js" />
 				<file name="Format.js" />
 				<file name="Shapes.js" />
 				<file name="Actions.js" />
 				<file name="Menus.js" />
 				<file name="Toolbar.js" />
 				<file name="Dialogs.js" />
+				<file name="Omnibox.js" />
 			</sources>
 		</jscomp>
 
 		<!-- Step 5: Compile all sidebar shape libraries -->
-		<jscomp compilationLevel="simple" debug="false" forceRecompile="true" output="${basedir}/sidebar.min.js">
+		<jscomp warning="${jscomp.warning}" compilationLevel="simple" debug="false" forceRecompile="true" output="${basedir}/sidebar.min.js">
 			<sources dir="${war.dir}/js/diagramly/sidebar">
 				<file name="Sidebar.js" />
 				<file name="Sidebar-ActiveDirectory.js" />
@@ -175,8 +317,10 @@ OUTPUT FILES (in src/main/webapp/js/):
 				<file name="Sidebar-Android.js" />
 				<file name="Sidebar-ArchiMate.js" />
 				<file name="Sidebar-ArchiMate3.js" />
+				<file name="Sidebar-ArchiMate4.js" />
 				<file name="Sidebar-Arrows2.js" />
 				<file name="Sidebar-Atlassian.js" />
+				<file name="Sidebar-Atlassian2.js" />
 				<file name="Sidebar-AWS.js" />
 				<file name="Sidebar-AWS3.js" />
 				<file name="Sidebar-AWS3D.js" />
@@ -194,6 +338,7 @@ OUTPUT FILES (in src/main/webapp/js/):
 				<file name="Sidebar-CiscoSafe.js" />
 				<file name="Sidebar-Citrix.js" />
 				<file name="Sidebar-Citrix2.js" />
+				<file name="Sidebar-Cloudflare.js" />
 				<file name="Sidebar-Cumulus.js" />
 				<file name="Sidebar-DFD.js" />
 				<file name="Sidebar-Dynamics365.js" />
@@ -238,7 +383,7 @@ OUTPUT FILES (in src/main/webapp/js/):
 		</jscomp>
 		
 		<!-- Step 6: Compile client.min.js (mxGraph core + initialization) -->
-		<jscomp compilationLevel="simple" debug="false" forceRecompile="true" output="${basedir}/client.min.js">
+		<jscomp warning="${jscomp.warning}" compilationLevel="simple" debug="false" forceRecompile="true" output="${basedir}/client.min.js">
 			<sources dir="${war.dir}/js/deflate">
 				<file name="base64.js" />
 			</sources>
@@ -257,14 +402,14 @@ OUTPUT FILES (in src/main/webapp/js/):
 		</jscomp>
 
 		<!-- Minify config snippet -->
-		<jscomp compilationLevel="simple" forceRecompile="true" debug="false" output="${basedir}/.tmp0.min.js">
+		<jscomp warning="${jscomp.warning}" compilationLevel="simple" forceRecompile="true" debug="false" output="${basedir}/.tmp0.min.js">
 			<sources dir="${basedir}">
 				<file name=".tmp0.js"/>
 			</sources>
 		</jscomp>
 		
 		<!-- Step 7: Compile viewer components -->
-		<jscomp compilationLevel="simple" forceRecompile="true" debug="false" output="${basedir}/.tmp1.js">
+		<jscomp warning="${jscomp.warning}" compilationLevel="simple" forceRecompile="true" debug="false" output="${basedir}/.tmp1.js">
 			<sources dir="${grapheditor.dir}">
 				<file name="Editor.js" />
 				<file name="EditorUi.js" />
@@ -280,6 +425,7 @@ OUTPUT FILES (in src/main/webapp/js/):
 				<file name="EditorUi.js" />
 				<file name="Pages.js" />
 				<file name="Trees.js" />
+				<file name="ForceExplorer.js" />
 				<file name="Minimal.js" />
 				<file name="DrawioComment.js" />
 				<file name="DrawioUser.js" />
@@ -292,6 +438,7 @@ OUTPUT FILES (in src/main/webapp/js/):
 
 			<sources dir="${war.dir}/js/diagramly">
 				<file name="GraphViewer.js" />
+				<file name="ViewerModern.js" />
 			</sources>
 		</jscomp>
 		
@@ -325,15 +472,18 @@ OUTPUT FILES (in src/main/webapp/js/):
 			})();
 		</echo>
 		
-		<jscomp compilationLevel="simple" forceRecompile="true" debug="false" output="${basedir}/.tmp2.min.js">
+		<jscomp warning="${jscomp.warning}" compilationLevel="simple" forceRecompile="true" debug="false" output="${basedir}/.tmp2.min.js">
 			<sources dir="${basedir}">
 				<file name=".tmp2.js"/>
 			</sources>
 		</jscomp>
 		
-		<!-- Step 8: Build viewer.min.js -->
+		<!-- Step 8: Build viewer.min.js. Without stencil.sources (public
+		     repository) it contains stencils.min.js before the viewer starts. -->
 		<concat destfile="${war.dir}/js/viewer.min.js" fixlastline="yes" append="no">
-			<filelist dir="${basedir}" files="base-viewer.min.js,.tmp2.min.js"/>
+			<filelist dir="${basedir}" files="base-viewer.min.js"/>
+			<filelist dir="${war.dir}/js" files="stencils.min.js" unless:set="stencil.sources"/>
+			<filelist dir="${basedir}" files=".tmp2.min.js"/>
     	</concat>
 
 		<!-- Build viewer-static.min.js (with shapes and service worker) -->
@@ -362,11 +512,11 @@ OUTPUT FILES (in src/main/webapp/js/):
 		<concat destfile="${war.dir}/js/viewer-static.min.js" fixlastline="yes" append="no">
 			<filelist dir="${basedir}" files="base-viewer.min.js"/>
 			<filelist dir="${war.dir}/js" files="shapes-14-6-5.min.js"/>
+			<filelist dir="${war.dir}/js" files="stencils.min.js" unless:set="stencil.sources"/>
 			<filelist dir="${basedir}" files=".tmp3.js,.tmp2.min.js"/>
 		</concat>
 
 		<!-- Clean up viewer temp files -->
-		<delete file="${war.dir}/js/extensions.min.js"/>
 		<delete file="${basedir}/.tmp0.js"/>
 		<delete file="${basedir}/.tmp0.min.js"/>
 		<delete file="${basedir}/.tmp1.js"/>
@@ -377,7 +527,7 @@ OUTPUT FILES (in src/main/webapp/js/):
 		<delete file="${basedir}/.tmp2.xml"/>
 
 		<!-- Compile base.min.js components (for app) -->
-		<jscomp compilationLevel="simple" debug="false" forceRecompile="true" output="${basedir}/.tmp1.js">
+		<jscomp warning="${jscomp.warning}" compilationLevel="simple" debug="false" forceRecompile="true" output="${basedir}/.tmp1.js">
 			<sources dir="${war.dir}/js/diagramly">
 				<file name="DrawioFile.js" />
 				<file name="LocalFile.js" />
@@ -398,10 +548,40 @@ OUTPUT FILES (in src/main/webapp/js/):
 				<file name="DrawioFileSync.js" />
 				<file name="App.js" />
 				<file name="Menus.js" />
+				<file name="LayoutPicker.js" />
+				<file name="UsedShapes.js" />
+				<file name="PanelHost.js" />
+				<file name="TouchSupport.js" />
+				<file name="PreviewDialog.js" />
+				<file name="TemplateBrowser.js" />
+				<file name="StartScreen.js" />
+				<file name="EditStyle.js" />
+				<file name="CodeField.js" />
+				<file name="CodeDialogs.js" />
+				<file name="EmbedLayout.js" />
+				<file name="MessageTemplate.js" />
+				<file name="AuthLayout.js" />
+				<file name="FormTemplate.js" />
+				<file name="DataSourcesLayout.js" />
+				<file name="LayoutForms.js" />
+				<file name="LayoutCode.js" />
+				<file name="CodeExamples.js" />
+				<file name="ShortcutsSheet.js" />
+				<file name="DraftLayout.js" />
+				<file name="TextOutlineLayout.js" />
+				<file name="LibraryLayout.js" />
+				<file name="SettingsLayouts.js" />
+				<file name="PropertiesLayout.js" />
+				<file name="RulesLayout.js" />
 				<file name="Pages.js" />
+				<file name="PageOverview.js" />
+				<file name="UndoToast.js" />
 				<file name="Trees.js" />
+				<file name="ForceExplorer.js" />
+				<file name="SpringHandle.js" />
 				<file name="Minimal.js" />
-				<file name="DistanceGuides.js" />
+				<file name="Omnibox.js" />
+				<file name="OmniboxIndex.js" />
 				<file name="mxRuler.js" />
 				<file name="mxFreehand.js" />
 				<file name="DrawioUser.js" />
@@ -415,6 +595,8 @@ OUTPUT FILES (in src/main/webapp/js/):
 			<sources dir="${war.dir}/js/diagramly/gif">
 				<file name="GifEncoder.js" />
 				<file name="AnimatedExport.js" />
+				<file name="Mp4Encoder.js" />
+				<file name="AnimationExport.js" />
 			</sources>
 		</jscomp>
 
@@ -431,60 +613,10 @@ OUTPUT FILES (in src/main/webapp/js/):
 
 		<replace file="${basedir}/base.min.js" token="@DRAWIO-VERSION@" value="${version}"/>
 		
-		<!-- Step 9: Build extensions.min.js (VSDX import, Mermaid, GraphML, OrgChart) -->
-		<jscomp compilationLevel="simple" debug="false" forceRecompile="true" output="${war.dir}/js/extensions.min.js">
-			<sources dir="${war.dir}/js/diagramly">
-				<file name="Extensions.js" />
-			</sources>
-			<sources dir="${war.dir}/js/diagramly/vsdx">
-				<file name="bmpDecoder.js" />
-				<file name="importer.js" />
-			</sources>
-			<sources dir="${war.dir}/js/diagramly/emf">
-				<file name="emf-svg.js" />
-			</sources>
-			<sources dir="${war.dir}/js/diagramly/graphml">
-				<file name="mxGraphMlCodec.js" />
-			</sources>
-		</jscomp>
-
-		<!-- Build orgchart.min.js -->
-		<delete file="${war.dir}/js/orgchart.min.js"/>
-		<concat destfile="${war.dir}/js/orgchart.min.js" fixlastline="yes" append="no">
-			<filelist dir="${war.dir}/js/orgchart" files="bridge.min.js,bridge.collections.min.js,OrgChart.Layout.min.js"/>
-    	</concat>
-		<jscomp compilationLevel="simple" debug="false" forceRecompile="true" output="${basedir}/.tmp3.js">
-			<sources dir="${war.dir}/js/orgchart">
-				<file name="mxOrgChartLayout.js" />
-			</sources>
-		</jscomp>
-		<concat destfile="${war.dir}/js/orgchart.min.js" fixlastline="yes" append="yes">
-			<filelist dir="${basedir}" files=".tmp3.js"/>
-    	</concat>
-		<delete file="${basedir}/.tmp3.js"/>
-		<jscomp compilationLevel="simple" debug="false" forceRecompile="true" output="${basedir}/.tmpelk.js">
-			<sources dir="${war.dir}/js/diagramly">
-				<file name="ElkLayout.js" />
-			</sources>
-		</jscomp>
-
-		<!-- Append vendor libraries to extensions.min.js.
-		     drawio-elk must come before drawio-mermaid so that window.ELK is
-		     defined when mermaid's layout bridge reads globalThis.ELK, and
-		     before the ElkLayout editor statics so they attach immediately. -->
-		<concat destfile="${war.dir}/js/extensions.min.js" fixlastline="yes" append="yes">
-			<fileset file="${war.dir}/js/jszip/jszip.min.js"/>
-			<fileset file="${war.dir}/js/elk/drawio-elk.min.js"/>
-			<filelist dir="${basedir}" files=".tmpelk.js"/>
-			<fileset file="${war.dir}/js/mermaid/drawio-mermaid.min.js"/>
-			<fileset file="${war.dir}/js/orgchart.min.js"/>
-    	</concat>
-		<delete file="${basedir}/.tmpelk.js"/>
-
 		<delete file="${basedir}/.tmp1.js"/>
 		
-		<!-- Step 10: Compile full app with cloud integrations -->
-		<jscomp compilationLevel="simple" debug="false" forceRecompile="true" output="${basedir}/.tmp1.js">
+		<!-- Step 9: Compile full app with cloud integrations -->
+		<jscomp warning="${jscomp.warning}" compilationLevel="simple" debug="false" forceRecompile="true" output="${basedir}/.tmp1.js">
 			<sources dir="${war.dir}/js/diagramly">
 				<file name="DrawioFile.js" />
 				<file name="LocalFile.js" />
@@ -517,6 +649,8 @@ OUTPUT FILES (in src/main/webapp/js/):
 			<sources dir="${war.dir}/js/diagramly/gif">
 				<file name="GifEncoder.js" />
 				<file name="AnimatedExport.js" />
+				<file name="Mp4Encoder.js" />
+				<file name="AnimationExport.js" />
 			</sources>
 
 			<!-- Cloud storage integrations -->
@@ -526,9 +660,8 @@ OUTPUT FILES (in src/main/webapp/js/):
 				<file name="DriveFile.js" />
 				<file name="DriveLibrary.js" />
 				<file name="DriveClient.js" />
-				<file name="DropboxFile.js" />
-				<file name="DropboxLibrary.js" />
-				<file name="DropboxClient.js" />
+				<file name="HomeDialog.js" />
+				<file name="OrgSettings.js" if:set="orgsettings.sources" />
 				<file name="OneDriveFile.js" />
 				<file name="OneDriveLibrary.js" />
 				<file name="OneDriveClient.js" />
@@ -552,14 +685,50 @@ OUTPUT FILES (in src/main/webapp/js/):
 			<sources dir="${war.dir}/js/diagramly">
 				<file name="App.js" />
 				<file name="Menus.js" />
+				<file name="LayoutPicker.js" />
+				<file name="UsedShapes.js" />
+				<file name="PanelHost.js" />
+				<file name="TouchSupport.js" />
+				<file name="PreviewDialog.js" />
+				<file name="TemplateBrowser.js" />
+				<file name="StartScreen.js" />
+				<file name="EditStyle.js" />
+				<file name="CodeField.js" />
+				<file name="CodeDialogs.js" />
+				<file name="EmbedLayout.js" />
+				<file name="MessageTemplate.js" />
+				<file name="AuthLayout.js" />
+				<file name="FormTemplate.js" />
+				<file name="DataSourcesLayout.js" />
+				<file name="LayoutForms.js" />
+				<file name="LayoutCode.js" />
+				<file name="CodeExamples.js" />
+				<file name="ShortcutsSheet.js" />
+				<file name="DraftLayout.js" />
+				<file name="TextOutlineLayout.js" />
+				<file name="LibraryLayout.js" />
+				<file name="SettingsLayouts.js" />
+				<file name="PropertiesLayout.js" />
+				<file name="RulesLayout.js" />
 				<file name="Pages.js" />
+				<file name="PageOverview.js" />
+				<file name="UndoToast.js" />
 				<file name="Trees.js" />
+				<file name="ForceExplorer.js" />
+				<file name="SpringHandle.js" />
 				<file name="Minimal.js" />
-				<file name="DistanceGuides.js" />
+				<file name="Omnibox.js" />
+				<file name="OmniboxIndex.js" />
 				<file name="mxRuler.js" />
 				<file name="mxFreehand.js" />
 				<file name="P2PCollab.js" />
-				<file name="Simple.js" />
+				<file name="LightboxModern.js" />
+				<file name="SimpleClassic.js" />
+				<!-- The gate of the theme Fusion: its scripts are in fusion.min.js -->
+				<file name="FusionTheme.js" />
+			</sources>
+			<sources dir="${war.dir}/js/diagramly/tidy">
+				<file name="TidyActions.js" />
 			</sources>
 		</jscomp>
 
@@ -575,6 +744,83 @@ OUTPUT FILES (in src/main/webapp/js/):
     	</concat>
 
 		<replace file="${war.dir}/js/app.min.js" token="@DRAWIO-VERSION@" value="${version}"/>
+
+		<!-- Without the sources of the theme Fusion (the public repository) the
+		     build ships none of it: Editor.fusionThemeBuild is none, so the
+		     theme is neither offered nor started (FusionTheme.js) -->
+		<replace file="${war.dir}/js/app.min.js" token="@FUSION-THEME@" value="none" encoding="UTF-8" unless:set="fusion.sources"/>
+
+		<!-- Build fusion.min.js: the scripts of the theme Fusion, which only its
+		     sessions load (SimpleUi.loadScripts in FusionTheme.js, whose list
+		     SimpleUi.scripts must equal this one; the test fusion-scripts of
+		     test/simple-modern compares them), after app.min.js (SimpleTidy.js
+		     needs TidyActions.js). Only with fusion.sources. -->
+		<jscomp if:set="fusion.sources" warning="${jscomp.warning}" compilationLevel="simple" debug="false" forceRecompile="true" output="${war.dir}/js/fusion.min.js">
+			<sources dir="${war.dir}/js/diagramly">
+				<file name="SimpleUi.js" />
+				<file name="SimpleFormat.js" />
+				<file name="SimpleModern.js" />
+				<file name="SimpleDialogs.js" />
+				<file name="SimpleCalm.js" />
+				<file name="SimpleExport.js" />
+				<file name="SimpleForms.js" />
+				<file name="SimpleBrowser.js" />
+				<file name="SimpleOpen.js" />
+				<file name="SimplePageData.js" />
+				<file name="SimpleFormParts.js" />
+				<file name="SimpleMoreForms.js" />
+				<file name="SimpleCode.js" />
+				<file name="SimpleRules.js" />
+				<file name="SimplePreview.js" />
+				<file name="SimpleLayouts.js" />
+				<file name="SimpleLibraries.js" />
+				<file name="SimpleFiles.js" />
+				<file name="SimpleMessages.js" />
+				<file name="SimpleSettings.js" />
+				<file name="SimpleWindows.js" />
+				<file name="SimpleStates.js" />
+				<file name="SimpleFillLine.js" />
+				<file name="SimpleAccessibility.js" />
+				<file name="SimpleColor.js" />
+				<file name="SimpleFrames.js" />
+				<file name="SimpleOmnibox.js" />
+				<file name="SimpleToast.js" />
+				<file name="SimplePreviewBar.js" />
+				<file name="SimplePaste.js" />
+				<file name="SimpleNextStep.js" />
+				<file name="SimpleSuggestions.js" />
+				<file name="SimpleContextMenu.js" />
+				<file name="SimplePanels.js" />
+				<file name="SimpleAnimation.js" />
+				<file name="SimpleVersions.js" />
+				<file name="SimpleDataSources.js" />
+				<file name="SimplePageSetup.js" />
+				<file name="SimpleMarkup.js" />
+				<file name="SimplePages.js" />
+				<file name="SimpleMenus.js" />
+				<file name="SimpleWording.js" />
+				<file name="SimpleHelp.js" />
+				<file name="SimpleGenerate.js" />
+				<file name="SimpleShapeLibraries.js" />
+				<file name="SimpleUsedShapes.js" />
+				<file name="SimpleTidy.js" />
+			</sources>
+		</jscomp>
+
+		<!-- The release of the scripts, which must equal EditorUi.VERSION of
+		     app.min.js (SimpleUi.scriptsVersion, SimpleUi.isScriptsVersion) -->
+		<replace if:set="fusion.sources" file="${war.dir}/js/fusion.min.js" token="@DRAWIO-VERSION@" value="${version}"/>
+
+		<!-- styles/fusion.min.css: styles/fusion.css without its comments, blank
+		     lines and indents, which the sessions of the theme load outside
+		     developer mode (SimpleUi.cssFile; fusion.css has no comment markers
+		     in its strings, the test fusion-css checks it). Only with
+		     fusion.sources. -->
+		<copy if:set="fusion.sources" file="${war.dir}/styles/fusion.css" tofile="${war.dir}/styles/fusion.min.css" overwrite="true"/>
+		<replaceregexp if:set="fusion.sources" file="${war.dir}/styles/fusion.min.css" match="/\*.*?\*/" flags="gs" replace=""/>
+		<replaceregexp if:set="fusion.sources" file="${war.dir}/styles/fusion.min.css" match="^[ \t]+" flags="gm" replace=""/>
+		<replaceregexp if:set="fusion.sources" file="${war.dir}/styles/fusion.min.css" match="[ \t]+$" flags="gm" replace=""/>
+		<replaceregexp if:set="fusion.sources" file="${war.dir}/styles/fusion.min.css" match="(\r?\n)\s*\n" flags="g" replace="\1"/>
 
 		<!-- Final cleanup -->
 		<delete file="${basedir}/Graph-Stylesheet.js"/>
@@ -592,7 +838,7 @@ OUTPUT FILES (in src/main/webapp/js/):
 	Builds Atlassian (Confluence/Jira) integration bundles.
 	
 	PROCESS:
-	  1. Creates atlas-viewer.min.js = base-viewer + orgchart
+	  1. Creates atlas-viewer.min.js = base-viewer (org chart loads on demand)
 	  2. Compiles mxReader.js for Atlassian connect
 	  3. Creates atlas.min.js = base + extensions + mxReader
 	
@@ -602,12 +848,14 @@ OUTPUT FILES (in src/main/webapp/js/):
 	============================================================================
 	-->
 	<target name="atlas" depends="app">
+		<!-- No orgchart.min.js: every diagram view parses this bundle, and only
+		     an org chart CSV import needs it (loadOrgChartLayouts, or the
+		     plugin's EmbedUtils.js in its bare embed iframes, loads it then) -->
 		<concat destfile="${war.dir}/js/atlas-viewer.min.js" fixlastline="yes" append="no">
 			<file name="${basedir}/base-viewer.min.js" />
-			<file name="${war.dir}/js/orgchart.min.js" />
 		</concat>
 
-		<jscomp compilationLevel="simple" debug="false" forceRecompile="true" output="${basedir}/.tmp0.js">
+		<jscomp warning="${jscomp.warning}" compilationLevel="simple" debug="false" forceRecompile="true" output="${basedir}/.tmp0.js">
 			<sources dir="${war.dir}/connect/common/js">
 				<file name="mxReader.js" />
 			</sources>
@@ -619,9 +867,12 @@ OUTPUT FILES (in src/main/webapp/js/):
 			<file name="${basedir}/.tmp0.js" />
 		</concat>
 
-		<jscomp compilationLevel="simple" debug="false" forceRecompile="true" output="${basedir}/.tmp-simple.js">
+		<jscomp warning="${jscomp.warning}" compilationLevel="simple" debug="false" forceRecompile="true" output="${basedir}/.tmp-simple.js">
 			<sources dir="${war.dir}/js/diagramly">
-				<file name="Simple.js" />
+				<file name="SimpleClassic.js" />
+			</sources>
+			<sources dir="${war.dir}/js/diagramly/tidy">
+				<file name="TidyActions.js" />
 			</sources>
 		</jscomp>
 		<concat destfile="${war.dir}/js/atlas.min.js" fixlastline="yes" append="yes">
@@ -650,7 +901,7 @@ OUTPUT FILES (in src/main/webapp/js/):
 	<target name="integrate" depends="atlas">
 		<copy file="${war.dir}/js/atlas.min.js" tofile="${war.dir}/js/integrate.min.js" overwrite="true"/>
 
-		<jscomp compilationLevel="simple" debug="false" forceRecompile="true" output="${basedir}/.tmp0.js">
+		<jscomp warning="${jscomp.warning}" compilationLevel="simple" debug="false" forceRecompile="true" output="${basedir}/.tmp0.js">
 			<sources dir="${basedir}/../integrate">
 				<file name="Integrate.js" />
 			</sources>

@@ -17,7 +17,9 @@
 		var divider = new mxCell('', new mxGeometry(0, 0, 40, 8), 'line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;');
 		divider.vertex = true;
 
-		var sequenceEdgeStyle = 'newEdgeStyle={"curved":0,"rounded":0};';
+		// Messages drawn from a lifeline are routed by mxEdgeStyle.SequenceMessage (keep in
+		// sync with Sidebar.addUmlPalette and the compressed lifeline entries below)
+		var sequenceEdgeStyle = 'newEdgeStyle={"edgeStyle":"sequenceEdgeStyle","libavoidRouting":0,"curved":0,"rounded":0};';
 		var lifelineStyle = 'shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;dropTarget=0;' +
 			'collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;' + sequenceEdgeStyle;
 		// UML frames below are containers not shapes as used in sequence diagrams
@@ -46,7 +48,7 @@
 		 	this.addEntry(dt + 'classifier', function()
 			{
 		 		var cell1 = new mxCell('&lt;&lt;keyword&gt;&gt;<br><b>Classifier1</b><br>{abstract}', new mxGeometry(0, 0, 140, 183),
-		 			'swimlane;fontStyle=0;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=55;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;');
+		 			'swimlane;swimlaneCorners=1;fontStyle=0;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=55;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;');
 				cell1.vertex = true;
 		 		var field1 = new mxCell('attributes', 
 		 				new mxGeometry(0, 0, 140, 20), 'text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;');
@@ -80,14 +82,14 @@
 		 	this.addEntry(dt + 'classifier', function()
 			{
 		 		var cell1 = new mxCell('Classifier1', new mxGeometry(0, 0, 140, 183),
-		 			'swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;');
+		 			'swimlane;swimlaneCorners=1;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;');
 				cell1.vertex = true;
 		 		var field1 = new mxCell('internal structure', 
 		 				new mxGeometry(0, 0, 140, 30), 'html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;rotatable=0;points=[[0,0.5],[1,0.5]];resizeWidth=1;whiteSpace=wrap;');
 		 		field1.vertex = true;
 		 		cell1.insert(field1);
 		 		var cell2 = new mxCell('', new mxGeometry(0, 0, 140, 140),
-		 			'swimlane;fontStyle=1;align=center;verticalAlign=top;horizontal=1;startSize=0;collapsible=0;marginBottom=0;html=1;strokeColor=none;fillColor=none;');
+		 			'swimlane;swimlaneCorners=1;fontStyle=1;align=center;verticalAlign=top;horizontal=1;startSize=0;collapsible=0;marginBottom=0;html=1;strokeColor=none;fillColor=none;');
 				cell2.vertex = true;
 		 		cell1.insert(cell2);
 		 		var field2 = new mxCell('property1', 
@@ -115,7 +117,7 @@
 		 	this.addEntry(dt + 'classifier', function()
 			{
 		 		var cell1 = new mxCell('Instance1', new mxGeometry(0, 0, 140, 138),
-		 			'swimlane;fontStyle=4;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;');
+		 			'swimlane;swimlaneCorners=1;fontStyle=4;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;');
 				cell1.vertex = true;
 		 		var field1 = new mxCell('slot1', 
 		 				new mxGeometry(0, 0, 140, 30), 'html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;rotatable=0;points=[[0,0.5],[1,0.5]];resizeWidth=1;whiteSpace=wrap;');
@@ -127,7 +129,7 @@
 		 		field2.vertex = true;
 		 		cell1.insert(field2);
 		 		var cell2 = new mxCell('', new mxGeometry(0, 0, 140, 50),
-		 			'swimlane;fontStyle=1;align=center;verticalAlign=top;horizontal=1;startSize=0;collapsible=0;marginBottom=0;html=1;strokeColor=none;fillColor=none;whiteSpace=wrap;');
+		 			'swimlane;swimlaneCorners=1;fontStyle=1;align=center;verticalAlign=top;horizontal=1;startSize=0;collapsible=0;marginBottom=0;html=1;strokeColor=none;fillColor=none;whiteSpace=wrap;');
 				cell2.vertex = true;
 		 		cell1.insert(cell2);
 		 		var field3 = new mxCell('instance2', 
@@ -143,7 +145,7 @@
 		 	this.addEntry(dt + 'classifier', function()
 			{
 		 		var cell1 = new mxCell('&lt;&lt;enumeration&gt;&gt;<br><b>Enum1</b>', new mxGeometry(0, 0, 140, 70),
-		 			'swimlane;fontStyle=0;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=40;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;');
+		 			'swimlane;swimlaneCorners=1;fontStyle=0;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=40;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;');
 				cell1.vertex = true;
 		 		var field1 = new mxCell('literal1', 
 		 				new mxGeometry(0, 0, 140, 30), 'text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;');
@@ -252,7 +254,7 @@
 		 	this.addEntry(dt + 'classifier', function()
 			{
 		 		var cell1 = new mxCell('', new mxGeometry(0, 0, 270, 230),
-		 			'shape=ellipse;container=1;horizontal=1;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;html=1;dashed=1;collapsible=0;');
+		 			'shape=ellipse;perimeter=ellipsePerimeter;container=1;horizontal=1;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;html=1;dashed=1;collapsible=0;');
 				cell1.vertex = true;
 		 		var field1 = new mxCell('Collaboration1', 
 		 				new mxGeometry(0, 0, 270, 30), 'html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;rotatable=0;points=[[0,0.5],[1,0.5]];resizeWidth=1;whiteSpace=wrap;');
@@ -268,7 +270,7 @@
 		 		field2.vertex = true;
 		 		cell1.insert(field2);
 		 		var field3 = new mxCell('Collaboration use 1', 
-		 				new mxGeometry(0, 0, 140, 30), 'shape=ellipse;html=1;align=center;verticalAlign=middle;rotatable=0;dashed=1;whiteSpace=wrap;');
+		 				new mxGeometry(0, 0, 140, 30), 'shape=ellipse;perimeter=ellipsePerimeter;html=1;align=center;verticalAlign=middle;rotatable=0;dashed=1;whiteSpace=wrap;');
 		 		field3.geometry.relative = true;
 		 		field3.geometry.offset = new mxPoint(65, 110);
 		 		field3.vertex = true;
@@ -355,7 +357,7 @@
 		 	this.addEntry(dt + 'class', function()
 			{
 		 		var cell1 = new mxCell('Class1', new mxGeometry(0, 0, 140, 79),
-		 			'swimlane;fontStyle=1;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=29;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;');
+		 			'swimlane;swimlaneCorners=1;fontStyle=1;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=29;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;');
 				cell1.vertex = true;
 		 		var field1 = new mxCell('&lt;&lt;stereotype1&gt;&gt;', 
 		 				new mxGeometry(0, 0, 140, 25), 'text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;');
@@ -391,14 +393,14 @@
 		 	this.addEntry(dt + 'state', function()
 			{
 		 		var cell1 = new mxCell('State1<br>[invariant1]<br>&lt;&lt;extended/final&gt;&gt;', new mxGeometry(0, 0, 140, 176),
-		 			'swimlane;fontStyle=4;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=60;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;rounded=1;absoluteArcSize=1;arcSize=50;whiteSpace=wrap;');
+		 			'swimlane;swimlaneCorners=1;fontStyle=4;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=60;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;rounded=1;absoluteArcSize=1;arcSize=50;whiteSpace=wrap;');
 				cell1.vertex = true;
 		 		var field1 = new mxCell('', 
 		 				new mxGeometry(0, 0, 140, 50), 'fillColor=none;strokeColor=none;container=1;collapsible=0;');
 		 		field1.vertex = true;
 		 		cell1.insert(field1);
 		 		var field2 = new mxCell('State2', 
-		 				new mxGeometry(30, 10, 80, 30), 'html=1;align=center;verticalAlign=middle;rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;');
+		 				new mxGeometry(30, 10, 80, 30), 'html=1;align=center;verticalAlign=middle;rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;roundedPerimeter=1;');
 		 		field2.vertex = true;
 		 		field1.insert(field2);
 				cell1.insert(divider.clone());
@@ -414,23 +416,23 @@
 		 		
 				return sb.createVertexTemplateFromCells([cell1], cell1.geometry.width, cell1.geometry.height, 'State'); 
 			}),
-			this.createVertexTemplateEntry('html=1;align=center;verticalAlign=top;rounded=1;absoluteArcSize=1;arcSize=10;dashed=1;whiteSpace=wrap;', 140, 40,
+			this.createVertexTemplateEntry('html=1;align=center;verticalAlign=top;rounded=1;absoluteArcSize=1;arcSize=10;dashed=1;whiteSpace=wrap;roundedPerimeter=1;', 140, 40,
 				   	'State1', 'State', null, null, dt + 'state'),
-			this.createVertexTemplateEntry('html=1;align=center;verticalAlign=top;rounded=1;absoluteArcSize=1;arcSize=10;dashed=0;whiteSpace=wrap;', 140, 40,
+			this.createVertexTemplateEntry('html=1;align=center;verticalAlign=top;rounded=1;absoluteArcSize=1;arcSize=10;dashed=0;whiteSpace=wrap;roundedPerimeter=1;', 140, 40,
 				   	'State', 'State', null, null, dt + 'state'),
 			this.createVertexTemplateEntry('shape=folder;align=center;verticalAlign=middle;fontStyle=0;tabWidth=100;tabHeight=30;tabPosition=left;html=1;boundedLbl=1;labelInHeader=1;rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;', 140, 90,
 				   	'State1', 'State', null, null, dt + 'state'),
-			this.createVertexTemplateEntry('html=1;align=center;verticalAlign=top;rounded=1;absoluteArcSize=1;arcSize=10;dashed=0;whiteSpace=wrap;', 140, 40,
+			this.createVertexTemplateEntry('html=1;align=center;verticalAlign=top;rounded=1;absoluteArcSize=1;arcSize=10;dashed=0;whiteSpace=wrap;roundedPerimeter=1;', 140, 40,
 				   	'State1, State2, ...', 'State', null, null, dt + 'state'),
-			this.createVertexTemplateEntry('shape=umlState;rounded=1;verticalAlign=top;spacingTop=5;umlStateSymbol=collapseState;absoluteArcSize=1;arcSize=10;html=1;whiteSpace=wrap;', 140, 60,
+			this.createVertexTemplateEntry('shape=umlState;rounded=1;verticalAlign=top;spacingTop=5;umlStateSymbol=collapseState;absoluteArcSize=1;arcSize=10;html=1;whiteSpace=wrap;points=[[0.5,0,0],[0.5,1,0],[0,0.5,0],[1,0.5,0],[0,0,0,2.93,2.93],[1,0,0,-2.93,2.93],[1,1,0,-2.93,-2.93],[0,1,0,2.93,-2.93]];', 140, 60,
 				   	'State1', 'State', null, null, dt + 'state'),
 		 	this.addEntry(dt + 'state entry point', function()
 			{
 		 		var cell1 = new mxCell('State1', new mxGeometry(0, 0, 140, 50),
-		 			'shape=umlState;rounded=1;verticalAlign=middle;align=center;absoluteArcSize=1;arcSize=10;umlStateConnection=connPointRefEntry;boundedLbl=1;whiteSpace=wrap;html=1;');
+		 			'shape=umlState;rounded=1;verticalAlign=middle;align=center;absoluteArcSize=1;arcSize=10;umlStateConnection=connPointRefEntry;boundedLbl=1;whiteSpace=wrap;html=1;points=[[0.5,0,0,5,0],[0.5,1,0,5,0],[0,0.5,0],[1,0.5,0],[0,0,0,12.93,2.93],[1,0,0,-2.93,2.93],[1,1,0,-2.93,-2.93],[0,1,0,12.93,-2.93]];');
 				cell1.vertex = true;
 		 		var field1 = new mxCell('Entry1', 
-		 				new mxGeometry(-40, 40, 50, 20), 'text;verticalAlign=middle;align=center;whiteSpace=wrap;html=1;');
+		 				new mxGeometry(-40, 40, 50, 20), 'text;verticalAlign=middle;align=center;whiteSpace=wrap;html=1;connectable=0;');
 		 		field1.vertex = true;
 		 		cell1.insert(field1);
 				return sb.createVertexTemplateFromCells([cell1], 140, 60, 'State with entry point'); 
@@ -438,10 +440,10 @@
 		 	this.addEntry(dt + 'state exit point', function()
 			{
 		 		var cell1 = new mxCell('State1', new mxGeometry(0, 0, 140, 50),
-		 			'shape=umlState;rounded=1;verticalAlign=middle;spacingTop=0;absoluteArcSize=1;arcSize=10;umlStateConnection=connPointRefExit;boundedLbl=1;whiteSpace=wrap;html=1;');
+		 			'shape=umlState;rounded=1;verticalAlign=middle;spacingTop=0;absoluteArcSize=1;arcSize=10;umlStateConnection=connPointRefExit;boundedLbl=1;whiteSpace=wrap;html=1;points=[[0.5,0,0,5,0],[0.5,1,0,5,0],[0,0.5,0],[1,0.5,0],[0,0,0,12.93,2.93],[1,0,0,-2.93,2.93],[1,1,0,-2.93,-2.93],[0,1,0,12.93,-2.93]];');
 				cell1.vertex = true;
 		 		var field1 = new mxCell('Exit1', 
-		 				new mxGeometry(-40, 40, 50, 20), 'text;verticalAlign=middle;align=center;whiteSpace=wrap;html=1;');
+		 				new mxGeometry(-40, 40, 50, 20), 'text;verticalAlign=middle;align=center;whiteSpace=wrap;html=1;connectable=0;');
 		 		field1.vertex = true;
 		 		cell1.insert(field1);
 		 		
@@ -473,14 +475,14 @@
 				   	'Trigger1 spec.', 'Trigger', null, null, dt + 'trigger'),
 			this.createVertexTemplateEntry('html=1;shape=mxgraph.infographic.ribbonSimple;notch1=0;notch2=20;align=center;verticalAlign=middle;fontSize=14;fontStyle=0;fillColor=#FFFFFF;whiteSpace=wrap;', 160, 40,
 				   	'SendSignalAction1', 'Send Signal Action', null, null, dt + 'send signal action'),
-			this.createVertexTemplateEntry('html=1;align=right;verticalAlign=top;rounded=1;absoluteArcSize=1;arcSize=50;dashed=0;spacingTop=10;spacingRight=30;whiteSpace=wrap;', 300, 160,
+			this.createVertexTemplateEntry('html=1;align=right;verticalAlign=top;rounded=1;absoluteArcSize=1;arcSize=50;dashed=0;spacingTop=10;spacingRight=30;whiteSpace=wrap;roundedPerimeter=1;', 300, 160,
 				   	'&lt;&lt;singleExecution&gt;&gt;', 'Single Execution', null, null, dt + 'single execution'),
 		 	this.addEntry(dt + 'parameter', function()
 			{
 		 		var cell1 = new mxCell('', new mxGeometry(0, 10, 30, 30), 'html=1;');
 				cell1.vertex = true;
 		 		var field1 = new mxCell('Parameter1 spec.', 
-		 				new mxGeometry(40, 0, 100, 20), 'text;verticalAlign=middle;align=center;html=1;');
+		 				new mxGeometry(40, 0, 100, 20), 'text;verticalAlign=middle;align=center;html=1;connectable=0;');
 		 		field1.vertex = true;
 		 		cell1.insert(field1);
 		 		var field2 = new mxCell('', 
@@ -490,9 +492,9 @@
 		 		
 				return sb.createVertexTemplateFromCells([cell1, field1, field2], 140, 40, 'Parameter'); 
 			}),
-			this.createVertexTemplateEntry('html=1;align=center;verticalAlign=top;rounded=1;absoluteArcSize=1;arcSize=10;dashed=0;whiteSpace=wrap;', 140, 40,
+			this.createVertexTemplateEntry('html=1;align=center;verticalAlign=top;rounded=1;absoluteArcSize=1;arcSize=10;dashed=0;whiteSpace=wrap;roundedPerimeter=1;', 140, 40,
 				   	'Action1', 'Action', null, null, dt + 'action'),
-			this.createVertexTemplateEntry('html=1;align=center;verticalAlign=middle;rounded=1;absoluteArcSize=1;arcSize=10;dashed=0;whiteSpace=wrap;', 140, 70,
+			this.createVertexTemplateEntry('html=1;align=center;verticalAlign=middle;rounded=1;absoluteArcSize=1;arcSize=10;dashed=0;whiteSpace=wrap;roundedPerimeter=1;', 140, 70,
 				   	'&lt;&lt;external&gt;&gt;<br>Action1<br>(partition1)', 'Activity Partition', null, null, dt + 'activity partition'),
 		 	this.addEntry(dt + 'object node', function()
 			{
@@ -500,7 +502,7 @@
 		 			'html=1;align=center;verticalAlign=middle;rounded=0;absoluteArcSize=1;arcSize=10;dashed=0;whiteSpace=wrap;');
 				cell1.vertex = true;
 		 		var field1 = new mxCell('{annotation1}', 
-		 				new mxGeometry(0, 60, 140, 30), 'text;verticalAlign=middle;align=center;html=1;');
+		 				new mxGeometry(0, 60, 140, 30), 'text;verticalAlign=middle;align=center;html=1;connectable=0;');
 		 		field1.vertex = true;
 		 		cell1.insert(field1);
 		 		
@@ -512,7 +514,7 @@
 		 			'html=1;align=center;verticalAlign=middle;rounded=0;absoluteArcSize=1;arcSize=10;dashed=0;whiteSpace=wrap;');
 				cell1.vertex = true;
 		 		var field1 = new mxCell('{stream}', 
-		 				new mxGeometry(0, 60, 140, 30), 'text;verticalAlign=middle;align=center;html=1;');
+		 				new mxGeometry(0, 60, 140, 30), 'text;verticalAlign=middle;align=center;html=1;connectable=0;');
 		 		field1.vertex = true;
 		 		cell1.insert(field1);
 		 		
@@ -534,9 +536,9 @@
 			this.createVertexTemplateEntry('html=1;points=[];perimeter=orthogonalPerimeter;fillColor=strokeColor;align=left;verticalAlign=top;spacingLeft=10;', 5, 80,
 				   	'{joinSpec = join spec}', 'Join Node', null, null, dt + 'join node'),
 		    this.addDataEntry('activity partition', 180, 200, 'Activity Partition', '7ZjRbtowFIafJrdTnMBobwltbzZpWvcCLjkQa45P5Jw20KefnRjCBikBnKlURUGyj30c5/vt/JggTvLVg+ZF9h1TkEF8F8SJRqSmlK8SkDKIQpEG8SyIotB8g+i+o5XVrWHBNSjqkxA1CS9cPkMTSUUOqhSo3FglraVrKjNe2CLxJxuaZpSbCc+YKVaZIHgs+Ny2V+ZxTKwkrulRvNqQmUY8naMiLhRolzRHKXlRinq0Wd0jEzL9xtf4TJv7bGrThZAyQYk2W6GyEygrkUuu4H6nKYjiRf2pZ6DxN/yT5J4YNMGqk1odcsgeAHMgvTZdKpFS5nrcNGTDDMQyc2lR6IK8bALLbW4rgik4HQ5rEu9p0qmEmTIJLn/CnLha9hFln3mqsfjF9RLIBQoUikDfvRgapYsdgE9YuEYJi03uExJh7iragdkOWkMZT81lMCXhl3EwNk+TmDpr6+ay3TUlqIyAZsHYMYCXVEFJF6kaHVZ1vRGvyTgu8uUaj4bVWCnbu9W4Uz7Wysd25WM78tkyGrILiZWpZiJNQV2kQ3x0d0UDcR/vcf9h8dKb77t3q8AlsFedi36oNf+1m/0Vrn4P7Fn4/+BPrslU+uri0VQ8+Meop39MPMh5072X4uvbSxlq8Wp/HEp3l15qTM5yER/0bz+Ae1+C+DTv8EGchZ/IT7EML8zZp2cM7RmM9TSNWx+C7p/2t64xur7tdJ5rsONH+0O24YX/wCf79/MS64J8mnF4Yf4RTto+mPd1jjOgm2r7j2Xd9tcfmn8A'),		    
-			this.createVertexTemplateEntry('html=1;align=center;verticalAlign=top;rounded=1;absoluteArcSize=1;arcSize=20;dashed=1;whiteSpace=wrap;', 200, 100,
+			this.createVertexTemplateEntry('html=1;align=center;verticalAlign=top;rounded=1;absoluteArcSize=1;arcSize=20;dashed=1;whiteSpace=wrap;roundedPerimeter=1;', 200, 100,
 				   	'', 'Interruptible Activity Region', null, null, dt + 'interruptible activity region'),
-			this.createVertexTemplateEntry('html=1;align=center;verticalAlign=middle;rounded=1;absoluteArcSize=1;arcSize=10;dashed=1;whiteSpace=wrap;', 140, 40,
+			this.createVertexTemplateEntry('html=1;align=center;verticalAlign=middle;rounded=1;absoluteArcSize=1;arcSize=10;dashed=1;whiteSpace=wrap;roundedPerimeter=1;', 140, 40,
 				   	'State1', 'State', null, null, dt + 'state'),
 			this.addEntry('constraint precondition postcondition selection transformation decision input', function()
 			{
@@ -575,9 +577,9 @@
 			this.createVertexTemplateEntry('shape=mxgraph.uml25.inputPin;html=1;points=[[0,0.5],[1,0.5]];flipH=1;', 30, 30, '', 'Output Pin', null, null, 'output pin'),
 			this.createVertexTemplateEntry('shape=mxgraph.uml25.inputPin;html=1;points=[[0,0.5],[1,0.5]];strokeColor=#ffffff;fillColor=#000000;flipH=1;', 30, 30, '', 'Output Pin', null, null, 'output pin'),
 			this.createVertexTemplateEntry('shape=mxgraph.uml25.behaviorAction;html=1;rounded=1;absoluteArcSize=1;arcSize=10;align=left;spacingLeft=5;whiteSpace=wrap;', 190, 60, 'CallBehaviorAction1', 'Behavior Action', null, null, 'behavior action'),
-			this.createVertexTemplateEntry('html=1;align=center;verticalAlign=top;rounded=1;absoluteArcSize=1;arcSize=10;dashed=0;whiteSpace=wrap;', 140, 40,
+			this.createVertexTemplateEntry('html=1;align=center;verticalAlign=top;rounded=1;absoluteArcSize=1;arcSize=10;dashed=0;whiteSpace=wrap;roundedPerimeter=1;', 140, 40,
 				   	'Action1<br>(Operation1)', 'Call Operation Action', null, null, dt + 'call operation action'),
-			this.createVertexTemplateEntry('html=1;align=center;verticalAlign=middle;rounded=1;absoluteArcSize=1;arcSize=10;dashed=0;whiteSpace=wrap;', 140, 40,
+			this.createVertexTemplateEntry('html=1;align=center;verticalAlign=middle;rounded=1;absoluteArcSize=1;arcSize=10;dashed=0;whiteSpace=wrap;roundedPerimeter=1;', 140, 40,
 				   	'ValueSpecAction1 spec.', 'Value Specification Action', null, null, dt + 'value specification action'),
 		 	this.addEntry(dt + 'action with output', function()
 			{
@@ -585,7 +587,7 @@
 		 			'shape=mxgraph.uml25.action;html=1;align=center;verticalAlign=middle;absoluteArcSize=1;arcSize=10;dashed=0;spacingRight=10;whiteSpace=wrap;');
 				cell1.vertex = true;
 		 		var field1 = new mxCell('variable1', 
-		 				new mxGeometry(110, 0, 60, 30), 'text;verticalAlign=middle;align=left;html=1;');
+		 				new mxGeometry(110, 0, 60, 30), 'text;verticalAlign=middle;align=left;html=1;connectable=0;');
 		 		field1.vertex = true;
 		 		cell1.insert(field1);
 		 		
@@ -597,7 +599,7 @@
 		 			'shape=mxgraph.uml25.action;html=1;align=center;verticalAlign=middle;absoluteArcSize=1;arcSize=10;dashed=0;spacingLeft=10;flipH=1;whiteSpace=wrap;');
 				cell1.vertex = true;
 		 		var field1 = new mxCell('variable1', 
-		 				new mxGeometry(-60, 0, 60, 40), 'text;verticalAlign=middle;align=right;html=1;');
+		 				new mxGeometry(-60, 0, 60, 40), 'text;verticalAlign=middle;align=right;html=1;connectable=0;');
 		 		field1.vertex = true;
 		 		cell1.insert(field1);
 		 		
@@ -610,7 +612,7 @@
 				cell1.vertex = true;
 				
 		 		var field1 = new mxCell('self', 
-		 				new mxGeometry(-60, 0, 60, 40), 'text;verticalAlign=middle;align=right;html=1;');
+		 				new mxGeometry(-60, 0, 60, 40), 'text;verticalAlign=middle;align=right;html=1;connectable=0;');
 		 		field1.vertex = true;
 		 		cell1.insert(field1);
 		 		
@@ -622,7 +624,7 @@
 		 			'shape=mxgraph.uml25.action;html=1;align=center;verticalAlign=middle;absoluteArcSize=1;arcSize=10;dashed=0;spacingLeft=10;flipH=1;whiteSpace=wrap;');
 				cell1.vertex = true;
 		 		var field1 = new mxCell('value1', 
-		 				new mxGeometry(-60, 0, 60, 40), 'text;verticalAlign=middle;align=right;html=1;');
+		 				new mxGeometry(-60, 0, 60, 40), 'text;verticalAlign=middle;align=right;html=1;connectable=0;');
 		 		field1.vertex = true;
 		 		cell1.insert(field1);
 		 		
@@ -636,13 +638,13 @@
 				   	'', 'Time Event Trigger', null, null, dt + 'time event trigger'),
 			this.createVertexTemplateEntry('shape=mxgraph.uml25.actionParams;html=1;align=center;verticalAlign=top;absoluteArcSize=1;arcSize=10;dashed=0;spacingLeft=10;spacingTop=5;whiteSpace=wrap;', 150, 50,
 				   	'Action1', 'Action with Parameters', null, null, dt + 'action with parameters'),
-			this.createVertexTemplateEntry('dashed=1;rounded=1;absoluteArcSize=1;arcSize=20;html=1;verticalAlign=top;align=left;spacingTop=5;spacingLeft=10;whiteSpace=wrap;', 200, 100,
+			this.createVertexTemplateEntry('dashed=1;rounded=1;absoluteArcSize=1;arcSize=20;html=1;verticalAlign=top;align=left;spacingTop=5;spacingLeft=10;whiteSpace=wrap;roundedPerimeter=1;', 200, 100,
 				   	'&lt;&lt;structured&gt;&gt;', 'Structured Activity Node', null, null, dt + 'structured activity node'),
-			this.addDataEntry(dt + 'expansion', 300, 300, 'Expansion', '7Vtdb5swFP01PHbCdsjSxybduodNmtRJe/aCA2gmROB8sF8/EwMpKVHIlouxhZRIudfYXJ9jenp0E4cs4sNLSjfht8Rn3CGfHLJIk0SoT/FhwTh3sBv5Dnl2MHbl28GfL4yi46i7oSlbiy4TsJqwo3zLVMbBUxpvHDLncoF5M/rN8n2S+nUyaFxSRsV6mch5uV4oYrmrZyTHfJqFzC+DNNmu/Tqiv7KEbwV7Spev0R9WZetIboPMdywV0ZLyJx4Fa5kUSXFbWkacrYoCsg1dRuvgRzGmppWZr8dxldqHkWCvMl+svZfo15UX92CHi2geUyWULyyJmUhzeck+8kWoriCuQtwNWRSE4ixJM5UI6rkncuSHkp92rkgLV2dgBxLVYi8pyyRuP8uq3DrzparJ7bphfHXDs5b9lqfOTRmnItqxxvJtGJR3+J5E8sbYPVSwqRm5Ch/QGYrJapUx8Q7Dus5OsE6uw9oJzk1R+7Ewby5fstSF63hy+qKIPniNGFWRfJH5m2ekEynkKikYgJS7ou6NqN/0KGCIoz8dSbiJhAkECR9HEm4iYQpBwmxA2tqc0I/SPiDUh9Y+mnfWZ+ZrbUXlCLtOsUVoZEG/2qI2xzuy0LPcoiF52VyD3vbibBGgtUVnZx01zjr657OOLPC2CNDcWoY7qOAC2ls7aYBRXECDaycNMJJ7b4t7K6ad3K4OLe7J+yJA8wv2HFjgfqtiRty1qjEGtL920gCixhXqIw1a1Xiozdw2HGf3ktmmyhIQXA3s5trQzjWxn6sJ9xxSZA3s6OqlAUZkDezp6qUBRmSH1NW96Gx7lNyT070vzga2dW3o61b/QY24axVdYmBjVy8NIKJLAJ2tnTSAiC4ZkrO9+FUq030uMdDnEgt8LjHQ52rCHVRyDfS5emmAkVwDfa5eGmAkd0g+t2M/13zXSwx0vcQC11v9JRtx1yrBEwNdr14aQCR4YqDr1UuD9/j/NMjw9Bttdfnbn3D/BQ=='),
+			this.addDataEntry(dt + 'expansion', 300, 300, 'Expansion', '7Ztdb9owFIZ/TS47+YMEuCx06y42qVIn7dojJrEWCHLMR/br52ATGkpFshFwoiNRiXMcO/b7OHp16uDR6WL3LNkq/p6GPPHoZ49OZZoq822xm/Ik8QgSoUefPEKQ/vPIlw9a8b4VrZjkS1WnAzEdNixZc5PxSMAWK49OEj3ApBr95vk2lWGZjCqX2KgYL1N5YseL1UKv6gnrtpBlMQ9tINP1Miwj9itLk7Xij3L2Kv7wQ7aM9DLoZMOlEjOWPCYiWuqkSovbMhslfF5MIFuxmVhGP4o2081mvu3bTWobC8Vfdb4Ye6vVP07ohUux4IpLOwcrkL41330o8j5lFX7mqe4vc33JVoQqNldQZECgmIsoVidJlplEVPY9MtNfLLbzCOkZhCcMIr22/RJ5puX8aWeFyszXw5xQ3QWTiwsenVmv3YxI8oQpseGV4c9pYO/wkgp9Y4J2B9lMj9yED/hExXQ+z7h6p2E5z1qyDi7LWkvOVTH3/cT8if7oqU6R5+vu0yL65FdifIj0h07ePDq1oNCLUEgLUK6qug+qN3oUSBtbPwAIjSAM2oAwBAiNIARtQBg55K3VDrdx2geMb+G14+7t9VH3vfaAEmS/p9liDBTu77aYAIX72y12qZbN7+C3N6lscYulLT7Z67iy1/E/73Xcg9oW+6C7C4YbAAYXHHcIGFyw3GuXuE01rVXt5v2tffG4g89BD6pfgkB3B9yYYMDggBsTAhgccGNXD3PP6Ti6ls1WXZa2omsHT3P7cJzbxfPcO+met2myAWBohqEdkx0ChmYY2jHZURf+y3xDyz1WutfVuYPHun0416UIdHfAdCkGDA6YLiWAwQHTpbQLr1J1vc6lXXxruQd1LvVBdxcsNwAMLljuEDC4YLnuvr3c46qXdrDqpT2oegcIdHfAggcYMDhgwQMCGJph8Mf/j0GHx59um8vf/rL7Lw=='),
 		 	this.addEntry(dt + 'execution region', function()
 			{
 		 		var cell1 = new mxCell('Action', new mxGeometry(0, 0, 160, 50),
-		 			'html=1;dashed=0;rounded=1;absoluteArcSize=1;arcSize=20;verticalAlign=middle;align=center;whiteSpace=wrap;');
+		 			'html=1;dashed=0;rounded=1;absoluteArcSize=1;arcSize=20;verticalAlign=middle;align=center;whiteSpace=wrap;roundedPerimeter=1;');
 				cell1.vertex = true;
 		 		var label1 = new mxCell('*', 
 		 				new mxGeometry(1, 0.5, 20, 20), 'text;resizeWidth=0;resizeHeight=0;points=[];part=1;verticalAlign=middle;align=center;html=1;');
@@ -653,7 +655,7 @@
 		 		
 				return sb.createVertexTemplateFromCells([cell1], 160, 50, 'Execution region'); 
 			}),
-			this.addDataEntry(dt + 'execution node action', 210, 60, 'Execution node with action', '7VjbboMwDP2aPG5KQtt1jy3dupdJk/qw5ww8iBSaKqS3ff0cSC/0olZr0boJCSR8gh37nFgWkCDMFkMjJumrjkGR4IkEodHalk/ZIgSlCKcyJsGAcE7xJvz5yCorVulEGBjbcxx46TATagol0ous1GMfKLdL5fHUZpjdgJGgH4s8BReAomH0dBwXllsSH7lWUws9E43kF6zQtcWdywyMlZFQPSWTMYKZjGO3TV94IMLswSAwT6WF0UREzneOLCHmM8YYsDhadQH5koegM7Bmia/MZWxTXzkrmaEpyCT1bh2Piby0k7XrhkN88DQepjTYo3SPywRJc6UYyJGWd58UXSMvq5QctEX8WaXzk6V3D1Tuzwk1oISVM6iEP0SH3+FNS9yYU59P4MMsS/OO7RCqPz9zsHt0rvM8i+HWaYbPYnbici8Sa/fxwlRDStroHjrrvl2x2crCqyLKj89ocPqM1iDUVZVoN0pc3DK8jhbpNMJcLEyrDmEeGmEuFmZ3Sl9FmO5tju1lxeEfDfHH+hqB7TQCqzQCu2ojdP/+EF/J20hxa1OcsUaZ2xzjbP/DuVHmN+Y4mpu/JeXr2z9TvgE='),
+			this.addDataEntry(dt + 'execution node action', 210, 60, 'Execution node with action', '7VjbasMwDP0aP27YTtt1j226dS+DQh/27CVqY3Di4Li3ff2UxL2kFxpoA90IJBAdW7J0joUgxPPj9diINPrUISjivRHPN1rb8ite+6AU4VSGxBsRzim+hL9fWGXFKk2FgcTWceClw1KoBZTIILBSJy5QZjfK4ZGNMbsRI94wFFkEeQCKhtGLJCysfEl8Z1otLAxMMJU/sEV3Fs9dlmCsDIQaKDlPEIxlGObHDIUDAsweDAKrSFqYpiLIfVfI0v7ACRgZQ7GtOMMVgqFhfZGMAnJMjEGjv9nglpUMbeQIYSVhNAI5j5xbz2EiK+35znVPLX44ds8z7Z0wfULxHEsrKoQM2fpySdEd8rFNKYcO9KhVOr9aev9M5e76UANKWLmESvhzdLgTJlriwZy6fDwXZlOaT+yIUD2bZWBP6NzlWYvhznWGazGb5rkXiXWH+GCqPiVddPdz67lbsdnWwqciyrmrW0so7/odbUCouyrRbZW4uWV4Ey3Sa4W5WZhOE8K8tMLcLEyvCWH6jzm2NxWHfzTEX5trBHbUCKzSCOyujdD/+0N8K28rxaNNccZaZR5zjDPeKvMQcxzN/U+UcvvhP5Zf'),
 		 	this.addEntry(dt + 'interaction', function()
 			{
 		 		var cell1 = new mxCell('Interaction heading', new mxGeometry(0, 0, 290, 160), frameStyle + 'width=170;');
@@ -674,11 +676,11 @@
 				return sb.createVertexTemplateFromCells([cell1], cell1.geometry.width, cell1.geometry.height, 'Interaction'); 
 			}),
 			this.addDataEntry(dt + 'lifeline sequence participant', 220, 300, 'Lifelines',
-				'7VRLboMwED2N98SWmnUhaTaNVDW9gANTsGRsd2wg6ek7gAlJW6RuumoXSOP3GXvwk5nI6tMOpav2tgDNxJaJDK0NY1WfMtCa8UQVTGwY5wl9jD8ssKuBTZxEMOEnBj4aWqkbGJFH9QpaGYitfDjryPhKur5saj2JmEgdoKohABKjI/w0Y2lXqQAHJ/Pe2tGghFWhpkk3Kypza4IkC8Z1gda9SCyhP34yCLSWzqvjcIweQcgb9KqFZ/DqfUJtE/qtM2sM5JPZWQyE+IC0Rw+C9KEDT2VqoNsWJRymAdcp43dvTf/nU7gQF4iJ+yteH+2Vexbx7JNooUELGFQu9YKVBmyhuPEmNwK0jSm+KNabodFwo7QBnBZTMUAxEjuwdFl4JkmnilBFRTImJ6lAlVW0iQmUfgTKi3cOGRUxZ99nTixmjv9n7u9lbjLEl+pXMkjL+U0duJsn9wM='),
+				'7VTBbsMgDP0a7ilI63lJu142aWr3AzR4CRIBakjT7uvnJKRRtXbaZaftEMl+fg/b4Qkmiua0QenrF6fAMLFmokDn4hg1pwKMYTzTiokV4zyjj/GnO9XFUM28RLDxJwI+Co7StDAiz/odjLaQjgrxbFIl1NL3YduYicRE7gF1AxGQKibBrzOWd7WOsPOy7KUdLUpYHRvadLWgsHQ2SpJgyhU6/yaxgn78bCAYI33Q+2GMHkEoWwz6CFsI+mNCXRv71oWzFspJ7B1GQkJE6tGDIEPsIFCYW+jWqoLdtOAyZ/zh0PZ/PodL4QIx8TgnAQ4t2BLWN3i8mBOj9/LotNrSdNpWV6dlV0xa6QjqGwK61qovjOVqaDncIWCE010fDFAywQYcXQ+eidJpFevEyEavZDXoqk4yMYEyjEB10c62oiA567bLxF2X8X+X/QWXTYL0Gv2K6yid382hdvWsfgI='),
 			this.addDataEntry(dt + 'lifeline execution', 220, 300, 'Lifelines',
-				'7ZbRjpwgFIafhssmKmO3vay63Zs2aTp9AVbPKgkKBRxn+vQ9II7OOjaTbrJp0o2awH/ODwKfJxKat8cHzVTzVVYgCL0nNNdS2rHVHnMQgiQRrwgtSJJE+JDk80Y09tFIMQ2dvcWQjIYDEz2Myhf+BIJ3ECLGnkSImIYp1+xbMSURminQvAULGiMiyN9mLRsabmGvWOmsAy4Utca2uNIixmYpO8vQokO/0lL9YLoG9/qRTxCCKcMf/Ws4RUPZa8MP8B0M/zWpsrdu6lx2HZSTWUltUTFW4xxOBGbsAAabWQfDfVXDflrgXUaS9z97t/MZnANnidBPi7h4lAv3nJTkz5I2BjiAtrxkYsOKCzxAdeGNLhK07LtqlXFX+IH8ieIEcNykwksBiQeQeFj6hCmTIVATDbyyTdCioDXA6yYMQyeRmVGoz2PN0GEjcHedQbpicIXeAhgl8ST9bGmGt9uW5ZOStHA7NUbiReTdHIo3TfFVU1o8Ax2xamQtOyaWqF9F0HqY9+7bMeuP5y/5fAkfT1yIXAqp/dbSD5G7buUm+SM3u3R0nMbux2sUrSE60/YSiHabhSx+K2T/XyF7lcKVvhWu1yxcN/Gw+0cKFHbnvzgfu/jJ+w0='),
+				'7ZZtb5swEMc/jV9O4qG028sBad9s0tTsC7hwBUvGdm0Tkn36nY0JySBVpUpTp0UJ0t3/7vz44wRJi27/oKlqv8saOEk3JC20lHa0un0BnJMkYjVJS5IkET4kub8QjX00UlSDsG8pSMaCHeU9jMo39gycCQgRYw88RExLlTP7jk9JJM0VaNaBBY0RHuQfs5YPLbOwVbRypQNuFLXWdrjTMkazksJSLNHBr7VUP6luwC0/8gmcU2XYk1+GUzRUvTZsB49g2K9Jlb11UxdSCKimYiW1RcVYjXM4EaixAxg0cwHDpm5gO23wLifJ7UvvTj6HY+AokfTr7Bh46UFUsFnJS4rZ4eyJ7iSrH3F1TDRno0VnmbilHdSvJGjZi3qRcVf6Kf0dgrawv8iBlwIEDyDxevQBU6aCwEk0sNq2QYuC1gJr2jBMOonUjEJzHGvGDI1A2jp16YK6BWwniCiJd+dny3L8u2M5fTKSle6kxkh8Evk0h+KLRfFqUVb+gTaC1MpGCspP4V6Fznp8t+5tMcvX5b8g8plxXkgutb/M9HPkfm8lNXmV1JtsrDiM7pc1bpfYHvl+D7Y3F5tlfG2W/wqa72mWf6U5ZtfmeCVw7DUfoAmiO3+N+tjZx+pv'),
 			this.addDataEntry(dt + 'destruction occurence specification', 100, 300, 'Destruction Occurence Specification',
-				'lVTLbsMgEPwa7g6Oml5rO82llaqmP0DsrUHCxgX86td3wTiPJq7Sg6VldgbY3TEkTqthp1nDX1UBksRbEqdaKTtF1ZCClIRGoiBxRiiN8CP0eSG78tmoYRpqe4+AToKOyRYm5EV8ghQ1hK2MHWXIGM4aF7aVnEkkThrQogILGjMywG8nLOm5sLBvWO6kPRaKGLcVVpqtMMxVbRlKdFgXWjUfTJfgrh95gpSsMeLgr+EQDXmrjejgHYz4nlHVWnd0quoa8lncKG0RMVbjGQ4EZmwPBsOkhn5blLCfC9wkhD58ta7zCRwTR4jET2d5eVBn6hOJpr9ICxt0oK3ImVyQYoEdFBfa6IKgVVsXV4xN5jfyE8UDYFh0hYeCJXagcFh6REovCssDI5qcE3EQJQ+yeAaZmYDyqD2ZDIPgs9uei68895fVMpyWVqOzBjMcijBZ6z2ydzxz5cm7WkBvt2CYK50UYyA/hvVZh9Y3GrT+f39wefrffe7iOfgB'),
+				'lVTLboMwEPwa3ylETa+FpLm0UpX0Bxy8BUvGJrZ59eu7NiY0ConSA9Lu7Az27g6QJKv6naZ1+aEYCJJsSZJppewYVX0GQpA44owkGxLHET4kfrtRffLVqKYapH1EEI+ClooGRuSdf4PgEsKrjB1EqJiS1i5sKjGRSJLWoHkFFjRWRIA/ZyztSm7hUNPcSTtsFLHSVtjp5gnDXElLUaJDzrSqv6guwF0/8gQhaG340V/DIRryRhvewh4M/5lQ1Vh3dKakhHwS10pbRIzVeIYDgRrbgcEwldBtWQGHqcF1SuLnU+Mmn8K5cIZI8jonBk4NyBy2C7w4mxPBj7RVnO3xdlwWF2+LLpjYUgvsDkGrRrIrxnrjj/Q7BG2hv+kDDwUT7EDhevSAlI4zWwZGNHolKoEXZZAlE0jNCBRn7WwrDIKzll2WXLnsnrk2uB+tBmcGakpgYZfWu+LgeObKhQ+NIF4eQT91OiqGQH4J+Z8JrRYGtPr/fDCdv3Bfu/gB/AI='),
 		 	this.addEntry(dt + 'interaction', function()
 			{
 		 		var cell1 = new mxCell('Interaction heading', new mxGeometry(0, 0, 290, 250), frameStyle + 'width=170;');
@@ -699,7 +701,7 @@
 			}),
 		 	this.addEntry(dt + 'lifeline continuation', function()
 			{
-		 		var cell1 = new mxCell('Continuation1', new mxGeometry(30, 60, 160, 30), 'rounded=1;dashed=0;whiteSpace=wrap;html=1;');
+		 		var cell1 = new mxCell('Continuation1', new mxGeometry(30, 60, 160, 30), 'rounded=1;dashed=0;whiteSpace=wrap;html=1;roundedPerimeter=1;');
 				cell1.vertex = true;
 		 		var cell2 = new mxCell('Lifeline1', new mxGeometry(0, 0, 100, 200), lifelineStyle);
 				cell2.vertex = true;
@@ -754,7 +756,7 @@
 		 	this.addEntry(dt + 'use case', function()
 			{
 		 		var cell1 = new mxCell('Class1', new mxGeometry(0, 0, 180, 140),
-		 			'swimlane;fontStyle=1;align=center;horizontal=1;startSize=30;collapsible=0;html=1;whiteSpace=wrap;');
+		 			'swimlane;swimlaneCorners=1;fontStyle=1;align=center;horizontal=1;startSize=30;collapsible=0;html=1;whiteSpace=wrap;');
 				cell1.vertex = true;
 		 		var field1 = new mxCell('Heading1', 
 		 				new mxGeometry(0, 0, 140, 70), frameStyle + 'width=80;');
@@ -810,7 +812,7 @@
 		 	this.addEntry(dt + 'classifier', function()
 			{
 		 		var cell1 = new mxCell('', new mxGeometry(0, 0, 180, 120),
-		 			'shape=ellipse;container=1;horizontal=1;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;html=1;dashed=0;collapsible=0;');
+		 			'shape=ellipse;perimeter=ellipsePerimeter;container=1;horizontal=1;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;html=1;dashed=0;collapsible=0;');
 				cell1.vertex = true;
 		 		var field1 = new mxCell('UseCase1', 
 		 				new mxGeometry(0, 0, 180, 30), 'html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rotatable=0;whiteSpace=wrap;');
@@ -837,7 +839,7 @@
 			    var cell2 = new mxCell('UseCase1', new mxGeometry(0, 0, 160, 30), 'html=1;align=left;spacingLeft=4;verticalAlign=middle;strokeColor=none;fillColor=none;fontStyle=1;whiteSpace=wrap;');
 			    cell2.vertex = true;
 			    cell1.insert(cell2);
-				var symbol = new mxCell('', new mxGeometry(1, 0, 20, 16), 'shape=ellipse;');
+				var symbol = new mxCell('', new mxGeometry(1, 0, 20, 16), 'shape=ellipse;perimeter=ellipsePerimeter;');
 				symbol.vertex = true;
 				symbol.geometry.relative = true;
 				symbol.geometry.offset = new mxPoint(-25, 7);
@@ -890,7 +892,7 @@
 			{
 		    	var cell1 = new mxCell('InformationItem1', new mxGeometry(0, 0, 200, 50), 'align=left;spacingLeft=10;html=1;dashed=0;whiteSpace=wrap;');
 		    	cell1.vertex = true;
-		    	var cell2 = new mxCell('', new mxGeometry(1, 0.5, 30, 20), 'shape=triangle;fillColor=strokeColor;');
+		    	var cell2 = new mxCell('', new mxGeometry(1, 0.5, 30, 20), 'shape=triangle;perimeter=trianglePerimeter;fillColor=strokeColor;');
 		    	cell2.geometry.relative = true;
 		    	cell2.geometry.offset = new mxPoint(-45, -10);
 		    	cell2.vertex = true;
@@ -1163,9 +1165,9 @@
 		 	this.createEdgeTemplateEntry('html=1;verticalAlign=top;labelBackgroundColor=none;endArrow=open;endFill=0;', 160, 0, '&lt;&lt;multicast/multireceive&gt;&gt;', 'Control Flow', null, 'control flow'),
 			this.addEntry('action', function()
 			{
-		    	var cell1 = new mxCell('Action1', new mxGeometry(0, 5, 100, 30), 'html=1;rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;');
+		    	var cell1 = new mxCell('Action1', new mxGeometry(0, 5, 100, 30), 'html=1;rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;roundedPerimeter=1;');
 		    	cell1.vertex = true;
-		    	var cell2 = new mxCell('Action2', new mxGeometry(180, 5, 100, 30), 'html=1;rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;');
+		    	var cell2 = new mxCell('Action2', new mxGeometry(180, 5, 100, 30), 'html=1;rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;roundedPerimeter=1;');
 		    	cell2.vertex = true;
 				var edge1 = new mxCell('', new mxGeometry(0, 0, 0, 0), 'html=1;rounded=0;labelBackgroundColor=none;align=left;spacingLeft=5;endArrow=open;endFill=0;');
 				edge1.geometry.relative = true;
@@ -1293,7 +1295,7 @@
 			}),
 			this.addEntry('message', function()
 			{
-		    	var cell1 = new mxCell('Message1', new mxGeometry(40, 0, 80, 30), 'html=1;rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;');
+		    	var cell1 = new mxCell('Message1', new mxGeometry(40, 0, 80, 30), 'html=1;rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;roundedPerimeter=1;');
 		    	cell1.vertex = true;
 				var edge1 = new mxCell('', new mxGeometry(0, 0, 0, 0), 'endArrow=open;html=1;rounded=0;align=center;verticalAlign=top;endFill=0;labelBackgroundColor=none;endSize=6;');
 				edge1.geometry.setTerminalPoint(new mxPoint(0, 15), true);
@@ -1305,7 +1307,7 @@
 			}),
 			this.addEntry('message', function()
 			{
-		    	var cell1 = new mxCell('Message1', new mxGeometry(0, 0, 80, 30), 'html=1;rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;');
+		    	var cell1 = new mxCell('Message1', new mxGeometry(0, 0, 80, 30), 'html=1;rounded=1;absoluteArcSize=1;arcSize=10;whiteSpace=wrap;roundedPerimeter=1;');
 		    	cell1.vertex = true;
 				var edge1 = new mxCell('', new mxGeometry(0, 0, 0, 0), 'endArrow=open;html=1;rounded=0;align=center;verticalAlign=top;endFill=0;labelBackgroundColor=none;endSize=6;');
 				edge1.geometry.setTerminalPoint(new mxPoint(120, 15), false);

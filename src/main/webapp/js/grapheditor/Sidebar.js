@@ -14,9 +14,12 @@ function Sidebar(editorUi, container)
 	// and surfaces when the user hovers over empty sidebar space.
 	this.container.setAttribute('title', mxResources.get('sidebarTooltip'));
 	this.palettes = new Object();
-	this.taglist = new Object();
+	// Null prototype as the taglist is looked up with user-typed search
+	// terms, eg. __proto__ must not resolve to inherited members
+	this.taglist = Object.create(null);
 	this.lastCreated = 0;
 	this.showTooltips = true;
+	this.recentShapes = [];
 	this.graph = editorUi.createTemporaryGraph(this.editorUi.editor.graph.getStylesheet());
     this.graph.cellRenderer.minSvgStrokeWidth = this.minThumbStrokeWidth;
 	this.graph.cellRenderer.antiAlias = this.thumbAntiAlias;
@@ -27,8 +30,11 @@ function Sidebar(editorUi, container)
 	// Uses the initial default style for rendering the sidebars
 	this.initialDefaultVertexStyle = mxUtils.clone(editorUi.editor.graph.defaultVertexStyle);
 	this.initialDefaultEdgeStyle = mxUtils.clone(editorUi.editor.graph.defaultEdgeStyle);
+	// Keys that do not identify a shape in the style to libraries map, eg. the
+	// label perimeter that is added to shapes with labels outside on insert and
+	// the corners of new swimlanes, which swimlanes saved before do not have
 	this.ignoredStyles = ['html', 'whiteSpace', 'aspect', 'points', 'verticalLabelPosition',
-		'labelPosition', 'outlineConnect'].concat(Graph.cellStyles);
+		'labelPosition', 'outlineConnect', 'labelPerimeter', 'swimlaneCorners'].concat(Graph.cellStyles);
 	
 	// Wrapper for entries and footer
 	this.wrapper = document.createElement('div');
@@ -48,11 +54,17 @@ function Sidebar(editorUi, container)
 		}
 	});
 
-	this.pointerDownHandler = mxUtils.bind(this, function()
+	this.pointerDownHandler = mxUtils.bind(this, function(evt)
 	{
 		if (this.tooltipCloseImage == null || this.tooltipCloseImage.style.display == 'none')
 		{
 			this.showTooltips = false;
+			this.hideTooltip();
+		}
+		// Closes closable tooltips on pointer events outside of the tooltip
+		else if (this.tooltip != null && this.tooltip.style.display != 'none' &&
+			!this.isEventSourceInside(this.tooltip, evt))
+		{
 			this.hideTooltip();
 		}
 	});
@@ -60,20 +72,9 @@ function Sidebar(editorUi, container)
 	this.pointerMoveHandler = mxUtils.bind(this, function(evt)
 	{
 		if (Date.now() - this.lastCreated > 300 && (this.tooltipCloseImage == null ||
-			this.tooltipCloseImage.style.display == 'none'))
+			this.tooltipCloseImage.style.display == 'none') &&
+			!this.isEventSourceInside(this.currentElt, evt))
 		{
-			var src = mxEvent.getSource(evt);
-			
-			while (src != null)
-			{
-				if (src == this.currentElt)
-				{
-					return;
-				}
-				
-				src = src.parentNode;
-			}
-			
 			this.hideTooltip();
 		}
 	});
@@ -190,6 +191,35 @@ Sidebar.prototype.tooltipDelay = 300;
 Sidebar.prototype.dropTargetDelay = 200;
 
 /**
+ * Returns the image of the given name (triangleUp, triangleRight,
+ * triangleDown, triangleLeft, roundDrop or refreshTarget) of the targets of
+ * shapes dragged over the diagram, the one under the pointer for active: in
+ * the colors of the canvas (Graph.getCanvasPalette), else the image of the
+ * sidebar.
+ */
+Sidebar.prototype.getDropTargetImage = function(name, active)
+{
+	var palette = Graph.getCanvasPalette();
+
+	return (palette != null) ? Graph.getCanvasImages(palette,
+		Graph.isCanvasDark(this.editorUi.editor.graph), active)[name] : this[name];
+};
+
+/**
+ * Returns the opacity of the target of the given name while the pointer is
+ * not on it: Replace (refreshTarget) whole in the colors of the canvas and at
+ * 30 % before, the arrows at the opacity of the palette (dropOpacity) or at
+ * 20 %.
+ */
+Sidebar.prototype.getDropTargetOpacity = function(name)
+{
+	var palette = Graph.getCanvasPalette();
+
+	return (palette != null) ? ((name == 'refreshTarget') ? 100 : palette.dropOpacity) :
+		((name == 'refreshTarget') ? 30 : 20);
+};
+
+/**
  * Specifies the URL of the gear image.
  */
 Sidebar.prototype.gearImage = STENCIL_PATH + '/clipart/Gear_128x128.png';
@@ -234,6 +264,25 @@ Sidebar.prototype.searchClosedLibraries = true;
  */
 Sidebar.prototype.closedLibraryOpacity = null;
 
+/**
+ * Optional map from library ID to a search ranking weight (default
+ * weight is 0). The weight breaks ties between equally scored search
+ * results, eg. to rank shapes from the latest library of a family
+ * above the same shapes from its superseded predecessors. Default
+ * is null (no weights).
+ */
+Sidebar.prototype.librarySearchWeights = null;
+
+/**
+ * Whether an image-only search (eg. via an external icon provider) is
+ * available. Default is false; subclassers that wire up an image search
+ * backend override this to surface the "Search Images" omnibox option.
+ */
+Sidebar.prototype.isImageSearchSupported = function()
+{
+	return false;
+};
+
 /*
  * Experimental smaller sidebar entries
  */
@@ -255,6 +304,49 @@ if (urlParams['sidebar-entries'] != 'large')
  * IntersectionObserver support (IE11, Safari <12.1).
  */
 Sidebar.prototype.virtualThumbs = typeof IntersectionObserver != 'undefined';
+
+/*
+ * Defers a palette's content creation (onInit) until the expanded
+ * palette scrolls near the viewport — virtualThumbs at the palette
+ * level. Startup and Expand All then only pay for the palettes in
+ * view, even with every library expanded; the rest initialize on
+ * scroll. Falls back to eager init (the historical behavior) on
+ * browsers without IntersectionObserver support (IE11, Safari <12.1).
+ */
+Sidebar.prototype.virtualPalettes = typeof IntersectionObserver != 'undefined';
+
+/**
+ * Minimum size in bytes of SVG images in thumbnails that are shown as a
+ * bitmap of the size of the thumbnail (see rasterizeThumbImages). The
+ * browser paints all paths of an SVG image again for every tile of the
+ * panel that it enters while scrolling, which makes scrolling libraries of
+ * large SVG images slow (jgraph/drawio#5841). Only the thumbnails change:
+ * the cells, the file, drag and drop, the tooltips, export and print keep
+ * the SVG. Default is 4096. Null keeps every thumbnail as a vector.
+ */
+Sidebar.prototype.thumbRasterMinSize = 4096;
+
+/**
+ * Minimum pixel ratio of the bitmaps of thumbnails, so that they stay sharp
+ * if the window moves to a display with a higher resolution. Higher ratios
+ * of the display are used as they are. Default is 2.
+ */
+Sidebar.prototype.thumbRasterMinRatio = 2;
+
+/**
+ * Maximum number of bitmaps of thumbnails that are kept. Default is 1000.
+ */
+Sidebar.prototype.thumbRasterCacheSize = 1000;
+
+/**
+ * Placeholder height (in px) for expanded palettes whose content
+ * creation is deferred. Callers that know their entry count refine
+ * this via setDeferredPaletteSize so that off-screen palettes occupy
+ * roughly their real height (a zero-height placeholder would sit at
+ * the same scroll offset as its neighbors and trigger the observer
+ * for all of them at once).
+ */
+Sidebar.prototype.deferredPaletteHeight = 60;
 
 /**
  * Specifies the size of the sidebar titles.
@@ -280,6 +372,11 @@ Sidebar.prototype.maxTooltipWidth = 400;
  * Specifies if titles in the tooltips should be enabled.
  */
 Sidebar.prototype.maxTooltipHeight = 400;
+
+/**
+ * Maximum zoom for scaled-down closable tooltips. Default is 2.
+ */
+Sidebar.prototype.maxTooltipZoom = 2;
 
 /**
  * Specifies if stencil files should be loaded and added to the search index
@@ -314,9 +411,15 @@ Sidebar.prototype.expandLibraries = true;
 Sidebar.prototype.refresh = function()
 {
 	var graph = this.editorUi.editor.graph;
+	// The title of the language (refresh runs on languageChanged)
+	this.container.setAttribute('title', mxResources.get('sidebarTooltip'));
 	this.graph.stylesheet.styles = mxUtils.clone(
 		graph.getStylesheet().styles);
 	var scrollTop = this.wrapper.scrollTop;
+
+	// Drops pending lazy-render callbacks so the observers do not keep
+	// the DOM removed below alive; recreated lazily on next use
+	this.disconnectObservers();
 	this.wrapper.innerText = '';
 	var temp = this.palettes;
 	this.palettes = new Object();
@@ -331,16 +434,61 @@ Sidebar.prototype.refresh = function()
 		return addPalette.apply(this, arguments);
 	};
 
+	// The palettes add new entries for all their shapes
+	this.resetEntries();
 	this.init(temp);
+
+	// Uses the new maps of the libraries at once if no palette added entries
+	if (this.isStyleToLibsLoaded())
+	{
+		this.endLibMapsRebuild();
+	}
 
 	// Restores previous implementation
 	this.addPalette = addPalette;
 
 	// Restores scrollbar position
 	window.setTimeout(mxUtils.bind(this, function()
-	{	
+	{
 		this.wrapper.scrollTop = scrollTop;
 	}), 0);
+};
+
+/**
+ * Removes the entries of the shapes from the search index and the maps of
+ * the libraries before the palettes are built again (see refresh), which
+ * otherwise kept the entries of every refresh before: the names of the
+ * previous language, each shape once more in the results of the palettes
+ * and the memory of all shapes (about 8 MB) for each refresh. The styles of
+ * the libraries are collected again in idle time (see addLibEntry) into new
+ * maps, and the maps of before are used for finding shapes until the new
+ * ones are complete (see endLibMapsRebuild).
+ */
+Sidebar.prototype.resetEntries = function()
+{
+	this.taglist = Object.create(null);
+	this.paletteEntries = null;
+	this.paletteShapes = null;
+	this.pendingLibEntries = null;
+	this.pendingLibIndex = 0;
+	this.newLibMaps = {styleToLibs: null, shapeKeys: null};
+};
+
+/**
+ * Replaces the maps of the libraries with the new ones that were collected
+ * since the last refresh (see resetEntries) once all entries were added.
+ */
+Sidebar.prototype.endLibMapsRebuild = function()
+{
+	if (this.newLibMaps != null)
+	{
+		this.styleToLibs = this.newLibMaps.styleToLibs;
+		this.shapeKeys = this.newLibMaps.shapeKeys;
+		this.newLibMaps = null;
+		this.shapeMatches = null;
+		this.oldShapeMatches = null;
+		this.shapeIndexes = null;
+	}
 };
 
 /**
@@ -430,9 +578,11 @@ Sidebar.prototype.createMoreShapes = function()
 };
 
 /**
- * Adds all palettes to the sidebar.
+ * Shows the given cells in the tooltip. If applyAllStyles is false the cells
+ * get the default styles instead of the current styles, with the given
+ * edgeStyle instead of the default edge style if it is not null.
  */
-Sidebar.prototype.createTooltip = function(elt, cells, w, h, title, showLabel, off, maxSize, mouseDown, closable, applyAllStyles)
+Sidebar.prototype.createTooltip = function(elt, cells, w, h, title, showLabel, off, maxSize, mouseDown, closable, applyAllStyles, edgeStyle)
 {
 	applyAllStyles = (applyAllStyles != null) ? applyAllStyles : true;
 	this.tooltipMouseDown = mouseDown;
@@ -447,12 +597,45 @@ Sidebar.prototype.createTooltip = function(elt, cells, w, h, title, showLabel, o
 		this.tooltip.style.zIndex = mxPopupMenu.prototype.zIndex - 1;
 		document.body.appendChild(this.tooltip);
 
-		mxEvent.addMouseWheelListener(mxUtils.bind(this, function(evt)
+		mxEvent.addMouseWheelListener(mxUtils.bind(this, function(evt, up, pinch, cx, cy, ratio)
 		{
-			this.hideTooltip();
+			// Zooms tooltips that were scaled down to fit, hides others
+			if (this.tooltipZoomControls.style.display != 'none')
+			{
+				var factor = this.graph2.zoomFactor;
+
+				// Slower zoom for pinch gesture on trackpad
+				if (evt.deltaY != null && Math.abs(evt.deltaY) < 40 &&
+					Math.round(evt.deltaY) != evt.deltaY)
+				{
+					factor = 1 + (Math.abs(evt.deltaY) / 20) * (factor - 1);
+				}
+				// Pinch gesture on touch screens zooms by the change of the
+				// distance between the fingers
+				else if (ratio != null)
+				{
+					factor = (ratio > 1) ? ratio : 1 / ratio;
+				}
+
+				var rect = this.tooltipContent.getBoundingClientRect();
+				this.setTooltipZoom(this.tooltipZoom * ((up) ? factor : 1 / factor),
+					((cx != null) ? cx : mxEvent.getClientX(evt)) - rect.left,
+					((cy != null) ? cy : mxEvent.getClientY(evt)) - rect.top);
+				mxEvent.consume(evt);
+			}
+			else
+			{
+				this.hideTooltip();
+			}
 		}), this.tooltip);
-		
-		this.graph2 = new Graph(this.tooltip, null, null, this.editorUi.editor.graph.getStylesheet());
+
+		// Scrollable pane between the graph and the overlaid buttons and title
+		this.tooltipContent = document.createElement('div');
+		this.tooltipContent.style.width = '100%';
+		this.tooltipContent.style.height = '100%';
+		this.tooltip.appendChild(this.tooltipContent);
+
+		this.graph2 = new Graph(this.tooltipContent, null, null, this.editorUi.editor.graph.getStylesheet());
 		this.graph2.shapeBackgroundColor = this.graph.shapeBackgroundColor;
 		this.graph2.resetViewOnRootChange = false;
 		this.graph2.foldingEnabled = false;
@@ -486,11 +669,16 @@ Sidebar.prototype.createTooltip = function(elt, cells, w, h, title, showLabel, o
 		
 		mxEvent.addGestureListeners(this.tooltip, mxUtils.bind(this, function(evt)
 		{
+			if (mxUtils.isAncestorNode(this.tooltipZoomControls, mxEvent.getSource(evt)))
+			{
+				return;
+			}
+
 			if (this.tooltipMouseDown != null)
 			{
 				this.tooltipMouseDown(evt);
 			}
-			
+
 			window.setTimeout(mxUtils.bind(this, function()
 			{
 				if (this.tooltipCloseImage == null || this.tooltipCloseImage.style.display == 'none')
@@ -500,20 +688,107 @@ Sidebar.prototype.createTooltip = function(elt, cells, w, h, title, showLabel, o
 			}), 0);
 		}), null, mxUtils.bind(this, function(evt)
 		{
-			this.hideTooltip();
+			// Keeps zoomed tooltips visible for scrolling and ignores
+			// clicks on the zoom controls
+			if (!this.isTooltipZoomed() && !mxUtils.isAncestorNode(
+				this.tooltipZoomControls, mxEvent.getSource(evt)))
+			{
+				this.hideTooltip();
+			}
 		}));
-		
+
+		// Pans a zoomed tooltip on drag inside its viewport
+		mxEvent.addGestureListeners(this.tooltipContent, mxUtils.bind(this, function(evt)
+		{
+			if (this.isTooltipZoomed() && evt.isPrimary != false &&
+				(!mxEvent.isMouseEvent(evt) || mxEvent.isLeftMouseButton(evt)))
+			{
+				var content = this.tooltipContent;
+				var rect = content.getBoundingClientRect();
+				var px = mxEvent.getClientX(evt);
+				var py = mxEvent.getClientY(evt);
+
+				// Ignores events over the scrollbars for native scrolling
+				if (px - rect.left < content.clientWidth &&
+					py - rect.top < content.clientHeight)
+				{
+					var sl = content.scrollLeft;
+					var st = content.scrollTop;
+					content.style.cursor = 'grabbing';
+
+					var move = function(evt2)
+					{
+						content.scrollLeft = sl - mxEvent.getClientX(evt2) + px;
+						content.scrollTop = st - mxEvent.getClientY(evt2) + py;
+						mxEvent.consume(evt2);
+					};
+
+					var end = mxUtils.bind(this, function(evt2)
+					{
+						mxEvent.removeGestureListeners(document, null, move, end);
+						content.style.cursor = (this.isTooltipZoomed()) ? 'grab' : '';
+					});
+
+					mxEvent.addGestureListeners(document, null, move, end);
+					mxEvent.consume(evt, true, false);
+				}
+			}
+		}));
+
 		var close = document.createElement('img');
 		close.setAttribute('src', Editor.crossImage);
 		close.setAttribute('title', mxResources.get('close'));
 		close.className = 'geButton';
 		this.tooltip.appendChild(close);
 		this.tooltipCloseImage = close;
-		
+
 		mxEvent.addListener(close, 'click', mxUtils.bind(this, function(evt)
 		{
 			this.hideTooltip();
 			mxEvent.consume(evt);
+		}));
+
+		// Zoom controls for tooltips that were scaled down to fit
+		var controls = document.createElement('div');
+		controls.style.position = 'absolute';
+		controls.style.right = '26px';
+		controls.style.top = '2px';
+		controls.style.whiteSpace = 'nowrap';
+		this.tooltip.appendChild(controls);
+		this.tooltipZoomControls = controls;
+
+		var addZoomButton = mxUtils.bind(this, function(src, title, fn)
+		{
+			var btn = document.createElement('img');
+			btn.setAttribute('src', src);
+			btn.setAttribute('title', title);
+			btn.className = 'geButton';
+			btn.style.position = 'static';
+			controls.appendChild(btn);
+
+			mxEvent.addListener(btn, 'click', mxUtils.bind(this, function(evt)
+			{
+				fn();
+				mxEvent.consume(evt);
+			}));
+		});
+
+		addZoomButton(Editor.zoomInImage, mxResources.get('zoomIn'),
+			mxUtils.bind(this, function()
+		{
+			this.setTooltipZoom(this.tooltipZoom * this.graph2.zoomFactor);
+		}));
+
+		addZoomButton(Editor.zoomOutImage, mxResources.get('zoomOut'),
+			mxUtils.bind(this, function()
+		{
+			this.setTooltipZoom(this.tooltipZoom / this.graph2.zoomFactor);
+		}));
+
+		addZoomButton(Editor.zoomFitImage, mxResources.get('fit'),
+			mxUtils.bind(this, function()
+		{
+			this.setTooltipZoom(this.tooltipFitScale);
 		}));
 	}
 	
@@ -536,26 +811,47 @@ Sidebar.prototype.createTooltip = function(elt, cells, w, h, title, showLabel, o
 	mxClient.NO_FO = Editor.prototype.originalNoForeignObject;
 	
 	// Applies current style for preview
-	if (cells != null)
+	try
 	{
-		var temp = this.graph2.cloneCells(cells);
-		this.graph2.pasteCellStyles(graph.includeDescendants(temp),
-			(!applyAllStyles) ? graph.defaultVertexStyle : graph.currentVertexStyle,
-			(!applyAllStyles) ? graph.defaultEdgeStyle : graph.currentEdgeStyle,
-			null, graph.pasteEdgeStyle);
-		this.graph2.addCells(temp);
+		if (cells != null)
+		{
+			var temp = this.graph2.cloneCells(cells);
+			this.graph2.pasteCellStyles(graph.includeDescendants(temp),
+				(!applyAllStyles) ? graph.defaultVertexStyle : graph.currentVertexStyle,
+				(!applyAllStyles) ? ((edgeStyle != null) ? edgeStyle :
+					graph.defaultEdgeStyle) : graph.currentEdgeStyle,
+				null, graph.pasteEdgeStyle, (applyAllStyles) ?
+					graph.pasteStylesToText : false);
+			this.graph2.addCells(temp);
+		}
+	}
+	catch (e)
+	{
+		// Hides a tooltip whose cells cannot be painted
+		mxClient.NO_FO = fo;
+		this.graph2.model.clear();
+		this.hideTooltip();
+		Graph.reportError(e, 'tooltip');
+
+		return;
 	}
 
 	mxClient.NO_FO = fo;
 	var bounds = this.graph2.getGraphBounds();
-	
+	this.tooltipFitScale = null;
+
 	// Maximum size applied with transform for faster repaint
 	if (maxSize && w > 0 && h > 0 && (bounds.width > w || bounds.height > h))
 	{
 		var s = Math.round(Math.min(w / bounds.width, h / bounds.height) * 100) / 100;
-		
+
 		if (!mxClient.NO_FO)
 		{
+			// Remembers fitted scale and unscaled size for setTooltipZoom
+			this.tooltipFitScale = s;
+			this.tooltipDocWidth = bounds.width + 2 * this.tooltipBorder + 4;
+			this.tooltipDocHeight = bounds.height + 2 * this.tooltipBorder;
+
 			this.graph2.view.getDrawPane().ownerSVGElement.style.transform = 'scale(' + s + ')';
 			this.graph2.view.getDrawPane().ownerSVGElement.style.transformOrigin = '0 0';
 			bounds.width *= s;
@@ -573,12 +869,27 @@ Sidebar.prototype.createTooltip = function(elt, cells, w, h, title, showLabel, o
 	{
 		this.graph2.view.getDrawPane().ownerSVGElement.style.transform = '';
 	}
-	
+
+	// Resets zoom and scrollbars from the previous tooltip
+	this.tooltipZoom = this.tooltipFitScale;
+	this.tooltipZoomControls.style.display = (closable &&
+		this.tooltipFitScale != null) ? '' : 'none';
+	this.tooltipContent.style.overflow = 'visible';
+	this.tooltipContent.style.cursor = '';
+
+	if (!mxClient.NO_FO)
+	{
+		var root = this.graph2.view.getDrawPane().ownerSVGElement;
+		root.style.width = '100%';
+		root.style.height = '100%';
+	}
+
 	var width = bounds.width + 2 * this.tooltipBorder + 4;
 	var height = bounds.height + 2 * this.tooltipBorder;
-	
+
 	this.tooltip.style.overflow = 'visible';
 	this.tooltip.style.width = width + 'px';
+	this.tooltipContent.style.height = height + 'px';
 	var w2 = width;
 	
 	// Adds title for entry
@@ -628,11 +939,22 @@ Sidebar.prototype.createTooltip = function(elt, cells, w, h, title, showLabel, o
 	this.tooltip.style.height = height + 'px';
 	var x0 = -Math.round(bounds.x - this.tooltipBorder) +
 		((w2 > width) ? (w2 - width) / 2 : 0);
+
+	if (w2 > width && this.tooltipFitScale != null)
+	{
+		// Keeps the centered content inside the zoomed scroll range
+		this.tooltipDocWidth += (w2 - width) / 2;
+	}
+
 	var y0 = -Math.round(bounds.y - this.tooltipBorder);
 	off = (off != null) ? off : this.getTooltipOffset(elt, bounds);
 	var left = off.x;
 	var top = off.y;
 	
+	// Remembers the content offset for setTooltipZoom
+	this.tooltipDx = x0;
+	this.tooltipDy = y0;
+
 	if (x0 != 0 || y0 != 0)
 	{
 		this.graph2.view.canvas.setAttribute('transform', 'translate(' + x0 + ',' + y0 + ')');
@@ -653,9 +975,76 @@ Sidebar.prototype.createTooltip = function(elt, cells, w, h, title, showLabel, o
 };
 
 /**
+ * Returns true if the current tooltip is zoomed beyond its fitted scale.
+ */
+Sidebar.prototype.isTooltipZoomed = function()
+{
+	return this.tooltipFitScale != null && this.tooltipZoom > this.tooltipFitScale;
+};
+
+/**
+ * Sets the zoom of a tooltip that was scaled down to fit, adding scrollbars
+ * while the content is larger than the fitted tooltip size. The optional
+ * cx and cy define the fixpoint of the zoom in the tooltip viewport,
+ * defaulting to its center.
+ */
+Sidebar.prototype.setTooltipZoom = function(zoom, cx, cy)
+{
+	if (this.tooltipFitScale != null)
+	{
+		zoom = Math.max(this.tooltipFitScale, Math.min(this.maxTooltipZoom, zoom));
+		var root = this.graph2.view.getDrawPane().ownerSVGElement;
+		var content = this.tooltipContent;
+		cx = (cx != null) ? cx : content.clientWidth / 2;
+		cy = (cy != null) ? cy : content.clientHeight / 2;
+
+		// Keeps the fixpoint stable while zooming
+		var dx = (content.scrollLeft + cx) / this.tooltipZoom;
+		var dy = (content.scrollTop + cy) / this.tooltipZoom;
+		this.tooltipZoom = zoom;
+
+		if (this.isTooltipZoomed())
+		{
+			// Zooms via the canvas transform with the SVG sized to the visible
+			// diagram so that its layout size defines the exact scroll range
+			// (a CSS scale transform does not shrink the scrollable size)
+			this.graph2.view.canvas.setAttribute('transform', 'scale(' + zoom +
+				') translate(' + this.tooltipDx + ',' + this.tooltipDy + ')');
+			root.style.transform = '';
+			root.style.width = Math.ceil(this.tooltipDocWidth * zoom) + 'px';
+			root.style.height = Math.ceil(this.tooltipDocHeight * zoom) + 'px';
+			content.style.overflow = 'auto';
+			content.scrollLeft = Math.round(dx * zoom - cx);
+			content.scrollTop = Math.round(dy * zoom - cy);
+		}
+		else
+		{
+			// Restores the fitted view
+			if (this.tooltipDx != 0 || this.tooltipDy != 0)
+			{
+				this.graph2.view.canvas.setAttribute('transform',
+					'translate(' + this.tooltipDx + ',' + this.tooltipDy + ')');
+			}
+			else
+			{
+				this.graph2.view.canvas.removeAttribute('transform');
+			}
+
+			root.style.transform = 'scale(' + this.tooltipFitScale + ')';
+			root.style.transformOrigin = '0 0';
+			root.style.width = '100%';
+			root.style.height = '100%';
+			content.style.overflow = 'visible';
+		}
+
+		content.style.cursor = (this.isTooltipZoomed()) ? 'grab' : '';
+	}
+};
+
+/**
  * Adds all palettes to the sidebar.
  */
-Sidebar.prototype.showTooltip = function(elt, cells, w, h, title, showLabel)
+Sidebar.prototype.showTooltip = function(elt, cells, w, h, title, showLabel, off)
 {
 	if (this.enableTooltips && this.showTooltips)
 	{
@@ -666,10 +1055,10 @@ Sidebar.prototype.showTooltip = function(elt, cells, w, h, title, showLabel)
 				window.clearTimeout(this.thread);
 				this.thread = null;
 			}
-			
+
 			var show = mxUtils.bind(this, function()
 			{
-				this.createTooltip(elt, cells, w, h, title, showLabel);
+				this.createTooltip(elt, cells, w, h, title, showLabel, off);
 			});
 
 			if (this.tooltip != null && this.tooltip.style.display != 'none')
@@ -682,6 +1071,40 @@ Sidebar.prototype.showTooltip = function(elt, cells, w, h, title, showLabel)
 			}
 
 			this.currentElt = elt;
+		}
+	}
+};
+
+/**
+ * Returns true if the source of the given event is the given element or a
+ * node inside it. Firefox gives anonymous content of the browser (eg. in a
+ * scrollbar or a text input) as the source of some events and denies access
+ * to its properties ("Permission denied to access property parentNode"):
+ * for such a source the element under the pointer decides, which
+ * elementFromPoint gives as an element of the page (eg. the zoomed preview
+ * for its own scrollbar). Without a position the source is not inside.
+ */
+Sidebar.prototype.isEventSourceInside = function(elt, evt)
+{
+	try
+	{
+		return mxUtils.isAncestorNode(elt, mxEvent.getSource(evt));
+	}
+	catch (e)
+	{
+		try
+		{
+			var x = mxEvent.getClientX(evt);
+			var y = mxEvent.getClientY(evt);
+
+			return typeof x === 'number' && typeof y === 'number' &&
+				isFinite(x) && isFinite(y) && mxUtils.isAncestorNode(
+					elt, document.elementFromPoint(x, y));
+		}
+		catch (e2)
+		{
+			// Never throws from the pointer handlers of the sidebar
+			return false;
 		}
 	}
 };
@@ -820,17 +1243,20 @@ Sidebar.prototype.addLibForStyle = function(style, lib)
 {
 	if (style != '')
 	{
-		if (this.styleToLibs == null)
+		// Adds to the new map while the maps are built again (see resetEntries)
+		var maps = (this.newLibMaps != null) ? this.newLibMaps : this;
+
+		if (maps.styleToLibs == null)
 		{
-			this.styleToLibs = {};
+			maps.styleToLibs = {};
 		}
 
-		if (this.styleToLibs[style] == null)
+		if (maps.styleToLibs[style] == null)
 		{
-			this.styleToLibs[style] = [];
+			maps.styleToLibs[style] = [];
 		}
 
-		this.styleToLibs[style].push(lib);
+		maps.styleToLibs[style].push(lib);
 	}
 };
 
@@ -843,6 +1269,1008 @@ Sidebar.prototype.getLibsForStyle = function(style)
 };
 
 /**
+ * Returns the name of the shape of the given style for finding it in the
+ * palettes (see getShapeMatches): the value of shape or the named style at
+ * the start, eg. ellipse, and for images the image, which is the shape, or
+ * an empty string for the default shape.
+ */
+Sidebar.prototype.getShapeName = function(style)
+{
+	var tokens = (typeof style === 'string') ? style.split(';') : [];
+	var name = (tokens[0] != null && tokens[0].indexOf('=') < 0) ? tokens[0] : '';
+	var image = null;
+
+	for (var i = 0; i < tokens.length; i++)
+	{
+		var index = tokens[i].indexOf('=');
+
+		if (index > 0)
+		{
+			var key = tokens[i].substring(0, index);
+
+			if (key == mxConstants.STYLE_SHAPE)
+			{
+				name = tokens[i].substring(index + 1);
+			}
+			else if (key == mxConstants.STYLE_IMAGE)
+			{
+				image = tokens[i].substring(index + 1);
+			}
+		}
+	}
+
+	return (name == mxConstants.SHAPE_IMAGE && image != null) ? name + '\n' + image : name;
+};
+
+/**
+ * Adds the given library to the shapes with the given name and key (see
+ * getShapeName and getKeyStyle) for finding shapes in their palettes (see
+ * getShapeMatches). The default shape is only added with a key.
+ */
+Sidebar.prototype.addShapeForStyle = function(name, key, lib)
+{
+	if (name.length > 0 || key.length > 0)
+	{
+		// Adds to the new map while the maps are built again (see resetEntries)
+		var maps = (this.newLibMaps != null) ? this.newLibMaps : this;
+
+		if (maps.shapeKeys == null)
+		{
+			maps.shapeKeys = Object.create(null);
+		}
+
+		if (maps.shapeKeys[name] == null)
+		{
+			maps.shapeKeys[name] = Object.create(null);
+		}
+
+		if (maps.shapeKeys[name][key] == null)
+		{
+			maps.shapeKeys[name][key] = [];
+		}
+
+		maps.shapeKeys[name][key].push(lib);
+
+		if (maps == this)
+		{
+			this.shapeMatches = null;
+
+			if (this.shapeIndexes != null)
+			{
+				delete this.shapeIndexes[name];
+			}
+		}
+	}
+};
+
+/**
+ * Maximum number of styles whose matches are kept (see getShapeMatches).
+ * Default is 10000.
+ */
+Sidebar.prototype.maxShapeMatches = 10000;
+
+/**
+ * Maximum number of keys of a shape that are visited for the values of a
+ * style and of keys with the fewest values that are compared (see
+ * getClosestKeys). The built-in palettes have at most a few hundred keys for
+ * a shape, crafted libraries can have many more. Default is 1000.
+ */
+Sidebar.prototype.maxClosestKeys = 1000;
+
+/**
+ * Maximum number of values that are counted for a style when keys are
+ * compared, the shorter of the values of each key and of the style (see
+ * getClosestKeys). Keys whose comparison does not fit are skipped. Default is
+ * 10000.
+ */
+Sidebar.prototype.maxClosestKeyValues = 10000;
+
+/**
+ * Returns the shapes of the palettes with the shape of the given style (see
+ * getShapeName) whose keys (see getKeyStyle) are closest to the key of the
+ * style (see getClosestKeys), the first shape of each library, as an array
+ * of objects with the name, the key and the library of each shape, or null
+ * if no palette has the shape. A shape is found in its palette if it was
+ * changed after it was inserted, eg. rotated or with another perimeter,
+ * except for the default shape, eg. rectangles, which are found with the
+ * same key only. The result is kept for each style until shapes are added to
+ * the libraries, in two generations of at most maxShapeMatches styles: a
+ * full generation becomes the old one, whose styles move to the new one when
+ * they are used again, so that the styles of a large selection stay kept and
+ * the styles of later files are kept too.
+ */
+Sidebar.prototype.getShapeMatches = function(style)
+{
+	if (this.shapeMatches == null)
+	{
+		this.shapeMatches = Object.create(null);
+		this.oldShapeMatches = null;
+		this.shapeMatchCount = 0;
+	}
+
+	var result = (typeof style === 'string') ? this.shapeMatches[style] : null;
+
+	if (result === undefined && this.oldShapeMatches != null)
+	{
+		result = this.oldShapeMatches[style];
+
+		if (result !== undefined)
+		{
+			this.addShapeMatch(style, result);
+		}
+	}
+
+	if (result === undefined)
+	{
+		var name = this.getShapeName(style);
+		var keys = (this.shapeKeys != null) ? this.shapeKeys[name] : null;
+		result = null;
+
+		if (keys != null)
+		{
+			var key = this.getKeyStyle(style);
+			var best = (keys[key] != null) ? [key] : [];
+
+			// Closest keys if the shape was changed, except for the default
+			// shape, which is found with the same key only
+			if (best.length == 0 && name.length > 0)
+			{
+				best = this.getClosestKeys(name, key);
+			}
+
+			if (best.length > 0)
+			{
+				var seen = Object.create(null);
+				result = [];
+
+				for (var i = 0; i < best.length; i++)
+				{
+					for (var j = 0; j < keys[best[i]].length; j++)
+					{
+						var lib = keys[best[i]][j];
+
+						if (seen[lib.id] == null)
+						{
+							seen[lib.id] = true;
+							result.push({name: name, key: best[i], lib: lib});
+						}
+					}
+				}
+			}
+		}
+
+		this.addShapeMatch(style, result);
+	}
+
+	return result;
+};
+
+/**
+ * Keeps the given matches of the given style (see getShapeMatches).
+ */
+Sidebar.prototype.addShapeMatch = function(style, result)
+{
+	if (this.shapeMatchCount >= this.maxShapeMatches)
+	{
+		this.oldShapeMatches = this.shapeMatches;
+		this.shapeMatches = Object.create(null);
+		this.shapeMatchCount = 0;
+	}
+
+	this.shapeMatches[style] = result;
+	this.shapeMatchCount++;
+};
+
+/**
+ * Returns the values of the given key of a style (see getKeyStyle) without
+ * the shape, which is part of the name of the shape (see getShapeName).
+ */
+Sidebar.prototype.getKeyValues = function(key)
+{
+	var tokens = key.split(';');
+	var result = [];
+
+	for (var i = 0; i < tokens.length; i++)
+	{
+		if (tokens[i].length > 0 && tokens[i].substring(0, 6) != 'shape=')
+		{
+			result.push(tokens[i]);
+		}
+	}
+
+	return result;
+};
+
+/**
+ * Returns the keys of the shapes with the given name (see addShapeForStyle)
+ * that have the fewest values that are not in both keys with the given key
+ * (see getKeyValues), in the order in which they were added. Only the keys
+ * that share values with the given key and the keys with the fewest values
+ * are compared (see getShapeIndex), with the values they share counted from
+ * their own values. maxClosestKeys and maxClosestKeyValues limit the keys
+ * that are visited and the values that are counted, so that the time for a
+ * style does not grow with the size of a library or the number of values.
+ */
+Sidebar.prototype.getClosestKeys = function(name, key)
+{
+	var index = this.getShapeIndex(name);
+	var values = this.getKeyValues(key);
+	var given = Object.create(null);
+	var seen = Object.create(null);
+	var keys = [];
+
+	for (var i = 0; i < values.length; i++)
+	{
+		given[values[i]] = (given[values[i]] || 0) + 1;
+	}
+
+	// Keys that share values with the given key, rare values first, as they
+	// tell the closest keys apart
+	var rare = values.slice();
+
+	rare.sort(function(a, b)
+	{
+		return ((index.keys[a] != null) ? index.keys[a].length : 0) -
+			((index.keys[b] != null) ? index.keys[b].length : 0);
+	});
+
+	for (var i = 0, visits = 0; i < rare.length && visits < this.maxClosestKeys; i++)
+	{
+		var temp = index.keys[rare[i]];
+
+		for (var j = 0; temp != null && j < temp.length && visits < this.maxClosestKeys; j++, visits++)
+		{
+			if (seen[temp[j]] == null)
+			{
+				seen[temp[j]] = true;
+				keys.push(temp[j]);
+			}
+		}
+	}
+
+	for (var i = 0; i < index.smallest.length; i++)
+	{
+		if (seen[index.smallest[i]] == null)
+		{
+			seen[index.smallest[i]] = true;
+			keys.push(index.smallest[i]);
+		}
+	}
+
+	var result = [];
+	var min = null;
+
+	var distinct = Object.keys(given);
+
+	for (var i = 0, counted = 0; i < keys.length && counted < this.maxClosestKeyValues; i++)
+	{
+		var temp = index.values[keys[i]];
+		var cost = Math.min(temp.length, distinct.length);
+
+		// Skips keys whose comparison does not fit into the remaining values
+		if (counted + cost > this.maxClosestKeyValues)
+		{
+			continue;
+		}
+
+		// Counts the shared values from the shorter list
+		var shared = 0;
+
+		if (temp.length <= distinct.length)
+		{
+			for (var j = 0; j < temp.length; j++)
+			{
+				shared += given[temp[j]] || 0;
+			}
+		}
+		else
+		{
+			var counts = this.getKeyValueCounts(index, keys[i]);
+
+			for (var j = 0; j < distinct.length; j++)
+			{
+				shared += given[distinct[j]] * (counts[distinct[j]] || 0);
+			}
+		}
+
+		counted += cost;
+		var dist = values.length + temp.length - 2 * shared;
+
+		if (min == null || dist < min)
+		{
+			min = dist;
+			result = [keys[i]];
+		}
+		else if (dist == min)
+		{
+			result.push(keys[i]);
+		}
+	}
+
+	result.sort(function(a, b)
+	{
+		return mxUtils.compareNumbers(index.order[a], index.order[b]);
+	});
+
+	return result;
+};
+
+/**
+ * Returns the number of times each value occurs in the given key of the given
+ * index (see getShapeIndex), created when it is first used and kept with the
+ * index (see getClosestKeys).
+ */
+Sidebar.prototype.getKeyValueCounts = function(index, key)
+{
+	if (index.counts == null)
+	{
+		index.counts = Object.create(null);
+	}
+
+	var counts = index.counts[key];
+
+	if (counts == null)
+	{
+		var values = index.values[key];
+		counts = Object.create(null);
+
+		for (var i = 0; i < values.length; i++)
+		{
+			counts[values[i]] = (counts[values[i]] || 0) + 1;
+		}
+
+		index.counts[key] = counts;
+	}
+
+	return counts;
+};
+
+/**
+ * Returns the index of the keys of the shapes with the given name (see
+ * addShapeForStyle) for finding the closest keys (see getClosestKeys): the
+ * keys for each value, the values and the order of each key, and the first
+ * maxClosestKeys keys with the fewest values. The index is created when a
+ * shape with the name is first compared and kept until shapes with the name
+ * are added.
+ */
+Sidebar.prototype.getShapeIndex = function(name)
+{
+	if (this.shapeIndexes == null)
+	{
+		this.shapeIndexes = Object.create(null);
+	}
+
+	var index = this.shapeIndexes[name];
+
+	if (index == null)
+	{
+		index = {keys: Object.create(null), values: Object.create(null),
+			order: Object.create(null), smallest: []};
+		var min = null;
+		var count = 0;
+
+		for (var key in this.shapeKeys[name])
+		{
+			var values = this.getKeyValues(key);
+			index.values[key] = values;
+			index.order[key] = count++;
+
+			for (var i = 0; i < values.length; i++)
+			{
+				if (index.keys[values[i]] == null)
+				{
+					index.keys[values[i]] = [];
+				}
+
+				index.keys[values[i]].push(key);
+			}
+
+			if (min == null || values.length < min)
+			{
+				min = values.length;
+				index.smallest = [key];
+			}
+			else if (values.length == min && index.smallest.length < this.maxClosestKeys)
+			{
+				index.smallest.push(key);
+			}
+		}
+
+		this.shapeIndexes[name] = index;
+	}
+
+	return index;
+};
+
+/**
+ * Specifies the maximum time in ms for each slice of the deferred update
+ * of the style to libraries map. Default is 8.
+ */
+Sidebar.prototype.styleToLibsSliceTime = 8;
+
+/**
+ * Returns true if all entries were added to the style to libraries map.
+ */
+Sidebar.prototype.isStyleToLibsLoaded = function()
+{
+	return this.pendingLibEntries == null;
+};
+
+/**
+ * Queues the given entry function for the style to libraries map. The
+ * styles are collected by running the function, which builds the cells
+ * for all shapes in all libraries, so this is done in idle time after
+ * startup (see updateStyleToLibs).
+ */
+Sidebar.prototype.addLibEntry = function(fn, lib)
+{
+	if (this.pendingLibEntries == null)
+	{
+		this.pendingLibEntries = [];
+		this.pendingLibIndex = 0;
+	}
+
+	this.pendingLibEntries.push({fn: fn, lib: lib});
+	this.scheduleStyleToLibsUpdate();
+
+	// Entry functions of each palette (see getPaletteCells)
+	var id = this.getPaletteIdForLibrary(lib);
+
+	if (this.paletteEntries == null)
+	{
+		this.paletteEntries = Object.create(null);
+	}
+
+	if (this.paletteEntries[id] == null)
+	{
+		this.paletteEntries[id] = [];
+	}
+
+	this.paletteEntries[id].push(fn);
+
+	if (this.paletteShapes != null)
+	{
+		delete this.paletteShapes[id];
+	}
+
+	// Palettes of each library (see getPickerShapes)
+	if (this.libraryPalettes == null)
+	{
+		this.libraryPalettes = Object.create(null);
+	}
+
+	if (this.libraryPalettes[lib.id] == null)
+	{
+		this.libraryPalettes[lib.id] = Object.create(null);
+	}
+
+	this.libraryPalettes[lib.id][id] = true;
+};
+
+/**
+ * Returns the ID of the palette of the given library of the style to
+ * libraries map (see getLibsForStyle).
+ */
+Sidebar.prototype.getPaletteIdForLibrary = function(lib)
+{
+	return (lib.lib != null) ? lib.lib : lib.id;
+};
+
+/**
+ * Returns the cells of the entries of the palette with the given ID (see
+ * getPaletteIdForLibrary) as objects with the cells, the width, the height
+ * and the title of each entry, without creating the templates (see
+ * updateStyleToLibs). Edges are ignored. The optional max is the maximum
+ * number of entries (the first ones).
+ */
+Sidebar.prototype.getPaletteCells = function(id, max)
+{
+	var fns = (this.paletteEntries != null) ? this.paletteEntries[id] : null;
+	var result = [];
+
+	if (fns != null)
+	{
+		var createVertexTemplateFromCells = this.createVertexTemplateFromCells;
+		var createEdgeTemplateFromCells = this.createEdgeTemplateFromCells;
+
+		this.createVertexTemplateFromCells = function(cells, width, height, title)
+		{
+			if (cells != null)
+			{
+				result.push({cells: cells, width: width, height: height, title: title});
+			}
+		};
+
+		this.createEdgeTemplateFromCells = function()
+		{
+			// ignore
+		};
+
+		try
+		{
+			for (var i = 0; i < fns.length && (max == null || result.length < max); i++)
+			{
+				try
+				{
+					fns[i]();
+				}
+				catch (e)
+				{
+					// ignore
+				}
+			}
+		}
+		finally
+		{
+			this.createVertexTemplateFromCells = createVertexTemplateFromCells;
+			this.createEdgeTemplateFromCells = createEdgeTemplateFromCells;
+		}
+	}
+
+	return result;
+};
+
+/**
+ * Returns the entries of the palette with the given ID that are a single
+ * vertex, which may have children, in the order of the palette (see
+ * getPaletteCells). Each entry has the cell, the name of its shape and the
+ * key of its style (see getShapeName and getKeyStyle) and the title, and is
+ * listed once for each shape and title as refresh adds the palettes again.
+ * The entries are kept until entries are added to the palette, so their
+ * cells must not be changed.
+ */
+Sidebar.prototype.getPaletteShapes = function(id)
+{
+	if (this.paletteShapes == null)
+	{
+		this.paletteShapes = Object.create(null);
+	}
+
+	var result = this.paletteShapes[id];
+
+	if (result == null)
+	{
+		var items = this.getPaletteCells(id);
+		var seen = Object.create(null);
+		result = [];
+
+		for (var i = 0; i < items.length; i++)
+		{
+			var cell = (items[i].cells.length == 1) ? items[i].cells[0] : null;
+
+			if (cell != null && this.graph.model.isVertex(cell) && typeof cell.style === 'string')
+			{
+				var name = this.getShapeName(cell.style);
+				var key = this.getKeyStyle(cell.style);
+				var title = items[i].title || '';
+
+				if (seen[name + '\n' + key + '\n' + title] == null)
+				{
+					seen[name + '\n' + key + '\n' + title] = true;
+					result.push({cell: cell, name: name, key: key, title: title});
+				}
+			}
+		}
+
+		this.paletteShapes[id] = result;
+	}
+
+	return result;
+};
+
+/**
+ * Returns the entry of the palette shapes (see getPaletteShapes) of the
+ * closest shape of the given style (see getShapeMatches) in a library that
+ * the given function accepts, or null.
+ */
+Sidebar.prototype.getPaletteShape = function(style, accept)
+{
+	var matches = this.getShapeMatches(style);
+	var result = null;
+
+	for (var i = 0; matches != null && i < matches.length && result == null; i++)
+	{
+		if (accept == null || accept(matches[i].lib))
+		{
+			result = this.getShapeEntry(matches[i].lib, matches[i].name, matches[i].key);
+		}
+	}
+
+	return result;
+};
+
+/**
+ * Returns the entry of the palette shapes (see getPaletteShapes) of the given
+ * library of the style to libraries map with the given name and key or null.
+ */
+Sidebar.prototype.getShapeEntry = function(lib, name, key)
+{
+	var shapes = this.getPaletteShapes(this.getPaletteIdForLibrary(lib));
+	var result = null;
+
+	for (var i = 0; i < shapes.length && result == null; i++)
+	{
+		if (shapes[i].name == name && shapes[i].key == key)
+		{
+			result = shapes[i];
+		}
+	}
+
+	return result;
+};
+
+/**
+ * Returns the entry of the palette shapes (see getPaletteShapes) with the
+ * given name and key in the palettes of the library with the given ID or
+ * null.
+ */
+Sidebar.prototype.getLibraryShape = function(id, name, key)
+{
+	var keys = (this.shapeKeys != null && typeof name === 'string') ? this.shapeKeys[name] : null;
+	var libs = (keys != null && typeof key === 'string') ? keys[key] : null;
+	var result = null;
+
+	for (var i = 0; libs != null && i < libs.length && result == null; i++)
+	{
+		if (libs[i].id == id)
+		{
+			result = this.getShapeEntry(libs[i], name, key);
+		}
+	}
+
+	return result;
+};
+
+/**
+ * Returns true if the library with the given ID has the basic shapes of the
+ * shape picker (see EditorUi.getCellsForShapePicker), ie. the General, Misc
+ * and Advanced palettes.
+ */
+Sidebar.prototype.isBasicLibrary = function(id)
+{
+	return id == 'general';
+};
+
+/**
+ * Maximum number of recent shapes of each library (see addRecentShapes).
+ * Default is 15.
+ */
+Sidebar.prototype.maxRecentShapes = 15;
+
+/**
+ * Maximum number of libraries with recent shapes (see addRecentShapes).
+ * Default is 10.
+ */
+Sidebar.prototype.maxRecentLibraries = 10;
+
+/**
+ * Maximum length of the name and key of a recent shape (see addRecentShapes),
+ * eg. images with data URIs are not recent shapes. Default is 300.
+ */
+Sidebar.prototype.maxRecentShapeLength = 300;
+
+/**
+ * Adds the shapes of palettes of the given cells that were inserted from the
+ * sidebar, the shape picker or the inline toolbar to the recent shapes of
+ * their libraries other than the basic library (see getShapeMatches and
+ * isBasicLibrary). The recent shapes are an array of objects with the ID of
+ * a library and its shapes as arrays of the name and the key, the most recent
+ * first. Fires recentShapesChanged on the UI if shapes were added, so that
+ * they can be stored, and returns true if shapes were added.
+ */
+Sidebar.prototype.addRecentShapes = function(cells)
+{
+	var model = this.editorUi.editor.graph.model;
+	var changed = false;
+
+	for (var i = 0; i < cells.length; i++)
+	{
+		var matches = (model.isVertex(cells[i])) ? this.getShapeMatches(model.getStyle(cells[i])) : null;
+		var seen = Object.create(null);
+
+		for (var j = 0; matches != null && j < matches.length; j++)
+		{
+			var id = matches[j].lib.id;
+
+			if (seen[id] == null && !this.isBasicLibrary(id) && matches[j].name.length +
+				matches[j].key.length <= this.maxRecentShapeLength)
+			{
+				seen[id] = true;
+				this.addRecentShape(id, matches[j].name, matches[j].key);
+				changed = true;
+			}
+		}
+	}
+
+	if (changed)
+	{
+		this.editorUi.fireEvent(new mxEventObject('recentShapesChanged'));
+	}
+
+	return changed;
+};
+
+/**
+ * Adds the shape with the given name and key to the recent shapes of the
+ * library with the given ID (see addRecentShapes).
+ */
+Sidebar.prototype.addRecentShape = function(id, name, key)
+{
+	var lib = {id: id, shapes: []};
+
+	for (var i = 0; i < this.recentShapes.length; i++)
+	{
+		if (this.recentShapes[i] != null && this.recentShapes[i].id == id)
+		{
+			lib = this.recentShapes.splice(i, 1)[0];
+			break;
+		}
+	}
+
+	var shapes = [[name, key]];
+
+	for (var i = 0; Array.isArray(lib.shapes) && i < lib.shapes.length &&
+		shapes.length < this.maxRecentShapes; i++)
+	{
+		if (Array.isArray(lib.shapes[i]) && (lib.shapes[i][0] != name || lib.shapes[i][1] != key))
+		{
+			shapes.push(lib.shapes[i]);
+		}
+	}
+
+	lib.shapes = shapes;
+	this.recentShapes.unshift(lib);
+
+	if (this.recentShapes.length > this.maxRecentLibraries)
+	{
+		this.recentShapes.length = this.maxRecentLibraries;
+	}
+};
+
+/**
+ * Returns the entries of the recent shapes of the library with the given ID
+ * (see addRecentShapes and getLibraryShape), the most recent first.
+ */
+Sidebar.prototype.getRecentShapes = function(id)
+{
+	var result = [];
+
+	for (var i = 0; i < this.recentShapes.length; i++)
+	{
+		var lib = this.recentShapes[i];
+
+		if (lib != null && lib.id == id && Array.isArray(lib.shapes))
+		{
+			for (var j = 0; j < lib.shapes.length; j++)
+			{
+				var entry = (Array.isArray(lib.shapes[j])) ? this.getLibraryShape(
+					id, lib.shapes[j][0], lib.shapes[j][1]) : null;
+
+				if (entry != null)
+				{
+					result.push(entry);
+				}
+			}
+		}
+	}
+
+	return result;
+};
+
+/**
+ * Sets the titles of the shapes of the library with the given ID (see
+ * setCurrentSearchEntryLibrary) for the shape picker, in the order of the
+ * shape picker (see getPickerShapes). A title that is given n times stands
+ * for the first n shapes with that title in the palettes of the library.
+ */
+Sidebar.prototype.setPickerShapes = function(id, titles)
+{
+	if (this.pickerShapes == null)
+	{
+		this.pickerShapes = Object.create(null);
+	}
+
+	this.pickerShapes[id] = titles;
+};
+
+/**
+ * Returns the entries of the shapes for the shape picker of the given library
+ * of the style to libraries map (see getPaletteShapes): the shapes with the
+ * titles of the library in the palettes of the library (see setPickerShapes)
+ * or, if there are no titles, the shapes of the palette of the library after
+ * the given entry, first the shapes of the same kind, eg. images or the
+ * resource icons of AWS, and then the others (see getShapeName).
+ */
+Sidebar.prototype.getPickerShapes = function(lib, entry)
+{
+	var titles = (this.pickerShapes != null) ? this.pickerShapes[lib.id] : null;
+	var result = [];
+
+	if (titles != null)
+	{
+		var byTitle = Object.create(null);
+		var count = Object.create(null);
+
+		for (var id in this.libraryPalettes[lib.id])
+		{
+			var shapes = this.getPaletteShapes(id);
+
+			for (var i = 0; i < shapes.length; i++)
+			{
+				if (byTitle[shapes[i].title] == null)
+				{
+					byTitle[shapes[i].title] = [];
+				}
+
+				byTitle[shapes[i].title].push(shapes[i]);
+			}
+		}
+
+		for (var i = 0; i < titles.length; i++)
+		{
+			var list = byTitle[titles[i]];
+			var n = count[titles[i]] || 0;
+			count[titles[i]] = n + 1;
+
+			if (list != null && n < list.length)
+			{
+				result.push(list[n]);
+			}
+		}
+	}
+	else
+	{
+		var shapes = this.getPaletteShapes(this.getPaletteIdForLibrary(lib));
+		var start = mxUtils.indexOf(shapes, entry) + 1;
+		var others = [];
+
+		// Images are one kind of shape
+		var getKind = function(name)
+		{
+			var index = name.indexOf('\n');
+
+			return (index >= 0) ? name.substring(0, index) : name;
+		};
+
+		var kind = (entry != null) ? getKind(entry.name) : null;
+
+		for (var i = 0; i < shapes.length; i++)
+		{
+			var shape = shapes[(start + i) % shapes.length];
+
+			if (getKind(shape.name) == kind)
+			{
+				result.push(shape);
+			}
+			else
+			{
+				others.push(shape);
+			}
+		}
+
+		result = result.concat(others);
+	}
+
+	return result;
+};
+
+/**
+ * Returns the title of the palette with the given ID.
+ */
+Sidebar.prototype.getPaletteTitle = function(id)
+{
+	var elts = this.palettes[id];
+
+	return (elts != null && elts[0] != null) ? mxUtils.trim(elts[0].textContent) : id;
+};
+
+/**
+ * Schedules the next slice of the update of the style to libraries map.
+ */
+Sidebar.prototype.scheduleStyleToLibsUpdate = function()
+{
+	if (!this.styleToLibsScheduled)
+	{
+		this.styleToLibsScheduled = true;
+
+		var update = mxUtils.bind(this, function(deadline)
+		{
+			this.styleToLibsScheduled = false;
+			var t0 = Date.now();
+
+			this.updateStyleToLibs(mxUtils.bind(this, function()
+			{
+				return Date.now() - t0 < this.styleToLibsSliceTime &&
+					(deadline == null || deadline.timeRemaining() > 0);
+			}));
+
+			if (!this.isStyleToLibsLoaded())
+			{
+				this.scheduleStyleToLibsUpdate();
+			}
+		});
+
+		if (typeof window.requestIdleCallback === 'function')
+		{
+			window.requestIdleCallback(update);
+		}
+		else
+		{
+			window.setTimeout(update, 0);
+		}
+	}
+};
+
+/**
+ * Adds the cell styles of the queued entries to the style to libraries
+ * map. If hasTime is given then entries are added until it returns false,
+ * with at least one entry per call. Otherwise all entries are added.
+ */
+Sidebar.prototype.updateStyleToLibs = function(hasTime)
+{
+	var entries = this.pendingLibEntries;
+
+	if (entries != null)
+	{
+		var self = this;
+		var lib = null;
+		var createVertexTemplateFromCells = this.createVertexTemplateFromCells;
+
+		// Collects the styles of the cells instead of creating the template
+		this.createVertexTemplateFromCells = function(cells, width, height, title, allowCellsInserted)
+		{
+			if (cells != null)
+			{
+				for (var i = 0; i < cells.length; i++)
+				{
+					var key = self.getKeyStyle(cells[i].style);
+					self.addLibForStyle(key, lib);
+					self.addShapeForStyle(self.getShapeName(cells[i].style), key, lib);
+				}
+			}
+		};
+
+		try
+		{
+			while (this.pendingLibIndex < entries.length)
+			{
+				var entry = entries[this.pendingLibIndex++];
+				lib = entry.lib;
+
+				try
+				{
+					entry.fn();
+				}
+				catch (e)
+				{
+					// ignore
+				}
+
+				if (hasTime != null && !hasTime())
+				{
+					break;
+				}
+			}
+		}
+		finally
+		{
+			this.createVertexTemplateFromCells = createVertexTemplateFromCells;
+		}
+
+		if (this.pendingLibIndex >= entries.length)
+		{
+			this.pendingLibEntries = null;
+			this.pendingLibIndex = 0;
+		}
+	}
+
+	if (this.pendingLibEntries == null)
+	{
+		this.endLibMapsRebuild();
+	}
+};
+
+/**
  * Hides the current tooltip.
  */
 Sidebar.prototype.addEntry = function(tags, fn)
@@ -850,31 +2278,9 @@ Sidebar.prototype.addEntry = function(tags, fn)
 	// Collects shape names for reverse lookup
 	if (this.currentSearchEntryLibrary != null)
 	{
-		var self = this;
-		var createVertexTemplateFromCells = this.createVertexTemplateFromCells;
-		
-		this.createVertexTemplateFromCells = function(cells, width, height, title, allowCellsInserted)
-		{
-			if (cells != null)
-			{
-				for (var i = 0; i < cells.length; i++)
-				{
-					self.addLibForStyle(self.getKeyStyle(cells[i].style),
-						this.currentSearchEntryLibrary);
-				}
-			}
-		};
-
-		try
-		{
-			fn();
-		}
-		finally
-		{
-			this.createVertexTemplateFromCells = createVertexTemplateFromCells;
-		}
+		this.addLibEntry(fn, this.currentSearchEntryLibrary);
 	}
-	
+
 	if (this.taglist != null && typeof tags === 'string' && tags.length > 0)
 	{
 		if (this.currentSearchEntryLibrary != null)
@@ -884,34 +2290,18 @@ Sidebar.prototype.addEntry = function(tags, fn)
 
 		// Replaces special characters
 		var tmp = tags.toLowerCase().replace(/[\/\,\(\)]/g, ' ').split(' ');
-		var tagList = [];
-		var hash = {};
 
-		// Finds unique tags
 		for (var i = 0; i < tmp.length; i++)
 		{
-			if (hash[tmp[i]] == null)
-			{
-				hash[tmp[i]] = true;
-				tagList.push(tmp[i]);
-			}
-			
+			this.addEntryForTag(tmp[i], fn);
+
 			// Adds additional entry with removed trailing numbers
-			var normalized = Editor.soundex(tmp[i].replace(/\.*\d*$/, ''));
+			var normalized = this.getNormalizedTag(tmp[i]);
 
 			if (normalized != tmp[i])
 			{
-				if (hash[normalized] == null)
-				{
-					hash[normalized] = true;
-					tagList.push(normalized);
-				}
+				this.addEntryForTag(normalized, fn);
 			}
-		}
-		
-		for (var i = 0; i < tagList.length; i++)
-		{
-			this.addEntryForTag(tagList[i], fn);
 		}
 	}
 
@@ -919,21 +2309,48 @@ Sidebar.prototype.addEntry = function(tags, fn)
 };
 
 /**
- * Hides the current tooltip.
+ * Returns the soundex of the given tag without trailing numbers. The
+ * results are cached since most tags are used by many entries.
+ */
+Sidebar.prototype.getNormalizedTag = function(tag)
+{
+	if (this.normalizedTags == null)
+	{
+		// Null prototype as tags may come from custom libraries
+		this.normalizedTags = Object.create(null);
+	}
+
+	var normalized = this.normalizedTags[tag];
+
+	if (normalized == null)
+	{
+		normalized = Editor.soundex(tag.replace(/\.*\d*$/, ''));
+		this.normalizedTags[tag] = normalized;
+	}
+
+	return normalized;
+};
+
+/**
+ * Adds the given entry function for the given tag. Repeated tags of an
+ * entry add the function only once as it is then the last entry.
  */
 Sidebar.prototype.addEntryForTag = function(tag, fn)
 {
 	if (tag != null && tag.length > 1)
 	{
 		var entry = this.taglist[tag];
-		
+
 		if (typeof entry !== 'object')
 		{
 			entry = {entries: []};
 			this.taglist[tag] = entry;
 		}
 
-		entry.entries.push(fn);
+		if (entry.entries[entry.entries.length - 1] !== fn)
+		{
+			entry.entries.push(fn);
+		}
 	}
 };
 /**
@@ -960,6 +2377,65 @@ Sidebar.prototype.isEntryIgnored = function(entry, searchClosedLibraries)
 };
 
 /**
+ * Returns the search ranking weight for the given entry, ie. the
+ * highest librarySearchWeights value of its parent libraries.
+ * Returns 0 for entries without a weighted parent library.
+ */
+Sidebar.prototype.getEntrySearchWeight = function(entry)
+{
+	var weight = 0;
+
+	if (this.librarySearchWeights != null && entry.parentLibraries != null)
+	{
+		for (var i = 0; i < entry.parentLibraries.length; i++)
+		{
+			var temp = this.librarySearchWeights[entry.parentLibraries[i].id];
+			temp = (typeof temp === 'number') ? temp : 0;
+			weight = (i == 0) ? temp : Math.max(weight, temp);
+		}
+	}
+
+	return weight;
+};
+
+/**
+ * Returns 1 if one of the given search terms names a parent library of the
+ * given entry (the ID of the library starts with the term, eg. aws for aws4
+ * and aws3d), else 0. It breaks ties after the search weights: of the
+ * shapes with the same score and weight, the shapes of the libraries that
+ * the search names come first. Eg. the slanted texts of the Misc palette
+ * have the tag aws (for the faces of AWS 3D diagrams), as every shape of
+ * AWS has, and Misc is in the search index before the AWS libraries, so
+ * three texts were the first shapes found for aws.
+ */
+Sidebar.prototype.getEntryLibraryMatch = function(entry, terms)
+{
+	if (terms != null && entry.parentLibraries != null)
+	{
+		for (var i = 0; i < entry.parentLibraries.length; i++)
+		{
+			var id = entry.parentLibraries[i].id;
+
+			if (typeof id === 'string')
+			{
+				id = id.toLowerCase();
+
+				for (var j = 0; j < terms.length; j++)
+				{
+					if (terms[j] != null && terms[j].length > 1 &&
+						id.substring(0, terms[j].length) == terms[j])
+					{
+						return 1;
+					}
+				}
+			}
+		}
+	}
+
+	return 0;
+};
+
+/**
  * Splits a token on camelCase and letter-digit boundaries.
  * e.g. "pid2misc" → ["pid", "misc"], "discInst" → ["disc", "inst"]
  */
@@ -974,13 +2450,105 @@ Sidebar.prototype.splitCompoundToken = function(token)
 };
 
 /**
- * Collects entries matching a single term (exact + Soundex).
- * Returns { exact: [entries], phonetic: [entries] }.
+ * Returns true if the character before index in key is a word boundary,
+ * ie. the start of the key, a non-alphanumeric character (eg. "-") or
+ * a letter-digit transition.
+ */
+Sidebar.prototype.isTagMatchBoundary = function(key, index)
+{
+	if (index == 0)
+	{
+		return true;
+	}
+
+	var prev = key.charCodeAt(index - 1);
+	var curr = key.charCodeAt(index);
+	var prevDigit = prev >= 48 && prev <= 57;
+	var currDigit = curr >= 48 && curr <= 57;
+
+	// Non-alphanumeric characters are boundaries
+	if (!prevDigit && !(prev >= 97 && prev <= 122))
+	{
+		return true;
+	}
+
+	return prevDigit != currDigit;
+};
+
+/**
+ * Collects entries for tags that contain the given term, eg. "7050"
+ * matches the tag "dcs-7050qx-32" of a shape imported from a VSSX
+ * library. Matches at word boundaries within a tag are added to
+ * prefix, matches elsewhere to substring. Entries in seen are ignored
+ * and matched entries are added to seen.
+ */
+Sidebar.prototype.matchPartialEntries = function(term, seen, prefix, substring)
+{
+	// Requires longer terms for matches inside words to avoid noise
+	var minInnerLength = 4;
+
+	if (term.length >= 2)
+	{
+		for (var key in this.taglist)
+		{
+			var c = key.charCodeAt(0);
+
+			// Ignores Soundex keys (upper case first letter) and exact matches
+			if ((c >= 65 && c <= 90) || key === term)
+			{
+				continue;
+			}
+
+			var idx = key.indexOf(term);
+
+			if (idx >= 0)
+			{
+				var entry = this.taglist[key];
+
+				if (typeof entry === 'object' && entry.entries != null)
+				{
+					// Checks if any occurrence starts at a word boundary
+					var boundary = false;
+					var j = idx;
+
+					while (j >= 0 && !boundary)
+					{
+						boundary = this.isTagMatchBoundary(key, j);
+						j = (boundary) ? j : key.indexOf(term, j + 1);
+					}
+
+					if (boundary || term.length >= minInnerLength)
+					{
+						var target = (boundary) ? prefix : substring;
+						var arr = entry.entries;
+
+						for (var k = 0; k < arr.length; k++)
+						{
+							if (seen.get(arr[k]) == null)
+							{
+								seen.put(arr[k], true);
+								target.push(arr[k]);
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+};
+
+/**
+ * Collects entries matching a single term (exact, partial and Soundex).
+ * Returns { exact: [entries], prefix: [entries], substring: [entries],
+ * phonetic: [entries] }.
  */
 Sidebar.prototype.matchTermEntries = function(term, reverseMap)
 {
 	var exact = [];
+	var prefix = [];
+	var substring = [];
 	var phonetic = [];
+	var english = null;
 
 	var found = this.taglist[term];
 
@@ -992,7 +2560,7 @@ Sidebar.prototype.matchTermEntries = function(term, reverseMap)
 	// Checks English translation for localized search terms
 	if (reverseMap != null)
 	{
-		var english = reverseMap[term];
+		english = reverseMap[term];
 
 		if (english != null && english !== term)
 		{
@@ -1009,6 +2577,29 @@ Sidebar.prototype.matchTermEntries = function(term, reverseMap)
 				}
 			}
 		}
+		else
+		{
+			english = null;
+		}
+	}
+
+	// Adds partial matches on tags, eg. for searching parts of shape
+	// names in imported libraries where the whole name is one tag
+	var seen = new mxDictionary();
+
+	for (var i = 0; i < exact.length; i++)
+	{
+		seen.put(exact[i], true);
+	}
+
+	this.matchPartialEntries(term, seen, prefix, substring);
+
+	// Tags may differ from the resource key in inflection, eg. the
+	// mockups resource key resolves to the singular mockup tag, so
+	// partial and Soundex matching must also run on the translation
+	if (english != null)
+	{
+		this.matchPartialEntries(english, seen, prefix, substring);
 	}
 
 	var normalized = Editor.soundex(term.replace(/\.*\d*$/, ''));
@@ -1023,7 +2614,31 @@ Sidebar.prototype.matchTermEntries = function(term, reverseMap)
 		}
 	}
 
-	return { exact: exact, phonetic: phonetic };
+	// Soundex of the raw term cannot match for non-Latin scripts, so
+	// localized terms rely on the Soundex of the translation
+	if (english != null)
+	{
+		var englishNormalized = Editor.soundex(english.replace(/\.*\d*$/, ''));
+
+		if (englishNormalized.length > 0 && englishNormalized !== english &&
+			englishNormalized !== normalized)
+		{
+			found = this.taglist[englishNormalized];
+
+			if (found != null)
+			{
+				for (var i = 0; i < found.entries.length; i++)
+				{
+					if (mxUtils.indexOf(phonetic, found.entries[i]) < 0)
+					{
+						phonetic.push(found.entries[i]);
+					}
+				}
+			}
+		}
+	}
+
+	return { exact: exact, prefix: prefix, substring: substring, phonetic: phonetic };
 };
 
 /**
@@ -1037,7 +2652,8 @@ Sidebar.prototype.getResourceReverseMap = function()
 
 	if (this.resourceReverseMap == null || this.resourceReverseLang !== lang)
 	{
-		this.resourceReverseMap = {};
+		// Null prototype as the map is looked up with user-typed search terms
+		this.resourceReverseMap = Object.create(null);
 		this.resourceReverseLang = lang;
 
 		if (lang !== 'en' && mxResources.resources != null)
@@ -1048,9 +2664,12 @@ Sidebar.prototype.getResourceReverseMap = function()
 
 				if (value != null && typeof value === 'string' && value !== key)
 				{
-					var lower = value.toLowerCase();
+					// Strips Unicode directional formatting characters that
+					// wrap the values in the RTL resource files as they never
+					// appear in typed search terms
+					var lower = value.replace(/[\u200e\u200f\u202a-\u202e]/g, '').toLowerCase();
 
-					if (lower !== key && this.resourceReverseMap[lower] == null)
+					if (lower.length > 0 && lower !== key && this.resourceReverseMap[lower] == null)
 					{
 						this.resourceReverseMap[lower] = key;
 					}
@@ -1065,7 +2684,7 @@ Sidebar.prototype.getResourceReverseMap = function()
 /**
  * Adds shape search UI.
  */
-Sidebar.prototype.searchEntries = function(searchTerms, count, page, success, error, searchClosedLibraries)
+Sidebar.prototype.searchEntries = function(searchTerms, count, page, success, error, searchClosedLibraries, imagesOnly)
 {
 	if (this.taglist != null && searchTerms != null)
 	{
@@ -1079,7 +2698,7 @@ Sidebar.prototype.searchEntries = function(searchTerms, count, page, success, er
 		// Normalize: split compound tokens like "pid2misc" → ["pid", "misc"]
 		var rawTerms = searchTerms.toLowerCase().split(' ');
 		var tmp = [];
-		var seenTerms = {};
+		var seenTerms = Object.create(null);
 
 		for (var i = 0; i < rawTerms.length; i++)
 		{
@@ -1103,6 +2722,24 @@ Sidebar.prototype.searchEntries = function(searchTerms, count, page, success, er
 		// Builds reverse map for localized search term translation
 		var reverseMap = this.getResourceReverseMap();
 
+		// Translates multi-word localized names as a whole, eg. "balon kata"
+		// (id) resolves to the callout tag while its single tokens do not.
+		// Soundex covers translations that only match a tag phonetically,
+		// eg. "miundo ya majaribio" (sw) resolves to the mockups resource
+		// key while the tag is the singular mockup
+		if (tmp.length > 1)
+		{
+			var english = reverseMap[searchTerms.toLowerCase().replace(/\s+/g, ' ').trim()];
+
+			if (english != null && !seenTerms[english] &&
+				(this.taglist[english] != null ||
+				this.taglist[Editor.soundex(english.replace(/\.*\d*$/, ''))] != null))
+			{
+				seenTerms[english] = true;
+				tmp.push(english);
+			}
+		}
+
 		var max = (page + 1) * count;
 
 		// Collect per-term match entries
@@ -1121,7 +2758,8 @@ Sidebar.prototype.searchEntries = function(searchTerms, count, page, success, er
 
 		for (var i = 0; i < termMatches.length; i++)
 		{
-			var arr = termMatches[i].exact.concat(termMatches[i].phonetic);
+			var arr = termMatches[i].exact.concat(termMatches[i].prefix,
+				termMatches[i].substring, termMatches[i].phonetic);
 			var tmpDict = new mxDictionary();
 
 			if (arr.length > 0)
@@ -1155,8 +2793,11 @@ Sidebar.prototype.searchEntries = function(searchTerms, count, page, success, er
 			}
 		}
 
-		// Score candidates: +1.0 per exact match, +0.5 per Soundex-only match
-		// Each shape scores at most once per term (exact wins over Soundex)
+		// Score candidates: +1.0 per exact match, +0.8 per match at a word
+		// boundary in a tag, +0.6 per match inside a tag, +0.5 per
+		// Soundex-only match. Each shape scores at most once per term
+		// (using its best tier)
+		var tierScores = [1.0, 0.8, 0.6, 0.5];
 		var scores = new mxDictionary();
 		var allEntries = new mxDictionary();
 		var candidateFilter = null;
@@ -1174,48 +2815,47 @@ Sidebar.prototype.searchEntries = function(searchTerms, count, page, success, er
 
 		for (var i = 0; i < termMatches.length; i++)
 		{
-			var exactForTerm = new mxDictionary();
+			var matchedForTerm = new mxDictionary();
+			var tiers = [termMatches[i].exact, termMatches[i].prefix,
+				termMatches[i].substring, termMatches[i].phonetic];
 
-			for (var j = 0; j < termMatches[i].exact.length; j++)
+			for (var t = 0; t < tiers.length; t++)
 			{
-				var entry = termMatches[i].exact[j];
-
-				if (candidateFilter == null || candidateFilter.get(entry) != null)
+				for (var j = 0; j < tiers[t].length; j++)
 				{
-					var prev = scores.get(entry);
+					var entry = tiers[t][j];
 
-					scores.put(entry, (prev || 0) + 1.0);
-					allEntries.put(entry, entry);
-					exactForTerm.put(entry, true);
-				}
-			}
+					if ((candidateFilter == null || candidateFilter.get(entry) != null) &&
+						matchedForTerm.get(entry) == null)
+					{
+						var prev = scores.get(entry);
 
-			for (var j = 0; j < termMatches[i].phonetic.length; j++)
-			{
-				var entry = termMatches[i].phonetic[j];
-
-				if ((candidateFilter == null || candidateFilter.get(entry) != null) &&
-					exactForTerm.get(entry) == null)
-				{
-					var prev = scores.get(entry);
-
-					scores.put(entry, (prev || 0) + 0.5);
-					allEntries.put(entry, entry);
+						matchedForTerm.put(entry, true);
+						scores.put(entry, (prev || 0) + tierScores[t]);
+						allEntries.put(entry, entry);
+					}
 				}
 			}
 		}
 
-		// Collect and sort by score descending
+		// Collect and sort by score descending, using the library search
+		// weights to break ties so that entries from superseded libraries
+		// appear after equally scored entries from their replacements
 		var candidates = [];
 
-		allEntries.visit(function(key, entry)
+		allEntries.visit(mxUtils.bind(this, function(key, entry)
 		{
-			candidates.push({ entry: entry, score: scores.get(entry) || 0 });
-		});
+			candidates.push({ entry: entry, score: scores.get(entry) || 0,
+				weight: this.getEntrySearchWeight(entry),
+				library: this.getEntryLibraryMatch(entry, tmp) });
+		}));
 
+		// Then the shapes of the libraries that the terms name come first
+		// (see getEntryLibraryMatch)
 		candidates.sort(function(a, b)
 		{
-			return b.score - a.score;
+			return (b.score - a.score) || (b.weight - a.weight) ||
+				(b.library - a.library);
 		});
 
 		var results = [];
@@ -1290,6 +2930,18 @@ Sidebar.prototype.showPopupMenuForEntry = function(elt, libs, evt)
 };
 
 /**
+ * Returns true if the search of the shapes has a menu for its text with the
+ * searches (shapes, open libraries, images, templates, the diagram), the
+ * actions, the pages and the libraries that match. Without the menu, the
+ * search finds only shapes: Enter searches the shapes and Shift+Enter the
+ * shapes of the open libraries. Checked when the search is built.
+ */
+Sidebar.prototype.isSearchMenuEnabled = function()
+{
+	return true;
+};
+
+/**
  * Adds shape search UI.
  */
 Sidebar.prototype.addSearchPalette = function(expand)
@@ -1318,8 +2970,10 @@ Sidebar.prototype.addSearchPalette = function(expand)
 	// Reuse the placeholder text as the hover tooltip so the "Type /
 	// to search" hint is also discoverable while the input is focused
 	// (placeholders disappear once the user starts typing) and so the
-	// sidebar container's broader tooltip doesn't surface here.
-	var omniHint = mxResources.get('typeSlashToSearch');
+	// sidebar container's broader tooltip doesn't surface here. Where
+	// the omnibox is enabled, / opens it (see EditorUi.openSearch).
+	var omniHint = mxResources.get((editorUi.isOmniboxEnabled()) ?
+		'searchShapes' : 'typeSlashToSearch');
 	input.setAttribute('placeholder', omniHint);
 	input.setAttribute('title', omniHint);
 	input.setAttribute('type', 'text');
@@ -1330,7 +2984,15 @@ Sidebar.prototype.addSearchPalette = function(expand)
 	cross.setAttribute('title', mxResources.get('search'));
 	cross.className = 'geAdaptiveAsset';
 
+	// A control for the keyboard only while it resets the search
+	Editor.initKeyboardButton(cross);
+	cross.setAttribute('tabindex', '-1');
+
 	var find;
+
+	// Checked when the search is built (the sidebar is built again when the
+	// theme changes, see Sidebar.refresh)
+	var searchMenu = this.isSearchMenuEnabled();
 
 	inner.appendChild(cross);
 	div.appendChild(inner);
@@ -1389,6 +3051,17 @@ Sidebar.prototype.addSearchPalette = function(expand)
 		action.funct.apply(this, args);
 		input.value = null;
 	});
+
+	// Focuses the diagram unless the action moved the focus, eg. into a dialog
+	function focusGraph()
+	{
+		var ae = document.activeElement;
+
+		if (ae == null || ae == input || ae == document.body)
+		{
+			graph.container.focus();
+		}
+	};
 
 	var hiddenActions = ['about', 'deleteAll', 'showBoundingBox',
 		'createSidebarEntry', 'downloadDesktop', 'toggleGoogleFonts'];
@@ -1451,7 +3124,7 @@ Sidebar.prototype.addSearchPalette = function(expand)
 		enterAction = fn;
 		var td = item.firstChild.nextSibling.nextSibling;
 		var span = document.createElement('span');
-		span.style.color = 'gray';
+		span.className = 'geMenuShortcut';
 		span.innerHTML = 'Enter';
 		td.appendChild(span);
 	};
@@ -1469,7 +3142,7 @@ Sidebar.prototype.addSearchPalette = function(expand)
 
 		var td = item.firstChild.nextSibling.nextSibling;
 		ctrlEnterSpan = document.createElement('span');
-		ctrlEnterSpan.style.color = 'gray';
+		ctrlEnterSpan.className = 'geMenuShortcut';
 		ctrlEnterSpan.innerHTML = (mxClient.IS_MAC) ? 'Cmd+Enter' : 'Ctrl+Enter';
 		td.appendChild(ctrlEnterSpan);
 	};
@@ -1487,7 +3160,7 @@ Sidebar.prototype.addSearchPalette = function(expand)
 		}
 	});
 
-	editorUi.addMenuHandler(input, mxUtils.bind(this, function(menu, parent)
+	var createSearchMenu = mxUtils.bind(this, function(menu, parent)
 	{
 		selectedItem = null;
 
@@ -1508,24 +3181,44 @@ Sidebar.prototype.addSearchPalette = function(expand)
 
 		var item = menu.addItem(mxResources.get('searchShapes'), null, mxUtils.bind(this, function()
 		{
-			find();
+			find(null, false);
 		}), parent);
 
 		setEnterAction(item, function()
 		{
-			find();
+			find(null, false);
 		});
 
 		var openLibItem = menu.addItem(mxResources.get('searchShapesInOpenLibraries'), null, mxUtils.bind(this, function()
 		{
-			find(false);
+			find(false, false);
 		}), parent);
 
 		var td = openLibItem.firstChild.nextSibling.nextSibling;
 		var span = document.createElement('span');
-		span.style.color = 'gray';
+		span.className = 'geMenuShortcut';
 		span.innerHTML = 'Shift+Enter';
 		td.appendChild(span);
+
+		// Separate image-only search (eg. via the icon provider); only
+		// offered when an image search backend is configured.
+		if (this.isImageSearchSupported())
+		{
+			menu.addItem(mxResources.get('searchImages'), null, mxUtils.bind(this, function()
+			{
+				find(null, true);
+			}), parent);
+		}
+
+		if (editorUi.isTemplateSearchSupported())
+		{
+			menu.addItem(mxResources.get('searchTemplates'), null, mxUtils.bind(this, function()
+			{
+				editorUi.hideCurrentMenu();
+				editorUi.searchTemplates(input.value);
+				input.value = '';
+			}), parent);
+		}
 
 		menu.addItem(mxResources.get('findInDiagram'), null, mxUtils.bind(this, function()
 		{
@@ -1534,7 +3227,9 @@ Sidebar.prototype.addSearchPalette = function(expand)
 			input.value = '';
 		}), parent);
 		
-		if (Editor.enableAi &&
+		// Only with the action Generate, which is missing where the chat has
+		// no backend (no model, no hosted service and Clipboard off)
+		if (Editor.enableAi && editorUi.actions.get('generate') != null &&
 			!editorUi.isOffline() &&
 			editorUi.isOwnGDriveDomain() &&
 			editorUi.isExternalDataComms() &&
@@ -1585,7 +3280,7 @@ Sidebar.prototype.addSearchPalette = function(expand)
 					setEnterAction(item, function()
 					{
 						executeAction(action, arguments);
-						graph.container.focus();
+						focusGraph();
 					});
 				}
 
@@ -1595,7 +3290,7 @@ Sidebar.prototype.addSearchPalette = function(expand)
 					setCtrlEnterAction(item, function()
 					{
 						executeAction(action, arguments);
-						graph.container.focus();
+						focusGraph();
 					});
 				}
 			}
@@ -1729,7 +3424,14 @@ Sidebar.prototype.addSearchPalette = function(expand)
 			}
 		}
 		
-	}), null, true);
+	});
+
+	// The menu with the actions, pages and other searches for the text, which
+	// the search of the shapes only (isSearchMenuEnabled) does not have
+	if (searchMenu)
+	{
+		editorUi.addMenuHandler(input, createSearchMenu, null, true);
+	}
 
 	var center = document.createElement('div');
 	center.style.display = 'none';
@@ -1782,6 +3484,7 @@ Sidebar.prototype.addSearchPalette = function(expand)
 	{
 		cross.setAttribute('src', Editor.magnifyImage);
 		cross.setAttribute('title', mxResources.get('search'));
+		cross.setAttribute('tabindex', '-1');
 		center.style.display = 'none';
 		input.value = '';
 		searchTerm = '';
@@ -1799,12 +3502,21 @@ Sidebar.prototype.addSearchPalette = function(expand)
 	});
 
 	var lastSearchClosedLibs = null;
+	var lastImagesOnly = null;
 
-	find = mxUtils.bind(this, function(searchClosedLibs)
+	find = mxUtils.bind(this, function(searchClosedLibs, imagesOnly)
 	{
 		if (searchClosedLibs == null)
 		{
 			searchClosedLibs = this.searchClosedLibraries;
+		}
+
+		// Preserves the current mode for paging (eg. the More Results
+		// button) so an image search is not silently turned into a
+		// shape search; explicit callers (the omnibox items) pass a value.
+		if (imagesOnly == null)
+		{
+			imagesOnly = (lastImagesOnly != null) ? lastImagesOnly : false;
 		}
 
 		editorUi.hideCurrentMenu();
@@ -1817,11 +3529,13 @@ Sidebar.prototype.addSearchPalette = function(expand)
 		{
 			if (center.parentNode != null)
 			{
-				if (searchTerm != input.value || lastSearchClosedLibs != searchClosedLibs)
+				if (searchTerm != input.value || lastSearchClosedLibs != searchClosedLibs ||
+					lastImagesOnly != imagesOnly)
 				{
 					clearDiv();
 					searchTerm = input.value;
 					lastSearchClosedLibs = searchClosedLibs;
+					lastImagesOnly = imagesOnly;
 					hash = new Object();
 					complete = false;
 					page = 0;
@@ -1850,6 +3564,7 @@ Sidebar.prototype.addSearchPalette = function(expand)
 								active = false;
 								page++;
 								this.insertSearchHint(div, searchTerm, count, page, results, len, more, terms);
+								this.insertSearchResultsHeader(div, searchTerm, page);
 
 								// Allows to repeat the search
 								if (results.length == 0 && page == 1)
@@ -1863,9 +3578,9 @@ Sidebar.prototype.addSearchPalette = function(expand)
 								}
 
 								// Search results dedup and right-click menu key on
-								// elt.innerHTML, which would be empty for every
-								// virtual placeholder. Force synchronous thumbs
-								// for the search render loop.
+								// the markup of elt (getThumbHtml), which would be
+								// empty for every virtual placeholder. Force
+								// synchronous thumbs for the search render loop.
 								var prevVirtualThumbs = this.virtualThumbs;
 								this.virtualThumbs = false;
 
@@ -1886,21 +3601,25 @@ Sidebar.prototype.addSearchPalette = function(expand)
 												}
 											}
 
-											// Avoids duplicates in results
-											if (hash[elt.innerHTML] == null)
+											// Avoids duplicates in results. The key keeps the
+											// SVG of images shown as bitmaps, which replace
+											// the SVG later or at once (see getThumbHtml)
+											var key = this.getThumbHtml(elt);
+
+											if (hash[key] == null)
 											{
-												hash[elt.innerHTML] = (result.parentLibraries != null) ?
+												hash[key] = (result.parentLibraries != null) ?
 													result.parentLibraries.slice() : [];
 												div.appendChild(elt);
 											}
 											else if (result.parentLibraries != null)
 											{
-												hash[elt.innerHTML] = hash[elt.innerHTML].concat(result.parentLibraries);
+												hash[key] = hash[key].concat(result.parentLibraries);
 											}
 
 											mxEvent.addGestureListeners(elt, null, null, mxUtils.bind(this, function(evt)
 											{
-												var libs = hash[elt.innerHTML];
+												var libs = hash[key];
 
 												if (mxEvent.isPopupTrigger(evt))
 												{
@@ -1950,7 +3669,7 @@ Sidebar.prototype.addSearchPalette = function(expand)
 						}), mxUtils.bind(this, function()
 						{
 							button.style.cursor = '';
-						}), searchClosedLibs);
+						}), searchClosedLibs, imagesOnly);
 					}
 					catch (e)
 					{
@@ -1974,15 +3693,29 @@ Sidebar.prototype.addSearchPalette = function(expand)
 	this.searchShapes = function(value)
 	{
 		input.value = value;
-		find();
+		find(null, false);
 	};
-	
+
+	// Searches only images (isImageSearchSupported), as Search Images of the
+	// menu does, for searches without the menu (isSearchMenuEnabled)
+	this.searchImages = function(value)
+	{
+		input.value = value;
+		find(null, true);
+	};
+
 	mxEvent.addListener(input, 'keydown', mxUtils.bind(this, function(evt)
 	{
 		if (evt.keyCode == 13 /* Enter */ && evt.shiftKey)
 		{
 			consumeNextShiftUp = true;
-			find(false);
+			find(false, false);
+			mxEvent.consume(evt);
+		}
+		// Without the menu Enter searches the shapes
+		else if (evt.keyCode == 13 /* Enter */ && !searchMenu)
+		{
+			find(null, false);
 			mxEvent.consume(evt);
 		}
 		else if (evt.keyCode == 13 /* Enter */ && (evt.metaKey || evt.ctrlKey) &&
@@ -1999,10 +3732,11 @@ Sidebar.prototype.addSearchPalette = function(expand)
 		else if (evt.keyCode == 38 /* ArrowUp */ || evt.keyCode == 40 /* ArrowDown */)
 		{
 			var menu = editorUi.currentMenu;
+			var items = [];
 
-			if (menu != null && menu.tbody != null)
+			// Shift+Arrow Up and Down only move the focus (see EditorUi.isArrowKeyEvent)
+			if (menu != null && menu.tbody != null && !mxEvent.isShiftDown(evt))
 			{
-				var items = [];
 				var children = menu.tbody.childNodes;
 
 				for (var i = 0; i < children.length; i++)
@@ -2014,42 +3748,54 @@ Sidebar.prototype.addSearchPalette = function(expand)
 						items.push(children[i]);
 					}
 				}
+			}
 
-				if (items.length > 0)
+			if (items.length > 0)
+			{
+				var idx = items.indexOf(selectedItem);
+
+				if (evt.keyCode == 40 /* ArrowDown */)
 				{
-					var idx = items.indexOf(selectedItem);
-
-					if (evt.keyCode == 40 /* ArrowDown */)
-					{
-						idx = (idx + 1) % items.length;
-					}
-					else
-					{
-						idx = (idx <= 0) ? items.length - 1 : idx - 1;
-					}
-
-					if (selectedItem != null)
-					{
-						selectedItem.className = 'mxPopupMenuItem';
-					}
-
-					selectedItem = items[idx];
-					selectedItem.className = 'mxPopupMenuItemHover';
-					selectedItem.scrollIntoView({block: 'nearest'});
-					enterAction = selectedItem._action;
+					idx = (idx + 1) % items.length;
 				}
+				else
+				{
+					idx = (idx <= 0) ? items.length - 1 : idx - 1;
+				}
+
+				if (selectedItem != null)
+				{
+					selectedItem.className = 'mxPopupMenuItem';
+				}
+
+				selectedItem = items[idx];
+				selectedItem.className = 'mxPopupMenuItemHover';
+				selectedItem.scrollIntoView({block: 'nearest'});
+				enterAction = selectedItem._action;
+			}
+			// Moves the focus to the first result or to the control above or
+			// below without a menu
+			else if (!mxEvent.isAltDown(evt) && !mxEvent.isControlDown(evt) &&
+				!mxEvent.isMetaDown(evt) && (evt.keyCode != 40 || !this.focusFirstItem(div)))
+			{
+				editorUi.focusTabStopInDirection(input, evt.keyCode);
 			}
 
 			mxEvent.consume(evt);
 		}
-		else if (evt.keyCode == 9 /* Tab */)
-		{
-			graph.container.focus();
-			mxEvent.consume(evt);
-		}
 		else if (evt.keyCode == 27 /* Escape */)
 		{
-			resetSearch();
+			// Returns to the diagram if there is no search to reset
+			// and no menu to close (closed on keyup in addMenuHandler)
+			if (input.value == '' && searchTerm == '' && editorUi.currentMenu == null)
+			{
+				graph.container.focus();
+			}
+			else
+			{
+				resetSearch();
+			}
+
 			mxEvent.consume(evt);
 		}
 	}));
@@ -2062,17 +3808,23 @@ Sidebar.prototype.addSearchPalette = function(expand)
 			{
 				cross.setAttribute('src', Editor.magnifyImage);
 				cross.setAttribute('title', mxResources.get('search'));
+				cross.setAttribute('tabindex', '-1');
 			}
 			else
 			{
 				cross.setAttribute('src', Editor.crossImage);
 				cross.setAttribute('title', mxResources.get('reset'));
+				cross.setAttribute('tabindex', '0');
 			}
 			
 			if (input.value == '')
 			{
 				complete = true;
-				center.style.display = 'none';
+
+				// Deleting the term clears the results like Escape does
+				// (resetSearch also resets searchTerm so that repeating
+				// the previous search runs again)
+				resetSearch();
 			}
 			else if (input.value != searchTerm)
 			{
@@ -2144,6 +3896,17 @@ Sidebar.prototype.insertSearchHint = function(div, searchTerm, count, page, resu
 };
 
 /**
+ * Hook for a header above the search results (called with the page already
+ * incremented, so 1 is the first page). Does nothing here - the application
+ * layer overrides this (grapheditor must not know about specific search
+ * providers).
+ */
+Sidebar.prototype.insertSearchResultsHeader = function(div, searchTerm, page)
+{
+	// Overridden in the application
+};
+
+/**
  * Adds the general palette to the sidebar.
  */
 Sidebar.prototype.addGeneralPalette = function(expand)
@@ -2155,7 +3918,8 @@ Sidebar.prototype.addGeneralPalette = function(expand)
 
 	var temp = parseInt(this.initialDefaultVertexStyle['fontSize']);
 	var fontSize = !isNaN(temp) ? 'fontSize=' + Math.min(16, temp) + ';' : '';
-	var edgeLabelStyle = graph.appendFontSize('edgeLabel;resizable=0;html=1;', graph.edgeFontSize);
+	// Label cells of edges inherit the text styles of the edge
+	var edgeLabelStyle = 'edgeLabel;resizable=0;html=1;' + Graph.createInheritedLabelStyle();
 	
 	// Reusable cells
 	var field = new mxCell('List Item', new mxGeometry(0, 0, 80, 30),
@@ -2166,42 +3930,43 @@ Sidebar.prototype.addGeneralPalette = function(expand)
 
 	var fns = [
 	 	this.createVertexTemplateEntry('rounded=0;whiteSpace=wrap;html=1;', 120, 60, '', 'Rectangle', null, null, 'rect rectangle box'),
-	 	this.createVertexTemplateEntry('rounded=1;whiteSpace=wrap;html=1;', 120, 60, '', 'Rounded Rectangle', null, null, 'rounded rect rectangle box'),
+	 	this.createVertexTemplateEntry('rounded=1;whiteSpace=wrap;html=1;roundedPerimeter=1;', 120, 60, '', 'Rounded Rectangle', null, null, 'rounded rect rectangle box'),
 	 	this.createVertexTemplateEntry(graph.appendFontSize(Editor.defaultTextStyle, graph.vertexFontSize),
 			60, 30, 'Text', 'Text', null, null, 'text textbox textarea label'),
 	 	this.createVertexTemplateEntry('text;html=1;whiteSpace=wrap;overflow=hidden;rounded=0;', 180, 120,
 			'<h1 style="margin-top: 0px;">Heading</h1><p>Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ' +
 			'ut labore et dolore magna aliqua.</p>', 'Textbox', null, null, 'text textbox textarea'),
- 		this.createVertexTemplateEntry('ellipse;whiteSpace=wrap;html=1;', 120, 80, '', 'Ellipse', null, null, 'oval ellipse state'),
+ 		this.createVertexTemplateEntry('ellipse;whiteSpace=wrap;html=1;shapeInside=1;', 120, 80, '', 'Ellipse', null, null, 'oval ellipse state'),
 		this.createVertexTemplateEntry('whiteSpace=wrap;html=1;aspect=fixed;', 80, 80, '', 'Square', null, null, 'square'),
-		this.createVertexTemplateEntry('ellipse;whiteSpace=wrap;html=1;aspect=fixed;', 80, 80, '', 'Circle', null, null, 'circle'),
+		this.createVertexTemplateEntry('ellipse;whiteSpace=wrap;html=1;shapeInside=1;aspect=fixed;', 80, 80, '', 'Circle', null, null, 'circle'),
 	 	this.createVertexTemplateEntry('shape=process;whiteSpace=wrap;html=1;backgroundOutline=1;', 120, 60, '', 'Process', null, null, 'process task'),
-	 	this.createVertexTemplateEntry('rhombus;whiteSpace=wrap;html=1;', 80, 80, '', 'Diamond', null, null, 'diamond rhombus if condition decision conditional question test'),
-	 	this.createVertexTemplateEntry('shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;fixedSize=1;', 120, 60, '', 'Parallelogram'),
-	 	this.createVertexTemplateEntry('shape=hexagon;perimeter=hexagonPerimeter2;whiteSpace=wrap;html=1;fixedSize=1;', 120, 80, '', 'Hexagon', null, null, 'hexagon preparation'),
-	 	this.createVertexTemplateEntry('triangle;whiteSpace=wrap;html=1;', 60, 80, '', 'Triangle', null, null, 'triangle logic inverter buffer'),
+	 	this.createVertexTemplateEntry('rhombus;whiteSpace=wrap;html=1;shapeInside=1;', 80, 80, '', 'Diamond', null, null, 'diamond rhombus if condition decision conditional question test'),
+	 	this.createVertexTemplateEntry('shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;shapeInside=1;fixedSize=1;', 120, 60, '', 'Parallelogram'),
+	 	this.createVertexTemplateEntry('shape=hexagon;perimeter=hexagonPerimeter2;whiteSpace=wrap;html=1;shapeInside=1;fixedSize=1;', 120, 80, '', 'Hexagon', null, null, 'hexagon preparation'),
+	 	this.createVertexTemplateEntry('triangle;whiteSpace=wrap;html=1;shapeInside=1;', 60, 80, '', 'Triangle', null, null, 'triangle logic inverter buffer'),
 	 	this.createVertexTemplateEntry('shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=15;', 60, 80, '', 'Cylinder', null, null, 'cylinder data database'),
-	 	this.createVertexTemplateEntry('ellipse;shape=cloud;whiteSpace=wrap;html=1;', 120, 80, '', 'Cloud', null, null, 'cloud network'),
+	 	this.createVertexTemplateEntry('ellipse;shape=cloud;whiteSpace=wrap;html=1;perimeter=cloudPerimeter;', 120, 80, '', 'Cloud', null, null, 'cloud network'),
 	 	this.createVertexTemplateEntry('shape=document;whiteSpace=wrap;html=1;boundedLbl=1;', 120, 80, '', 'Document'),
 	 	this.createVertexTemplateEntry('shape=internalStorage;whiteSpace=wrap;html=1;backgroundOutline=1;', 80, 80, '', 'Internal Storage'),
 	 	this.createVertexTemplateEntry('shape=cube;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;darkOpacity=0.05;darkOpacity2=0.1;', 120, 80, '', 'Cube'),
-	 	this.createVertexTemplateEntry('shape=step;perimeter=stepPerimeter;whiteSpace=wrap;html=1;fixedSize=1;', 120, 80, '', 'Step'),
-	 	this.createVertexTemplateEntry('shape=trapezoid;perimeter=trapezoidPerimeter;whiteSpace=wrap;html=1;fixedSize=1;', 120, 60, '', 'Trapezoid'),
+	 	this.createVertexTemplateEntry('shape=step;perimeter=stepPerimeter;whiteSpace=wrap;html=1;shapeInside=1;fixedSize=1;', 120, 80, '', 'Step'),
+	 	this.createVertexTemplateEntry('shape=trapezoid;perimeter=trapezoidPerimeter;whiteSpace=wrap;html=1;shapeInside=1;fixedSize=1;', 120, 60, '', 'Trapezoid'),
 	 	this.createVertexTemplateEntry('shape=tape;whiteSpace=wrap;html=1;', 120, 100, '', 'Tape'),
 	 	this.createVertexTemplateEntry('shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;darkOpacity=0.05;', 80, 100, '', 'Note'),
 	    this.createVertexTemplateEntry('shape=card;whiteSpace=wrap;html=1;', 80, 100, '', 'Card'),
 	    this.createVertexTemplateEntry('shape=callout;whiteSpace=wrap;html=1;perimeter=calloutPerimeter;', 120, 80, '', 'Callout', null, null, 'bubble chat thought speech message'),
+	    this.createVertexTemplateEntry('shape=wedgeCallout;whiteSpace=wrap;html=1;', 120, 80, '', 'Wedge Callout', null, null, 'bubble chat thought speech message callout annotation pointer wedge'),
 	 	this.createVertexTemplateEntry('shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;', 30, 60, 'Actor', 'Actor', false, null, 'user person human stickman'),
-	 	this.createVertexTemplateEntry('shape=xor;whiteSpace=wrap;html=1;', 60, 80, '', 'Or', null, null, 'logic or'),
-	 	this.createVertexTemplateEntry('shape=or;whiteSpace=wrap;html=1;', 60, 80, '', 'And', null, null, 'logic and'),
-	 	this.createVertexTemplateEntry('shape=dataStorage;whiteSpace=wrap;html=1;fixedSize=1;', 100, 80, '', 'Data Storage'),
-		this.createVertexTemplateEntry('swimlane;startSize=0;', 200, 200, '', 'Container', null, null, 'container swimlane lane pool group'),
-		this.createVertexTemplateEntry('swimlane;whiteSpace=wrap;html=1;', 200, 200, 'Vertical Container', 'Container', null, null, 'container swimlane lane pool group'),
-		this.createVertexTemplateEntry('swimlane;horizontal=0;whiteSpace=wrap;html=1;', 200, 200, 'Horizontal Container', 'Horizontal Container', null, null, 'container swimlane lane pool group'),
+	 	this.createVertexTemplateEntry('shape=xor;whiteSpace=wrap;html=1;shapeInside=1;', 60, 80, '', 'Or', null, null, 'logic or'),
+	 	this.createVertexTemplateEntry('shape=or;whiteSpace=wrap;html=1;shapeInside=1;', 60, 80, '', 'And', null, null, 'logic and'),
+	 	this.createVertexTemplateEntry('shape=dataStorage;whiteSpace=wrap;html=1;shapeInside=1;fixedSize=1;', 100, 80, '', 'Data Storage'),
+		this.createVertexTemplateEntry('swimlane;swimlaneCorners=1;startSize=0;', 200, 200, '', 'Container', null, null, 'container swimlane lane pool group'),
+		this.createVertexTemplateEntry('swimlane;swimlaneCorners=1;whiteSpace=wrap;html=1;', 200, 200, 'Vertical Container', 'Container', null, null, 'container swimlane lane pool group'),
+		this.createVertexTemplateEntry('swimlane;swimlaneCorners=1;horizontal=0;whiteSpace=wrap;html=1;', 200, 200, 'Horizontal Container', 'Horizontal Container', null, null, 'container swimlane lane pool group'),
 		this.addEntry('list group erd table', function()
 		{
 			var cell = new mxCell('List', new mxGeometry(0, 0, 140, 120),
-		    	'swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;' +
+		    	'swimlane;swimlaneCorners=1;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;' +
 		    	'resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;');
 			cell.vertex = true;
 			cell.insert(sb.cloneCell(field, 'Item 1'));
@@ -2216,7 +3981,7 @@ Sidebar.prototype.addGeneralPalette = function(expand)
 		}),
 		this.addEntry('curve', mxUtils.bind(this, function()
 	 	{
-			var cell = new mxCell('', new mxGeometry(0, 0, 50, 50), 'curved=1;endArrow=classic;html=1;');
+			var cell = new mxCell('', new mxGeometry(0, 0, 50, 50), 'curved=1;curveGeometry=1;endArrow=classic;html=1;');
 			cell.geometry.setTerminalPoint(new mxPoint(0, 50), true);
 			cell.geometry.setTerminalPoint(new mxPoint(50, 0), false);
 			cell.geometry.points = [new mxPoint(50, 50), new mxPoint(0, 0)];
@@ -2256,28 +4021,6 @@ Sidebar.prototype.addGeneralPalette = function(expand)
 			edge.geometry.setTerminalPoint(new mxPoint(160, 0), false);
 			edge.geometry.relative = true;
 			edge.edge = true;
-
-	    	var cell0 = new mxCell('Label', new mxGeometry(0, 0, 0, 0), edgeLabelStyle + ';align=center;verticalAlign=middle;');
-	    	cell0.geometry.relative = true;
-	    	cell0.setConnectable(false);
-	    	cell0.vertex = true;
-	    	edge.insert(cell0);
-	    	
-	    	var cell1 = new mxCell('Source', new mxGeometry(-1, 0, 0, 0), edgeLabelStyle + ';align=left;verticalAlign=bottom;');
-	    	cell1.geometry.relative = true;
-	    	cell1.setConnectable(false);
-	    	cell1.vertex = true;
-	    	edge.insert(cell1);
-			
-			return this.createEdgeTemplateFromCells([edge], 160, 0, 'Connector with 2 Labels');
-		})),
-		this.addEntry(lineTags + 'edge title multiplicity', mxUtils.bind(this, function()
-		{
-			var edge = new mxCell('', new mxGeometry(0, 0, 0, 0), 'endArrow=classic;html=1;');
-			edge.geometry.setTerminalPoint(new mxPoint(0, 0), true);
-			edge.geometry.setTerminalPoint(new mxPoint(160, 0), false);
-			edge.geometry.relative = true;
-			edge.edge = true;
 			
 	    	var cell0 = new mxCell('Label', new mxGeometry(0, 0, 0, 0), edgeLabelStyle + ';align=center;verticalAlign=middle;');
 	    	cell0.geometry.relative = true;
@@ -2297,7 +4040,7 @@ Sidebar.prototype.addGeneralPalette = function(expand)
 	    	cell2.vertex = true;
 	    	edge.insert(cell2);
 	    	
-			return this.createEdgeTemplateFromCells([edge], 160, 0, 'Connector with 3 Labels');
+			return this.createEdgeTemplateFromCells([edge], 160, 0, 'Connector with Labels');
 		})),
 	 	this.addEntry(lineTags + 'edge shape symbol message mail email', mxUtils.bind(this, function()
 		{
@@ -2330,7 +4073,10 @@ Sidebar.prototype.addMiscPalette = function(expand)
 	var lineTags = 'line lines connector connectors connection connections arrow arrows '
 	this.setCurrentSearchEntryLibrary('general', 'misc');
 	var graph = this.editorUi.editor.graph;
-	
+	var slantedTextStyle = 'text;html=1;strokeColor=none;fillColor=none;align=center;' +
+		'verticalAlign=middle;whiteSpace=wrap;';
+	var slantedTextTags = 'text slanted skewed isometric aws 3d face';
+
 	var fns = [
 		this.createVertexTemplateEntry(mxUtils.setStyle(mxUtils.setStyle(graph.appendFontSize(Editor.defaultTextStyle, graph.vertexFontSize), 'autosize', '1'), 'resizable', '0'),
 			60, 30, 'Text', 'Autosize Text', null, null, 'autosize text'),
@@ -2346,6 +4092,18 @@ Sidebar.prototype.addMiscPalette = function(expand)
 	 	})),
 		this.createVertexTemplateEntry('shape=curvedText;noLabel=1;align=center;verticalAlign=middle;strokeColor=none;fillColor=none;',
 			70, 50, 'Curved Text', 'Curved Text', null, null, 'text curved arc path'),
+		// Slanted text for the faces of isometric (30 degrees) diagrams via a CSS
+		// transform on a block in the HTML label, which the label editor keeps
+		// for the lines that are typed into it
+		this.createVertexTemplateEntry(slantedTextStyle, 100, 60,
+			'<div style="transform:skewY(30deg);">Text</div>', 'Slanted Text Left',
+			null, null, slantedTextTags + ' left'),
+		this.createVertexTemplateEntry(slantedTextStyle, 100, 60,
+			'<div style="transform:skewY(-30deg);">Text</div>', 'Slanted Text Right',
+			null, null, slantedTextTags + ' right'),
+		this.createVertexTemplateEntry(slantedTextStyle, 100, 60,
+			'<div style="transform:matrix(0.866,-0.5,0.866,0.5,0,0);">Text</div>',
+			'Slanted Text Top', null, null, slantedTextTags + ' top'),
 		this.addEntry('variable placeholder metadata hello world text label', mxUtils.bind(this, function()
 	 	{
 	 		var cell = new mxCell('%name% Text', new mxGeometry(0, 0, 80, 20), 'text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;');
@@ -2368,17 +4126,17 @@ Sidebar.prototype.addMiscPalette = function(expand)
 	 	this.createVertexTemplateEntry('text;strokeColor=none;fillColor=none;html=1;whiteSpace=wrap;verticalAlign=middle;overflow=hidden;', 100, 80,
  			'<ol><li>Value 1</li><li>Value 2</li><li>Value 3</li></ol>', 'Ordered List'),
 		this.addDataEntry('vertical list', 60, 60, 'Vertical List',
-			'7VjbbqMwEP0aXldcQrp9hfSyUvel3R9wwwRba2xkJiX063eMnaRNgxR2V1EUIYHkGWYGzznjI0SQ5NXmwbCa/9QFyCC5C5LcaI1uVW1ykDKIQ1EEySKI45DuIL4feBr1T8OaGVB4SkLsEt6YXIPzOEeDnfSOhrPaLpG9WlfWIDP4It6tLyR7qRUyocCQHfW2lKxuRB/tIriQxRPr9Bq3dbZWtqJsXyyy2SshZa6lttWUVu6FRv+GA6ffNxiEzWDvvcs3/gC6AjQdhbSiQO4i5g6ekIMoOX72scbZ5S5zDyQtPJbHcU1G4vqsW2qKayPeLZzSI3eIddOKSjIFj8CKA1emi26X9REwoTgYYbFGXfsICSv0y1eNqCtvGI9CeJTHwuj6FzMlbEOOkFVrobAHLs3oIijz8FsapNRxTna0t+my4QZzrWjHNEK2LLAGW2gOR2N+KuXxX1Eepf9O+ewL5T8QKvJEg9TTxlEw+QxLZKrsTxfHSvqD1HKB8FKzpQ1tSSLcYVM2ek/KENmagFpJO1YLLooC1HG+xs1Ezy6YuzdwJEcHNBH0GZOipJctXL2soQaEKp9c9fRUHpP/zqMvtgd7dDUmqXfFkM7aWhXNl+HY7fOkeUknibgoieg+k34GxZgPKcbwJEyKMUhrevWKcTMpxiUqRhKeTTG+DylGMinGeMW4uXrFuJ0E4gIEYna+T4ooHFKI2aQQ4xXi9toUgsz9zyUX/vHf0x8='),
+			'7ZjBbptAEIafZq/Vsmvc9grEaaX04vQFpt4xrLrsomVs7Dx9xYJx4pjIaRsfLE4ww8wA/z+fkGAyLXf3Hqrih1NomLxjMvXOUXdW7lI0hgmuFZMZE4IzIZhYjFyNwlVegUdLlzSIrmELZoNdpkvUtDd9oi6gak8JfrWpJByXaBV6JrOVMwaqGhWTSU3g6VE/tdWcyWTlLIG2oS4KcajVYU5XUWijHmDvNnS4wyFK1s4ehkVt91obkzrj2mnWWQw39O43niT7N0JPuBtVJaR6Se7RlUh+zwRvtKKiq5h3wvECdV7QyxzUXZwPnUeJmVj0Kp9XXL5T8aVrmEwK5/VTK6fplTvVum50acDiNwR1kkqc2g9dzwXTtkCv6awzyrvqJ/gcqU+ckb9y2lKQIk5YnHAmUv4pZnHGRMriJDrGcRbKPaXO1uRBBx8QamqwPjV7fqmJ4q9MjOJ/N3H2ysTvhCUTPBo1swJPGswSVwQ2DyQVVJoejabQhI8VrNrSxkPV4WPb6qMpY/a5Lfq1aRclK7RSaN/wC/3dFjvbohPhBZMJGJ1bJjOD63ZyXcFK2/whRFl8qTPyvzvTDzvK9+5pYAi9BcLEbayqX9k9POdFGxBPGH8wxvuXNl6B6vkY1WKietj5m6b680T1daiW/GpUfxmjWk5UDzt/01R/nSD+EIhn1/s0R3yM4tlE8bDjt0QxE4vjb5Cu/Plfkj8='),
  		this.createVertexTemplateEntry('shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;autosizeText=1;' +
 			'fontColor=#000000;darkOpacity=0.05;fillColor=#FFF9B2;strokeColor=none;fillStyle=solid;fontSize=20;' +
 			'direction=west;gradientDirection=north;gradientColor=#FFF2A1;shadow=1;size=20;pointerEvents=1;',
 			150, 150, 'The size of the font in this note will change so that it fits within the note shape', mxResources.get('note')),
-		this.addDataEntry('table', 180, 120, 'Table 1', '7VnbcpswEP0aXjtcYsd9NUnTh/Yl6Q8o1trSVEiMWAeTr+8KhGlSe2xwJpMSZvCMdtmVteccwY4IkjTb3VmWi5+GgwqS2yBJrTHYjLJdCkoFcSh5kNwEcRzSL4i/Hbkb1XfDnFnQeE5C3CQ8MbWFxtM4CqyUdxSC5W6I7NG5lgUyiw/y2flCsldGI5MaLNlRbSvF8kLW0U2EkIr/YJXZYjtPay3XlO0ni+Zk+/WARdgdral2+YLuwGSAtqKQUnIUPmLR1B0KkBvRpnkwQlY0js0+t4OIBh6lw4glPRG7NyWVJYyVzw4o5TF5jWJRykwxDd+B8VeupeHVPsua35AaZRzaUguw0qGIJvcRCtboh48G0WTesB6G8CBD3Jr8F7MbaEPWUqn2b7TRjvfcSI01cLMlXQRlGn6ZBTOqOCU76my6XLjF1GhaMYnDTQuswBKKwaTHw0i/egPOr87nnFaMkql7WCHTm3rDCMyU3xulkAgPOVu50JJ2fbN/tIvu2DjGsiGE1srp6UZIzkEfJqqfGGpawd4+QcNuNJSf5CQ/8570+Mk6LHvPxhSVphnSHtpqXvzD+X6dZ8lgNslgsAx2L0kbkSrmkyouVcX+xTwiWVxPfcKH6hOql6S/R9uwmJ4Mp+m6Hn3b8HWSwWAZjLdtiMJJFpfKYox9QxRNjcNHbBwW79g4RD2O5T7vsyE6fQz43z8Mepw2TkL4RM3DdCJ5uS5G0D2Q2X0rasL//pT0Bw=='),
- 		this.addDataEntry('table', 180, 120, 'Table 2', '7ZlLc9owEMc/ja8dP3jlimnSQ3pJOr0reMGayFqPvNSQT9+VLUMCOEDbyaTYM2ZGWq9e/99K7MheFGfrOyPy9DsmoLzoqxfFBpHqUraOQSkv9GXiRTMvDH3+eeFty9ugeuvnwoCmcxqEdYNfQq2gttSGgjbKGYpU5LZI4smapillPM1ZwMUylQSPuZjb9yUvgm0FCUOP8sWafK7PUZOQGoxrM0elRF7IqrPaI5UquRcbXFEzTFOz3qtM33P7wnkbLF9XF9y9Gy0YVcMbfIYYFdoBE1iIlbIduXWCIVi3alWZnFB3gBmQ2bBLKRNKncek1tNPQS7TppkT2RdFbVhu2+6k54JT/ziJ6EISD1haGGjki1VYOT325S9KmSmh4RuIZM80xWTjTIS5KylYkCs+IRFmjexuuf5RhInB/IcwS2hcFlKpBoJGbeMmR6mpEmg45Ycli/0vQ2/IK4u5Huzq/Fh3QzFq5snRY7sFUVAJBZ2ELnUKRp4NPfwz6IN/wHxwwPxnVQz9oBU+T52kUA8wJ6GX5+xI3oHaeu9wHaFzWQQga7pQNgJnqUwS0HtQwr+FEp2EMrqQietsp9vFvQlFYLQg3jgrnRQHoLfzPIv9sJV9+8bvNPv1W1JXFAqj1lCI+lB4JxS2/7tXFAvjPg34VGnA5i30j8gKJq3HwaDjx8H46rOCm1b2w559t7KCwG+NhVEfCx1LC4Kgzws+Y14w+cC8IDi8rGsOhHHHD4Tg9M3df38CHF4QNvQnPf2u5QbtN4c3fTBceXLA1d0Hotr99fej3w=='),
-		this.addDataEntry('table title', 180, 150, 'Table with Title 1', '7VnbbtswDP0avw6WXSfda5yue9he2v6AGjGRMFkyZKZO+vWjbOWyJVluQ9G6BmxApChaOudIIOQozYvFveOl/GkF6Ci9i9LcWYttq1jkoHWUxEpE6ThKkpjeKPl2oJc1vXHJHRg8ZUDSDnjheg6t54k/a2i9FS518FaSl76JTW86qpA7fFSv3pfG5JhYg1wZcORgja01LyvVhI+bCKm0+MGXdo6rRCuL0jn7C3KrrR8vYMrn2vunlDV8hQ3IDrMFh7A4uOLGFZZ7D7YAdEsKqZVAGSJuW1RiCWomV8Oy4ORV65itx24ApEbAcD+e6Q6e/4bywda0LGmdevUA6oDVNryNXatCcwPfgYu/XCMrlutR2ygqI8EpjyLaMkRomGJoPltEWwTDBRjivcwJZ8sn7mawCpkqrVefMdZ4QZRWGWyAy0b0EJR5/CWLMlpxTjbb2PT4cIe5NTRjEo1PC7zCGqqLSU/2k74MtARqj2ng5j9I4OZ0CdACUHH9ABPkZtZsLImFDluolgrhseQTH1rTEdFuM+OjN+QcIt0SYFPt5TWWSggw+3k7TxsNy+DuXqAlm11KV3p0jw7OpCck22B5djauaWmGI22puRHVDufreZ4kg6yXwcUyWPxJWodUMehVca0qWNI9WQz7suE9lg3DNywbbvuT4Thdw86XDV97GVwsg+6WDSzuZXGtLLpYNzDWFw7vsXBg7A0rB7Z7idcfDru3gsevBT/8aXDG7WMvhE9UPfRXktfrogPlA5mbP0tt+PaPp98='),
-		this.addDataEntry('table title', 180, 120, 'Table with Title 2', '7VhNb6MwEP01XFd8NNnmGtLtHrKXptq7Gw9grbGRmZSkv34HbEJ3CdtklaYoqgSSZxgP+L1nPwkvivPtvWFF9kNzkF5050Wx0RrtKN/GIKUX+oJ70cILQ59uL/w28DRonvoFM6DwmAmhnfDM5AZs5pE9SbDZEnfSZcuMFfUQm6fRvERmcCVe6lzkU2KtFTKhwFAiaGIpWVGKpnzRVGRC8iXb6Q22jdponogt8AddlW620dWSmpVuakLNV+5j/ObtRv+CWEtdv45DwjYS2zr7UcGUYrc4MAjbQYCalEPnHnQOaHZUUgmOmau4tSD6GYg0a6c5ZH1W2kS6n9vhTQMH+WH4ox78/0aeIKJlZdqIlxpvucejY6OJK5FLpuA7MP5Xaq75zqVQF24kIUE3fNKIOneBccv1DxLKjS4emUmhLUmElC0pSqtaJ4UWChuAJnO6CLLY/zLxJrSymOKgi+mqyw3GWhG/pKW6LbASKyixR7pQGRjx36SHh0nfOVoctW9pIDqDBG56EggGNUArQMHkA6yRqbTZiBnm0m2aKhMIq4Kt69KKjhS7LVVd3bF2gKTThKAJ2kTWQlxkgnNQLc1g7p7Bsh2cm6/ozU16cyI/rlmH5cndmKQlK4a0pzaKlz3S9995lA4mPR38bIahP3I9MClS0sDC1s5LeqFQ6dLOnA4I5hLi2P5J5evNfF6xHNXuvGqZfhrHGI1jekHj+NqTwLAGRnFQvPs5ML16k7gdNImRc//xJjEgjms2idmnSYzRJGYXNInA72kgGvdJ8e4HwezqXSIIBm1i5OR/vE0MqOOKbILC7v+iLX/9+/E3'),
+		this.addDataEntry('table', 180, 120, 'Table 1', '7ZlNktowEIVPo23KkjBDtjLDZJFsmFyggxqkipBccoNhTp+ybGB+M0AlLMArW+3XsvQ+q97CTBbLzUOE0vwIGh2T90wWMQRq75abAp1jIrOayTETImNCMDH54ClPT7MSIno6pkG0DWtwK2wrbaGiresKlYGyuSX41ZRUuk7Ra4xMjmfBOSgr1EyqiiDSo31q1BmTahY8gfVJx9M4aW2ap1UY6/R32IYV7d6wG6l58LvJ+JBJ1a0UI+Hmw92mUrfVBwxLpLhlIqutJtMpRq0jmUG7MLu2zqYMqraw2PcezGNi0vn3vpfyRC+noWZSmRDtU2OU6zx57WJV26UDj98Q9KuSCnq774rhNxbBhcZt6w1GS+96rmMof0JcIHWFuXVu1+iDbxiXwXpKVuSK5Spjosi+5CwfM1GwXPHDOB8neaQi+Ioi2EQCoaIaq7MxivMwDv4BxcHxFEuIZMFNcUbgF+lwGFq67muvjSV8LGHWSOsIZXsifKM+0PiIW1hjnLvmCxkbqzX6v4DCeL/Glhc/13H5qePDEw3vJju4c/Js4AijB0IVVl5Xbyju13kU2LwH+wzs5iWGK+I87Dm/5bwPuCsCfdfn7X/O2+1LjJeI39Ftnt67q4/frz3Ym4hfnvWgbyN/Oe8D+DIBPLpgAHNxm+eX86uPYC57tDcSwoOe9HWmMBOTw9+BVv7858Ef'),
+ 		this.addDataEntry('table', 180, 120, 'Table 2', '7ZnBctowEIafRteOJWEgV9slPaQX0ul9ixasqSx5ZBFDnr4j2YaExAOkLQc7J6T17sr8n3f+GZvwtNjdWyjz70agIvwr4ak1xjWrYpeiUoRFUhCeEcYiwhhhi56rNFyNSrCo3SUFrCl4ArXFJtIEKrdXbaDKofRLB798KAm/S9QCLeHZyigFZYWC8CR3hSI8o4QndS4dPpaw8pW1hZLwpHJg3aN89qGI8GRltAOpQxsa9qGVDMc0GblU4gH2Zuu6G+h2Pntb6AepsWqzralfbtdGd6fRaTjemt+YGmX8gQLXsFW+UasAWoe7XhVDqJXwHk2Bzu4Ji2opXN5mzBuloxzlJu/KWvkjqJrA5lB7hELYouXyPiN+JaOlqT0MY+WzV1i1epzKX9WyUKDxG4I4CSVG7A+QTqEIa8ofYDfoOqGlUp2s2mj/jJRGahf+cpyQOIkIS6MvMYkzwlISJ/S4j7OQbl1qdOUsyKA4QuVqrNxZjFLnaOXFGNnHME7+AcXJG4o/w5JFtBdnCdZJUEtcOdCbMH1nZmxltPbZR1zv0DFPaNfKPyVZLoVAfSIz+1uZ+VmZp1eq3DY7KnF1N1AOrQaHidlqUb1Bd7jPi2jGvTTZWGjuXms/ILjTXrh8ZHAP/jUgurNPO/3Pdrp/jfEW7jrvHdnJ4EZ2Nnh3veulGY+F5nDdlUa9dKcjoztEe6X0019v46/zG/orZb1DOxvc0FI6eIelvJfnfDQ8B+yx/W+b7saGdwAmS9ji+EmgSX/5xeAP'),
+		this.addDataEntry('table title', 180, 150, 'Table with Title 1', '7ZnPctowEMafRteOJWFIr7ZDemgvJC+wRQvWVEgeecGQp+9YFn9aICGZDAfwCevTrmx/P3a+g5nMF+snD1X5yyk0TD4ymXvnqLtarHM0holEKyYLJkTChGBifGaXh92kAo+WLmkQXcMKzBI75QV+G+zUmjYmqnUJVXtJYVdm4XeCVqFnspg6Y6CqUTGZ1QSenvVrWy0TJrOpswTahkIe1qFYh4OKUFFqo37Cxi1pe4vtKqvJuz+YO+PafoUzWJpWnzm7vQsfMpnF90BPuD7rRZCiEU/oFkh+w0TSaEVlrHjo/EpK1PNy25ZGEepOmO9699YyMY7unnZaHjn9tskT1zCZlc7r19ZAE706tDesG70wYPEHgvpPypza7LoOXdS2RK/pJAvlXfUCfo4UhZk2ZttonW3hV05bClakGUuzhIk8+ZaytGAiZ2nG9+u0COWecmdr8qADCYSaGqw/jVGcxriJRkdY71EdfAHUweVQK/CkwUxwSmDnYYhKWpg4FE2pCZ8rmLaljYeqGxzbVu/hnMPoVuhnpv3DFKVWCu0b3NA/rrDDxz8LQL47R8MPGh4P27vz4dPAEHoLhJlbWlUfUdw950Vg0x7sAdj1vxhuiPOw53zMmYvbAz3q4/c68Tu6Yvw+3Of0jm4+fr/3YO8ifnnSg76P/OW8D+DrBDDnV0xgLu5zgDm/+Qzmskd7Jyk86EnfZgwzMd5/S+jKDz81/AU='),
+		this.addDataEntry('table title', 180, 120, 'Table with Title 2', '7ZhNc9owEIZ/ja4dW4ppuNoO6YFeINP7Fi1YUyF55AVDfn3HsgxpDfnoMJ4O5GRptSvJ7+N9D2YiW+8eHZTFdytRM/HAROaspXa03mWoNeORkkzkjPOIcc745Mxq7FejEhwaek8Bbwu2oDfYRp7gp8Y2WtFeh2hVQNkMya+K1D9naCQ6JvKF1RrKCiUTaUXgaK6em2wRMZEurCFQxifGfu6Tld8o9xmF0nIKe7uh7ohuli7VDuXM1lWodraeKoNVKF1aQ/Nwzcif7uwvzKy2zXESl7DR1OW1l4pHTKThtdER7s5K50NBt0e0ayS3ZzyqlaQiZNy38kYFqlXRlQXNI6jawOpQeyTB+CTAOA1G9MC8zmRmaybSwjr13OitD3ocafh5rdYaDH5DkH+FUiv3HZAeIuls+QRuhdQJr7TuZDbWNN9EaZUh/8pJypI0YjyLviQsyRnPWJLGx3mS+3RHmTUVOVBecYSKaqyoh1GZAp36Z4z8NMZ9EDrAeouquADUux7U+CzVEhwp0DNcEJiVb7qC1jq0QV0ownkJiya1dlC2jWaa7CO1E5DsFt1SNx9LXigp0XTg0D1sseUXX5qAeLOR7j6oeNjsqM6HdwNN6AwQpnZjZNXDeLjnu8gmPbI//JBHgxMGrVaGiVzj0rdSCQtlVlM/y0dnPoEhcO/+hPOy4S6LPx6e/+jTroex69GAdv21B5X/D3Z9UbVHV2/N92etmd+eNY9uz5rHn9Y8jDWPB7TmOOpRFVfnzeOr9+Y4PmvO4vbMeXz15sz45Phvq01/+evrNw=='),
 		this.addDataEntry('crossfunctional cross-functional cross functional flowchart swimlane table', 400, 400, 'Cross-Functional Flowchart',
-			'7ZnfbpswFMafhstN/EnS7nIhS3fRSlO2F3DhNFhzfJB90iR9+tlgkirgFUXtqjIkItmHY2O+84v1yQRJutnfKFYWd5iDCJJvQZIqRKpbm30KQgRxyPMgWQRxHJpfEC89d6PqblgyBZL6DIjrAY9MbKGOmIdr/Wm5lRlxlMwmLwXusoIpqpM1HYRL1gUrbZPYvQ3Ns4KL/JYdcEtNtOnNNZkZfvInmz8JbTIKwUrNq6ELG1GQbZXmj7ACXSfaKOxLJnPXeUDZTBLNTN+tHxTB3qtBFXIC3ABugNTBpOx4TkWdMQlrncIC+LqgsyDTdWB9HHuS1DScqt0KJy2Fv2aEyoSiv8u5wp15vwIVfzLvbApRC6B3fCOYhO/A8rPQHPODCxGWriXggZo8UvgbUhTm8cmCywIUt5W5RyLcNDVw72/bucLyF1NroOfqu/VWfS5EM59EaREokUuq9JrOzWUUTMPP02Bq3i81/ejUN5dNV5SiNEtjvCoXME070O9MTNxNzKEBox7xEkBR/AoATVoA/SiYhm6AHAm9OTkvqA+RDKWEzP3NfaV/x3ol3fXae+t1LE3vernZV1YGuRZwyXxMECjJyJRgK3PdwuC49F5kTL1kxCMZ/ciIZsNEY+ZFIxnR6IdGfD1MNK68hqRj1xgNyYcwJF3b2Ns5kusWQa+/p7T3Dh8sL+wp/7ZMV/+jD/ky8nAZD0N1H1E4EnEZEUM1HVHkdR0dhnR0HR/CdXTB+nauI2qfVY6bSiOw54Rz2L4jap+tjkT0I2KwzqN9Wjoi0Q+JgVgP0z19PqvTn39d+wM='),		
+			'7ZnfbtowFMafxpebYpvQ7nIJo7vYpIntBbzkjFgzPpF9KNCnn/IPqhK3EWrXKs0V8ck5Vvi+H9YnwmS62d84VRbfMQfD5BcmU4dIzdVmn4IxTEQ6Z3LBhIiYEEwsA3d5fTcqlQNLQwZEM3CrzBaaSurQ+w/Lrc1Io1VV89LgLiuUo6bZ08G0zb5QZXVJ6ndVSurPFdgcHJOLDI1RpYecySQrtMm/qQNuqevvVokn5einvqt2mkVVczOo600XVcVBtnVe38IKfNNYVWFfKpu3iz9ou034nMmk/WbgCPZBdepSK80N4AbIHZiIdjqnoumYRY2CUQF6XdCDovJNYX2cPYnNxLLVu197eab954zQMRHxx4Ve4Y7JpECn79CSMq0Afqc3Rln4Cip/UEowP3QlcvgXUjRYWaRtAU5XJuQOy1/KrYHu69k+Qb3WxnRjFm1ld4naUq1AnLA4iZhIo48xixdMpCxO+GkdL+p2RylaT07p2gBQnnbgX5kB0c/AobO6mXgKCS6eAYnZGRI/CuWhH4nW28HOPzQ0REKG1kLW/qRD1r+iX7Lfr33Qr6M1g/1qd19VMti1gUv2U4bAWUWQ4Nbm/gyD46MPIiMOkiEmMoaRwefjRGMeRENOaAxDQ1yPE42rYMQQU8R4MxGj72B6uYxxfcbE858S56dBiIknTon/a9PVe0wWnyYeLuNhrHmCRxMRlxEx1hjBeTBHyClHvJkc0Yffy+UILqZjIvi3In+PSYLLiYgLiRhtlphNSFyIxEjCBBPL0+uspv3+265/'),		
  		this.addDataEntry('table', 280, 160, 'Table', '7Zpdc6IwFIZ/DfcksSqX1X7sxe6NdvY+ylEyjYQJsWp//QZIrDXSIkUdcZ3pTDiSNHmfHF5yRo8MF+tnSZPojwiBe+TRI0MphCpai/UQOPewz0KPPHgY+/rPw08l36L8Wz+hEmJVpQMuOrxRvoQicp+moNIinKoNN+FpxHj4m27EMhtX0QkHezWQMF3KlL3BCFL2nnXwdTRVUrzCUHAh8yFI0J/M9AzJYMY434nf94ZBB2c9IhqKlQ5mN5mJgVSwLl1cHjIrewaxACU3+pYVC1VkFtgvBPAjYPPIduuaIE2LwHzb90Mr3TByHZaOOBrp+Sdg1RllKxlEQrJ3ESvKt6pQqcY7Kq3YgtMYfgEN90IDEW5MSInEtDjMlGlOhFJiYS6kWV3WDqVIXqicgw1MBec0SdmE2397GBmsExrbacz0tMdmcS5PFkcgmXJpzvJPVYC4HkBCfs6v42z9F6b0arGP3N0v4himOdcvBayo0XbHU87msY5NtSAg90RH5nqn41P+yfaVWvBjEoV8q3NAjpPZDDbKZInnuW5Hjka5XnNMld7oyzhMHXbbeVbCeVeKE98MzvVn8Xd5dBqlW2G0Zul2S+m6j+GW00X9nov3ypO35+D9b64nM9fNZ6Lfei3+udf2Hb5/8+apvfYj6iTvKmIKxgmdZuOt9At4jUTt1XPVLwStkZh7ozWbmEEpuNO66mXAHemf9TlWGK1ZjsgvBXlaA70oyMpWeUUZidAteyWq7pWP90/4gTTjld27il6Jfu6VyK3J2FTtnClVm8hM9H1t5mDyfKFgjVTcG63hVCSlpO5aQOpIN6wPrsJoDYNzaz8WXLc94Cq73zWlnFvmuSH3u9BJMehWdL8GqrLIrfTY1OydKTX3FT/Ji2uxkVtdkUVuVcei7N8CyvZWY1F5PSe4IbJtrMQit+JzQwZ7oeMlsnW2c5wvcXkpyFaJruPtN6jnoFf0tovdWs8W1bkK56dE1d4Tpn1qHiLnPlCvllwLjpj68uPnVsXtu7/G+gc='),		
  		this.addDataEntry('table', 180, 140, 'Table', '7ZhNc5swEIZ/DXc+HH9cTdv00F7sTu8yWoOmi8QIOUB+fSUjJXEwMbZzgcl4PKNdIVn7PlovkhfFef0oSZH9FhTQi757USyFUG0rr2NA9EKfUS/65oWhr79e+KOnNzj2+gWRwNWQAWE74IngAVpP6yhVg9aRZAzpL9KIg5lRkR2Cs9YSkoMs2RNsoGTPZoCvvWVGqKissWeIsUAhtc0FB9OvpPgHzumFUeybj+6xqwGpoO6N6Oiy4TyCyEHJRj9SMaoy+8SyjdrPgKWZGzazTlK2jvRl7KtAumE1Oq9XdFkvHX0BTqmN0WGdCcmeBVcEnUKKSLV9o1jFciQcfgKh71xrQRvrUqKwLYS9ss2dUErk1pA2XNOmUhR/iEzBORKBSIqS7dD97Hl8UBeEu2Xs9bK3NrgenIOghbdBmy3uZzbrMPt7bIZ+0N3sgnNIjug+1Oh0C1shzmhDkKVcm4kWArR/XWVMwbYgiZmp0nlvtofKzcYIhmoZXdRyfqWUdrKNCZ2nCNfPRlDHx4nS+/XAadnh87LOQcgeepGd+X8aMbL6VOAJEZz3EoymSDAIp4dw8VXa7iltzSmji5Vufn+lW/Ym3WycSbe4rdJ9IOUNSfZuts9NslUvsodJIbuy0o2IYOD3IpxPEeHgUjcmht2TwFetu77WraKBte4TTnVB9+rCpV33xWUUaRdcvtgY+ytl0L0/cdCW04I23ZNd0H+fspokwwmc7bT5eqfcPv72yvk/'),		
  		this.addDataEntry('table', 180, 140, 'Table', '7ZhLc5swEMc/DXcejh9X3CY9tBe707uM1qCpkBixDpBPX2GkvLBi7LgHmBw8s1okof3/tF4kL1rn9YMiRfZLUuBe9N2L1kpK7Ky8XgPnXugz6kXfvDD09c8L7x1Pg+NTvyAKBA4ZEHYDHgk/QOfpHCU23DiSjHH6kzTy0M6IZMfBtmIFyUGV7BE2ULKndoCvvWVGqKxMY884X0sulW4LKXSf2LwTFELtXPfRZRb9ADIHVI3uUjGKmemx7GLzM2BpZofNjJOUnSN9HvsigzaMEqdVic6romMswOqxaaONM6nYkxRIuNUBicLtK10qlnMi4AcQ+s4VS9oYF8rCWBz2aMydRJS5aSgTbmtTJYvfRKVgHYnknBQl23H72tOQoC6IsMvY62VvTXAOaCUq+Resk4kMFMOhMMPrYM4Wn2c567H8czRDP+hvdSkEJEekH2rn0uKEbISzVOhmorUA7Y+rjCFsC5K0k1U68dudg3m7Z4KhckZn5ZxfqKaZbNNGL1IOl89GuI5PENRb+SBo2UP0vM5B1O6c1E78QY2bWv1W4wlBnDshRhOFGITTo7j4qn3/o/Y1b9mdLYXzz5fCpTMfZ6PNx8V1pfADNa/Iv3ez3Tb/Vk5qd1OjdmEpHBHEwHdSnE+U4uBaOCaM/TPDVzG8XTFcRQOL4Q3OhUH/6sNmZP+LZywZGZy/NRn752jQv5yx3JaT4zbds2HgvpdZTRXjBE6HuvlyOd11f313/Q8='),
@@ -2425,6 +4183,7 @@ Sidebar.prototype.addMiscPalette = function(expand)
 		this.createVertexTemplateEntry('shape=waypoint;sketch=0;fillStyle=solid;size=6;pointerEvents=1;points=[];fillColor=none;resizable=0;rotatable=0;perimeter=centerPerimeter;snapToPoint=1;', 20, 20, '', 'Waypoint'),
 		this.createEdgeTemplateEntry('edgeStyle=segmentEdgeStyle;endArrow=classic;html=1;curved=0;rounded=0;endSize=8;startSize=8;', 50, 50, '', 'Manual Line', null, lineTags + 'manual'),
 	 	this.createEdgeTemplateEntry('shape=filledEdge;curved=0;rounded=0;fixDash=1;endArrow=none;strokeWidth=10;fillColor=#ffffff;edgeStyle=orthogonalEdgeStyle;html=1;', 60, 40, '', 'Filled Edge'),
+	 	this.createEdgeTemplateEntry('shape=taperedArrow;startWidth=12;endWidth=2;endArrow=block;endFill=1;html=1;', 60, 40, '', 'Tapered Arrow', null, lineTags + 'tapered taper arrow wedge'),
 	 	this.createEdgeTemplateEntry('edgeStyle=elbowEdgeStyle;elbow=horizontal;endArrow=classic;html=1;curved=0;rounded=0;endSize=8;startSize=8;', 50, 50, '', 'Horizontal Elbow', null, lineTags + 'elbow horizontal'),
 	 	this.createEdgeTemplateEntry('edgeStyle=elbowEdgeStyle;elbow=vertical;endArrow=classic;html=1;curved=0;rounded=0;endSize=8;startSize=8;', 50, 50, '', 'Vertical Elbow', null, lineTags + 'elbow vertical'),
 	 	this.createVertexTemplateEntry('shape=mxgraph.basic.arc;html=1;startAngle=0.3;endAngle=0.1;endArrow=classic;endFill=1;', 50, 50, '', 'Arc', null, null, 'arc curve'),
@@ -2506,13 +4265,13 @@ Sidebar.prototype.createAdvancedShapes = function()
 
 		this.addEntry('process bar', function()
 		{
-			return sb.createVertexTemplateFromData('1ZVNboMwEIVP42UlfkqabCFtNokUiRO4MAWrBiPbKZDTd2xMSJMgVaraKgskzxs/e+YbS5AwqbqNpE25EzlwEj6TMJFC6GFVdQlwTgKP5SRckyDw8CPBy0zWt1mvoRJq/R1DMBg+KD/AoOylyEApFGMqh6zSPXdZ1bKK0xqjOCsZz7e0Fwdzk9I0ex+juBSSHUWtKTa09lF4Y5wngguJcS2sf9qTGq/bKEGxI+zHBi6lHe1Q9U7qlirthExwThvFXm2tRlFaine4uNYWGguZgxF9b5TShmasLlB78IPxfDocZqqgnBU1rjOswljjRrBaK4Mlikm0RqUtmQZzjvG0OFPTpa5GBg41SA3d7Lis5Ga1AVGBlj1uaVmuSzey1WKwlcCKcrR5w5w9qgahOHmn6ePCPYDbjyG8egyphgYV//odlLQBO3YwXTYgGV5nkRppP8U4+g7yFGflMPwOt+A2t9Hg6PSuUdfpGdUTwHOq0dPPoT7OQQ3uHepq+W9Qozmo4b1D9ZeLv6KK4fSjsbkv/6FP', 296, 100, 'Process Bar');
+			return sb.createVertexTemplateFromData('1VXLboMwEPwaHyvxKGlyhbS5JFIkvsCFLVg1GNlOgXx918aENAlSpaqtckDanfWsvTMrQcKk6jaSNuVO5MBJ+EzCRAqhh6jqEuCcBB7LSbgmQeDhR4KXmapvq15DJdT6O4RgIHxQfoAB2UuRgVIIxlQOVaV77qqqZRWnNWbxGCZC1iAV1n1Es5LxfEt7cTD3K02z9zGLSyHZUdSacnf4jXGeCC4k5rWwXaczqeG6gxIUO8J+HOsS2tEOUe+EbqnSDsgE57RR7NVOYBClpXiHi2vtQ2MhczCg741Q2tCM1QViD34w9qdDM/MKyllRY5zhKww1bgSrtRGDRDGJ1oi0JdNg+hhOi06bKXU1auAMAKmhmzXRQs7BDYgKtOzxSMtyXTojV4uBVgIrypHmDe57VA1AceJOO4GBW4vbKxJerUiqoUHEv96OkjZgbQczZQOS4XVWUgPtpxyt7yBP0Ssnw+/oFtzWbSQ4dXo3qJv0TNWTgOeqRk8/F/VxTtTg3kVdLf9N1GhO1PDuN3W5+CtVMZ1+P7b25e/0CQ==', 296, 100, 'Process Bar');
 		}),
-	 	this.createVertexTemplateEntry('swimlane;', 200, 200, 'Container', 'Container', null, null, 'container swimlane lane pool group'),
+	 	this.createVertexTemplateEntry('swimlane;swimlaneCorners=1;', 200, 200, 'Container', 'Container', null, null, 'container swimlane lane pool group'),
 		this.addEntry('list group erd table', function()
 		{
 			var cell = new mxCell('List', new mxGeometry(0, 0, 140, 110),
-		    	'swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=26;fillColor=none;horizontalStack=0;' +
+		    	'swimlane;swimlaneCorners=1;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=26;fillColor=none;horizontalStack=0;' +
 		    	'resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;html=1;');
 			cell.vertex = true;
 			cell.insert(sb.cloneCell(field, 'Item 1'));
@@ -2560,16 +4319,24 @@ Sidebar.prototype.addUmlPalette = function(expand)
 	var divider = new mxCell('', new mxGeometry(0, 0, 40, 8), 'line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=inherit;');
 	divider.vertex = true;
 
-	var sequenceEdgeStyle = 'newEdgeStyle={"curved":0,"rounded":0};';
+	// Messages drawn from a lifeline or an activation bar are routed by
+	// mxEdgeStyle.SequenceMessage, which keeps them horizontal at their own y
+	// (libavoidRouting=0 keeps a current edge style with auto-routing, which
+	// would otherwise be pasted onto new and inserted edges, from routing them)
+	var sequenceEdgeStyle = 'edgeStyle=sequenceEdgeStyle;libavoidRouting=0;curved=0;rounded=0;';
+	var sequenceNewEdgeStyle = 'newEdgeStyle={"edgeStyle":"sequenceEdgeStyle","libavoidRouting":0,"curved":0,"rounded":0};';
 	var lifelineStyle = 'shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;dropTarget=0;' +
-		'collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;' + sequenceEdgeStyle;
+		'collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;' + sequenceNewEdgeStyle;
 	var activationStyle = 'html=1;points=[[0,0,0,0,5],[0,1,0,0,-5],[1,0,0,0,5],[1,1,0,0,-5]];perimeter=orthogonalPerimeter;' +
-		'outlineConnect=0;targetShapes=umlLifeline;portConstraint=eastwest;' + sequenceEdgeStyle;
+		'outlineConnect=0;targetShapes=umlLifeline;portConstraint=eastwest;' + sequenceNewEdgeStyle;
 	var hr = '<hr size="1" style="border-style:solid;"/>';
 	
 	// Default tags
 	var dt = 'uml static class ';
 	this.setCurrentSearchEntryLibrary('uml');
+	this.setPickerShapes('uml', ['Class', 'Interface', 'Object', 'Package', 'Actor', 'Use Case',
+		'Component', 'Lifeline', 'Frame', 'Boundary Object', 'Entity Object', 'Control Object',
+		'Module', 'Block', 'End', 'Activation Bar']);
 	
 	var fns = [
    		this.createVertexTemplateEntry('html=1;whiteSpace=wrap;', 110, 50, 'Object', 'Object', null, null, dt + 'object instance'),
@@ -2577,7 +4344,7 @@ Sidebar.prototype.addUmlPalette = function(expand)
 	 	this.addEntry(dt + 'object instance', function()
 		{
 			var cell = new mxCell('Classname', new mxGeometry(0, 0, 160, 90),
-		    	'swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;');
+		    	'swimlane;swimlaneCorners=1;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;');
 			cell.vertex = true;
 			cell.insert(field.clone());
 			cell.insert(divider.clone());
@@ -2588,7 +4355,7 @@ Sidebar.prototype.addUmlPalette = function(expand)
 		this.addEntry(dt + 'section subsection', function()
 		{
 			var cell = new mxCell('Classname', new mxGeometry(0, 0, 140, 110),
-		    	'swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=26;fillColor=none;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;');
+		    	'swimlane;swimlaneCorners=1;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=26;fillColor=none;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;');
 			cell.vertex = true;
 			cell.insert(field.clone());
 			cell.insert(field.clone());
@@ -2753,7 +4520,7 @@ Sidebar.prototype.addUmlPalette = function(expand)
 		this.addEntry('uml activity composite state', function()
 		{
 			var cell = new mxCell('Composite State', new mxGeometry(0, 0, 160, 60),
-					'swimlane;fontStyle=1;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=0;resizeLast=1;container=0;fontColor=#000000;collapsible=0;rounded=1;arcSize=30;strokeColor=#ff0000;fillColor=#ffffc0;swimlaneFillColor=#ffffc0;dropTarget=0;');
+					'swimlane;swimlaneCorners=1;fontStyle=1;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=0;resizeLast=1;container=0;fontColor=#000000;collapsible=0;rounded=1;arcSize=30;strokeColor=#ff0000;fillColor=#ffffc0;swimlaneFillColor=#ffffc0;dropTarget=0;');
 			cell.vertex = true;
 			
 			var cell1 = new mxCell('Subtitle', new mxGeometry(0, 0, 200, 26), 'text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;spacingLeft=4;spacingRight=4;whiteSpace=wrap;overflow=hidden;rotatable=0;fontColor=#000000;');
@@ -2821,7 +4588,7 @@ Sidebar.prototype.addUmlPalette = function(expand)
 	    	cell.vertex = true;
 	    	
 			var edge = new mxCell('dispatch', new mxGeometry(0, 0, 0, 0), 'html=1;verticalAlign=bottom;startArrow=oval;endArrow=block;' +
-				'startSize=8;curved=0;rounded=0;entryX=0;entryY=0;entryDx=0;entryDy=5;');
+				'startSize=8;' + sequenceEdgeStyle + 'entryX=0;entryY=0;entryDx=0;entryDy=5;');
 			edge.geometry.setTerminalPoint(new mxPoint(-70, 5), true);
 			edge.geometry.relative = true;
 			edge.edge = true;
@@ -2836,7 +4603,7 @@ Sidebar.prototype.addUmlPalette = function(expand)
 	    	cell.vertex = true;
 	    	
 			var edge1 = new mxCell('dispatch', new mxGeometry(0, 0, 0, 0), 'html=1;verticalAlign=bottom;endArrow=block;' +
-				'curved=0;rounded=0;entryX=0;entryY=0;entryDx=0;entryDy=5;');
+				sequenceEdgeStyle + 'entryX=0;entryY=0;entryDx=0;entryDy=5;');
 			edge1.geometry.setTerminalPoint(new mxPoint(-70, 5), true);
 			edge1.geometry.relative = true;
 			edge1.edge = true;
@@ -2844,7 +4611,7 @@ Sidebar.prototype.addUmlPalette = function(expand)
 			cell.insertEdge(edge1, false);
 			
 			var edge2 = new mxCell('return', new mxGeometry(0, 0, 0, 0), 'html=1;verticalAlign=bottom;endArrow=open;dashed=1;' +
-				'endSize=8;curved=0;rounded=0;exitX=0;exitY=1;exitDx=0;exitDy=-5;');
+				'endSize=8;' + sequenceEdgeStyle + 'exitX=0;exitY=1;exitDx=0;exitDy=-5;');
 			edge2.geometry.setTerminalPoint(new mxPoint(-70, 75), false);
 			edge2.geometry.relative = true;
 			edge2.edge = true;
@@ -2858,10 +4625,12 @@ Sidebar.prototype.addUmlPalette = function(expand)
 	    	var cell = new mxCell('', new mxGeometry(-5, 20, 10, 40), activationStyle);
 	    	cell.vertex = true;
 	
+			// A self-call leaves at the y of the first waypoint and returns at
+			// the y of the second (see mxEdgeStyle.SequenceMessage)
 			var edge = new mxCell('self call', new mxGeometry(0, 0, 0, 0), 'html=1;align=left;spacingLeft=2;endArrow=block;' +
-				'rounded=0;edgeStyle=orthogonalEdgeStyle;curved=0;rounded=0;');
+				sequenceEdgeStyle);
 			edge.geometry.setTerminalPoint(new mxPoint(0, 0), true);
-			edge.geometry.points = [new mxPoint(30, 30)];
+			edge.geometry.points = [new mxPoint(30, 0), new mxPoint(30, 30)];
 			edge.geometry.relative = true;
 			edge.edge = true;
 			
@@ -2875,7 +4644,7 @@ Sidebar.prototype.addUmlPalette = function(expand)
 			cell.vertex = true;
 
 			var edge1 = new mxCell('callback', new mxGeometry(0, 0, 0, 0), 'html=1;verticalAlign=bottom;endArrow=block;' +
-				'curved=0;rounded=0;entryX=1;entryY=0;entryDx=0;entryDy=5;');
+				sequenceEdgeStyle + 'entryX=1;entryY=0;entryDx=0;entryDy=5;');
 			edge1.geometry.setTerminalPoint(new mxPoint(80, 5), true);
 			edge1.geometry.relative = true;
 			edge1.edge = true;
@@ -2883,7 +4652,7 @@ Sidebar.prototype.addUmlPalette = function(expand)
 			cell.insertEdge(edge1, false);
 
 			var edge2 = new mxCell('return', new mxGeometry(0, 0, 0, 0), 'html=1;verticalAlign=bottom;endArrow=open;dashed=1;' +
-				'endSize=8;curved=0;rounded=0;exitX=1;exitY=1;exitDx=0;exitDy=-5;');
+				'endSize=8;' + sequenceEdgeStyle + 'exitX=1;exitY=1;exitDx=0;exitDy=-5;');
 			edge2.geometry.setTerminalPoint(new mxPoint(80, 75), false);
 			edge2.geometry.relative = true;
 			edge2.edge = true;
@@ -2895,15 +4664,15 @@ Sidebar.prototype.addUmlPalette = function(expand)
 		}),
 		this.createVertexTemplateEntry(activationStyle, 10, 80, '', 'Activation Bar', null, null, 'uml sequence activation bar'),
 	 	this.createEdgeTemplateEntry('html=1;verticalAlign=bottom;startArrow=oval;startFill=1;endArrow=block;startSize=8;' +
-		 	'curved=0;rounded=0;', 60, 0, 'dispatch', 'Found Message 1', null, 'uml sequence message call invoke dispatch'),
+		 	sequenceEdgeStyle, 60, 0, 'dispatch', 'Found Message 1', null, 'uml sequence message call invoke dispatch'),
 	 	this.createEdgeTemplateEntry('html=1;verticalAlign=bottom;startArrow=circle;startFill=1;endArrow=open;startSize=6;endSize=8;' +
-			 'curved=0;rounded=0;', 80, 0, 'dispatch', 'Found Message 2', null, 'uml sequence message call invoke dispatch'),
-	 	this.createEdgeTemplateEntry('html=1;verticalAlign=bottom;endArrow=block;curved=0;rounded=0;',
+			 sequenceEdgeStyle, 80, 0, 'dispatch', 'Found Message 2', null, 'uml sequence message call invoke dispatch'),
+	 	this.createEdgeTemplateEntry('html=1;verticalAlign=bottom;endArrow=block;' + sequenceEdgeStyle,
 			80, 0, 'dispatch', 'Message', null, 'uml sequence message call invoke dispatch'),
 		this.addEntry('uml sequence return message', function()
 		{
 			var edge = new mxCell('return', new mxGeometry(0, 0, 0, 0), 'html=1;verticalAlign=bottom;' +
-				'endArrow=open;dashed=1;endSize=8;curved=0;rounded=0;');
+				'endArrow=open;dashed=1;endSize=8;' + sequenceEdgeStyle);
 			edge.geometry.setTerminalPoint(new mxPoint(80, 0), true);
 			edge.geometry.setTerminalPoint(new mxPoint(0, 0), false);
 			edge.geometry.relative = true;
@@ -2920,7 +4689,8 @@ Sidebar.prototype.addUmlPalette = function(expand)
 			edge.geometry.x = -1;
 			edge.edge = true;
 			
-	    	var cell = new mxCell('1', new mxGeometry(-1, 0, 0, 0), 'edgeLabel;resizable=0;html=1;align=left;verticalAlign=bottom;');
+	    	var cell = new mxCell('1', new mxGeometry(-1, 0, 0, 0), 'edgeLabel;resizable=0;html=1;align=left;verticalAlign=bottom;' +
+				Graph.createInheritedLabelStyle());
 	    	cell.geometry.relative = true;
 	    	cell.setConnectable(false);
 	    	cell.vertex = true;
@@ -2936,13 +4706,15 @@ Sidebar.prototype.addUmlPalette = function(expand)
 			edge.geometry.relative = true;
 			edge.edge = true;
 			
-	    	var cell1 = new mxCell('parent', new mxGeometry(-1, 0, 0, 0), 'edgeLabel;resizable=0;html=1;align=left;verticalAlign=bottom;');
+	    	var cell1 = new mxCell('parent', new mxGeometry(-1, 0, 0, 0), 'edgeLabel;resizable=0;html=1;align=left;verticalAlign=bottom;' +
+				Graph.createInheritedLabelStyle());
 	    	cell1.geometry.relative = true;
 	    	cell1.setConnectable(false);
 	    	cell1.vertex = true;
 	    	edge.insert(cell1);
 			
-	    	var cell2 = new mxCell('child', new mxGeometry(1, 0, 0, 0), 'edgeLabel;resizable=0;html=1;align=right;verticalAlign=bottom;');
+	    	var cell2 = new mxCell('child', new mxGeometry(1, 0, 0, 0), 'edgeLabel;resizable=0;html=1;align=right;verticalAlign=bottom;' +
+				Graph.createInheritedLabelStyle());
 	    	cell2.geometry.relative = true;
 	    	cell2.setConnectable(false);
 	    	cell2.vertex = true;
@@ -2982,13 +4754,15 @@ Sidebar.prototype.addUmlPalette = function(expand)
 			edge.geometry.relative = true;
 			edge.edge = true;
 			
-	    	var cell1 = new mxCell('0..n', new mxGeometry(-1, 0, 0, 0), 'edgeLabel;resizable=0;html=1;align=left;verticalAlign=top;');
+	    	var cell1 = new mxCell('0..n', new mxGeometry(-1, 0, 0, 0), 'edgeLabel;resizable=0;html=1;align=left;verticalAlign=top;' +
+				Graph.createInheritedLabelStyle());
 	    	cell1.geometry.relative = true;
 	    	cell1.setConnectable(false);
 	    	cell1.vertex = true;
 	    	edge.insert(cell1);
 			
-	    	var cell2 = new mxCell('1', new mxGeometry(1, 0, 0, 0), 'edgeLabel;resizable=0;html=1;align=right;verticalAlign=top;');
+	    	var cell2 = new mxCell('1', new mxGeometry(1, 0, 0, 0), 'edgeLabel;resizable=0;html=1;align=right;verticalAlign=top;' +
+				Graph.createInheritedLabelStyle());
 	    	cell2.geometry.relative = true;
 	    	cell2.setConnectable(false);
 	    	cell2.vertex = true;
@@ -3020,8 +4794,7 @@ Sidebar.prototype.createTitle = function(label)
 	// Section titles can be dragged to reorder palettes — surface that
 	// affordance via the tooltip. The broader sidebar-tooltip text now
 	// lives on the container background.
-	elt.setAttribute('title', mxResources.get('reorder',
-		null, 'Drag to reorder'));
+	elt.setAttribute('title', mxResources.get('reorder'));
 	elt.className = 'geTitle';
 
 	// Invisible overlay over the left-edge arrow icon (the icon itself
@@ -3037,10 +4810,147 @@ Sidebar.prototype.createTitle = function(label)
 	elt.appendChild(iconHit);
 
 	var span = document.createElement('span');
+	span.className = 'geTitleLabel';
 	mxUtils.write(span, label);
 	elt.appendChild(span);
 
 	return elt;
+};
+
+/**
+ * Replaces the text of the given title. The label keeps its element, which is
+ * the control for the keyboard (see addFoldingHandler), and the title its
+ * other children.
+ */
+Sidebar.prototype.setTitleText = function(title, text)
+{
+	var label = title.querySelector('.geTitleLabel');
+
+	if (label != null)
+	{
+		mxUtils.setTextContent(label, text);
+	}
+	else
+	{
+		mxUtils.setTextContent(title, text);
+	}
+};
+
+/**
+ * The cells whose thumbnails fit their label (see fitThumbToLabel), a
+ * WeakSet or null. The cells are neither kept nor changed (a property of a
+ * cell would be copied to the shape that it inserts and saved with it).
+ */
+Sidebar.prototype.labelThumbCells = null;
+
+/**
+ * The thumbnail of the given cell fits its label instead of its bounds if
+ * the cell shows only its label (see getThumbFitBounds). The text of free
+ * text is small in the bounds of its cell: Text of 12 in a text of 100 x 60
+ * is 3 high in a tile of 25 and hardly recognisable. The search of the shape
+ * picker and of the Shape popover of the inline toolbar fit the free text
+ * that they find (EditorUi.getShapePickerSearchCells); the thumbnails of
+ * the sidebar are as before.
+ */
+Sidebar.prototype.fitThumbToLabel = function(cell)
+{
+	if (cell != null && typeof WeakSet !== 'undefined')
+	{
+		if (this.labelThumbCells == null)
+		{
+			this.labelThumbCells = new WeakSet();
+		}
+
+		this.labelThumbCells.add(cell);
+	}
+};
+
+/**
+ * Returns true if the thumbnail of the given cell fits its label (see
+ * fitThumbToLabel).
+ */
+Sidebar.prototype.isThumbFitToLabel = function(cell)
+{
+	return cell != null && this.labelThumbCells != null && this.labelThumbCells.has(cell);
+};
+
+/**
+ * Returns the bounds that the thumbnail of the given size of the given cells
+ * in the graph of the sidebar fits (see createThumb): the given bounds of
+ * the cells, or for one cell whose thumbnail fits its label (see
+ * fitThumbToLabel) and that shows only its label (no fill, no line, no
+ * image) the bounds of its text in its alignment, so that the text is as
+ * large as the thumbnail allows, but not larger than in the diagram.
+ */
+Sidebar.prototype.getThumbFitBounds = function(cells, bounds, width, height)
+{
+	var state = (cells != null && cells.length == 1 && this.isThumbFitToLabel(cells[0])) ?
+		this.graph.view.getState(cells[0]) : null;
+
+	if (state != null && state.width > 0 && state.height > 0 &&
+		mxUtils.getValue(state.style, mxConstants.STYLE_FILLCOLOR, mxConstants.NONE) == mxConstants.NONE &&
+		mxUtils.getValue(state.style, mxConstants.STYLE_STROKECOLOR, mxConstants.NONE) == mxConstants.NONE &&
+		mxUtils.getValue(state.style, mxConstants.STYLE_IMAGE, null) == null)
+	{
+		var size = this.getThumbLabelSize(state);
+
+		if (size != null && size.width > 0 && size.height > 0)
+		{
+			var w = Math.min(size.width, state.width);
+			var h = Math.min(size.height, state.height);
+			var align = mxUtils.getValue(state.style, mxConstants.STYLE_ALIGN, mxConstants.ALIGN_CENTER);
+			var valign = mxUtils.getValue(state.style, mxConstants.STYLE_VERTICAL_ALIGN, mxConstants.ALIGN_MIDDLE);
+			var x = (align == mxConstants.ALIGN_LEFT) ? state.x : ((align == mxConstants.ALIGN_RIGHT) ?
+				state.x + state.width - w : state.getCenterX() - w / 2);
+			var y = (valign == mxConstants.ALIGN_TOP) ? state.y : ((valign == mxConstants.ALIGN_BOTTOM) ?
+				state.y + state.height - h : state.getCenterY() - h / 2);
+
+			// The text is at most as large as in the diagram (scale 1)
+			var mw = Math.max(w, width - 2 * this.thumbBorder);
+			var mh = Math.max(h, height - 2 * this.thumbBorder);
+
+			return new mxRectangle(x - (mw - w) / 2, y - (mh - h) / 2, mw, mh);
+		}
+	}
+
+	return bounds;
+};
+
+/**
+ * Returns the size of the text of the label of the given state of the graph
+ * of the sidebar at scale 1 (see getThumbFitBounds), as the size of a cell
+ * for its label (Graph.getPreferredSizeForCell) without its spacing, on one
+ * line where it fits the cell, else wrapped in the width of the cell where
+ * the label wraps. Returns null for an empty label.
+ */
+Sidebar.prototype.getThumbLabelSize = function(state)
+{
+	// The label as it is rendered (cellRenderer.getLabelValue sanitizes HTML)
+	var value = this.graph.cellRenderer.getLabelValue(state);
+	var size = null;
+
+	if (value != null && value.length > 0)
+	{
+		var html = this.graph.isHtmlLabel(state.cell);
+		value = ((html) ? value : mxUtils.htmlEntities(value, false)).replace(/\n/g, '<br>');
+		var style = state.style;
+		var fontSize = style[mxConstants.STYLE_FONTSIZE] || mxConstants.DEFAULT_FONTSIZE;
+		size = mxUtils.getSizeForString(value, fontSize, style[mxConstants.STYLE_FONTFAMILY],
+			null, style[mxConstants.STYLE_FONTSTYLE]);
+
+		if (size.width > state.width && html && style[mxConstants.STYLE_WHITE_SPACE] == 'wrap')
+		{
+			size = mxUtils.getSizeForString(value, fontSize, style[mxConstants.STYLE_FONTFAMILY],
+				state.width, style[mxConstants.STYLE_FONTSTYLE]);
+		}
+
+		if (!mxUtils.getValue(style, mxConstants.STYLE_HORIZONTAL, true))
+		{
+			size = new mxRectangle(0, 0, size.height, size.width);
+		}
+	}
+
+	return size;
 };
 
 /**
@@ -3054,37 +4964,46 @@ Sidebar.prototype.createThumb = function(cells, width, height, parent, title, sh
 	this.graph.shapeForegroundColor = 'light-dark(#000000, #ffffff)';
 	this.graph.shapeBackgroundColor = (bg != null) ? bg :
 		'light-dark(var(--ge-panel-color), var(--ge-dark-panel-color))';
-	this.graph.view.scaleAndTranslate((scale != null) ? scale : 1, 0, 0);
-	this.graph.addCells(cells);
-	var bounds = this.graph.getGraphBounds();
-
-	if (scale == null)
-	{
-		var s = Math.floor(Math.min((width - 2 * this.thumbBorder) / bounds.width,
-			(height - 2 * this.thumbBorder) / bounds.height) * 100) / 100;
-		this.graph.view.scaleAndTranslate(s,
-			(width - bounds.width * s) / 2 / s - bounds.x,
-			(height - bounds.height * s) / 2 / s - bounds.y);
-	}
-
+	var bounds = null;
 	var node = null;
-	
-	// For supporting HTML labels in IE9 standards mode the container is cloned instead
-	if (this.graph.dialect == mxConstants.DIALECT_SVG && !mxClient.NO_FO &&
-		this.graph.view.getCanvas().ownerSVGElement != null)
+
+	// Restores the graph of the sidebar also if painting throws, as the
+	// cells left in it would show in the next thumbnail
+	try
 	{
-		node = this.graph.view.getCanvas().ownerSVGElement.cloneNode(true);
+		this.graph.view.scaleAndTranslate((scale != null) ? scale : 1, 0, 0);
+		this.graph.addCells(cells);
+		bounds = this.graph.getGraphBounds();
+
+		if (scale == null)
+		{
+			var fit = this.getThumbFitBounds(cells, bounds, width, height);
+			var s = Math.floor(Math.min((width - 2 * this.thumbBorder) / fit.width,
+				(height - 2 * this.thumbBorder) / fit.height) * 100) / 100;
+			this.graph.view.scaleAndTranslate(s,
+				(width - fit.width * s) / 2 / s - fit.x,
+				(height - fit.height * s) / 2 / s - fit.y);
+		}
+
+		// For supporting HTML labels in IE9 standards mode the container is cloned instead
+		if (this.graph.dialect == mxConstants.DIALECT_SVG && !mxClient.NO_FO &&
+			this.graph.view.getCanvas().ownerSVGElement != null)
+		{
+			node = this.graph.view.getCanvas().ownerSVGElement.cloneNode(true);
+		}
+		else
+		{
+			node = this.graph.container.cloneNode(false);
+			node.innerHTML = this.graph.container.innerHTML;
+		}
 	}
-	else
+	finally
 	{
-		node = this.graph.container.cloneNode(false);
-		node.innerHTML = this.graph.container.innerHTML;
+		this.graph.getModel().clear();
+		this.graph.view.scaleAndTranslate(1, 0, 0);
+		mxClient.NO_FO = fo;
 	}
 
-	this.graph.getModel().clear();
-	this.graph.view.scaleAndTranslate(1, 0, 0);
-	mxClient.NO_FO = fo;
-	
 	node.style.position = 'relative';
 	node.style.overflow = (scale != null) ? 'visible' : 'hidden';
 	node.style.left = ((border != null) ? border : this.thumbBorder - 1) + 'px';
@@ -3095,6 +5014,12 @@ Sidebar.prototype.createThumb = function(cells, width, height, parent, title, sh
 	node.style.minWidth = '';
 	node.style.minHeight = '';
 	this.disablePointerEvents(node);
+
+	// Thumbnails that fit the cells, not the drag previews that are scaled
+	if (scale == null)
+	{
+		this.rasterizeThumbImages(node);
+	}
 
 	parent.appendChild(node);
 	
@@ -3118,6 +5043,416 @@ Sidebar.prototype.createThumb = function(cells, width, height, parent, title, sh
 	}
 
 	return bounds;
+};
+
+/**
+ * Shows the large SVG images in the given thumbnail as bitmaps of their size
+ * in the thumbnail (see thumbRasterMinSize). The bitmaps are created one
+ * after the other in the background and kept for each image and size, so
+ * that thumbnails of images that were shown before get their bitmap at once.
+ * The vector stays where no bitmap is created: sources that are no SVG data
+ * URIs (eg. URLs, which may taint the canvas) or smaller than
+ * thumbRasterMinSize, SVGs that a bitmap does not show the same way (see
+ * isThumbRasterSvg, and SVGs without a viewBox), images that fail to load
+ * or to draw and browsers that do not return the pixels of a canvas (see
+ * isThumbRasterReadable).
+ */
+Sidebar.prototype.rasterizeThumbImages = function(node)
+{
+	if (this.thumbRasterMinSize != null && this.thumbRasterReadable !== false &&
+		node.getElementsByTagName != null && typeof Map !== 'undefined')
+	{
+		var images = node.getElementsByTagName('image');
+
+		for (var i = 0; i < images.length; i++)
+		{
+			this.rasterizeThumbImage(images[i]);
+		}
+	}
+};
+
+/**
+ * Shows the given image element of a thumbnail as a bitmap if its source is
+ * a large SVG data URI.
+ */
+Sidebar.prototype.rasterizeThumbImage = function(img)
+{
+	var src = Sidebar.getImageHref(img);
+
+	if (src != null && src.substring(0, 18) == 'data:image/svg+xml' &&
+		Sidebar.getDataUriSize(src) >= this.thumbRasterMinSize)
+	{
+		var w = parseFloat(img.getAttribute('width'));
+		var h = parseFloat(img.getAttribute('height'));
+		var ratio = Math.max(this.thumbRasterMinRatio, window.devicePixelRatio || 1);
+		var pw = Math.ceil(w * ratio);
+		var ph = Math.ceil(h * ratio);
+
+		// Thumbnails only, not shapes of the size of a page
+		if (pw > 0 && ph > 0 && pw * ph <= 1024 * 1024)
+		{
+			var aspect = img.getAttribute('preserveAspectRatio') != 'none';
+			var key = pw + 'x' + ph + ((aspect) ? 'a' : '') + ':' +
+				src.length + ':' + mxUtils.hashCode(src);
+
+			if (this.thumbRasterCache == null)
+			{
+				this.thumbRasterCache = new Map();
+				this.thumbRasterKeys = [];
+				this.thumbRasterQueue = [];
+			}
+
+			var entry = this.thumbRasterCache.get(key);
+
+			if (entry == null)
+			{
+				// Removes the oldest bitmap if the cache is full
+				if (this.thumbRasterKeys.length >= this.thumbRasterCacheSize)
+				{
+					this.thumbRasterCache['delete'](this.thumbRasterKeys.shift());
+				}
+
+				entry = {src: src, width: pw, height: ph, aspect: aspect, images: [img]};
+				this.thumbRasterCache.set(key, entry);
+				this.thumbRasterKeys.push(key);
+				this.thumbRasterQueue.push(entry);
+				this.processThumbRasterQueue();
+			}
+			else if (entry.images != null)
+			{
+				entry.images.push(img);
+			}
+			else if (entry.uri != null)
+			{
+				this.setThumbImageBitmap(img, src, entry.uri);
+			}
+		}
+	}
+};
+
+/**
+ * Shows the given bitmap in the given image element of a thumbnail and keeps
+ * its SVG for getThumbHtml.
+ */
+Sidebar.prototype.setThumbImageBitmap = function(img, src, uri)
+{
+	img.thumbRasterSrc = src;
+	Sidebar.setImageHref(img, uri);
+};
+
+/**
+ * Returns the markup of the given item with the SVG of the images that show
+ * a bitmap (see rasterizeThumbImage), so that it is the same before and after
+ * the bitmaps replace the SVG. The search uses it to find duplicates and the
+ * libraries of its results.
+ */
+Sidebar.prototype.getThumbHtml = function(elt)
+{
+	var images = (elt.getElementsByTagName != null) ?
+		elt.getElementsByTagName('image') : [];
+	var clone = null;
+	var cloneImages = null;
+
+	for (var i = 0; i < images.length; i++)
+	{
+		if (images[i].thumbRasterSrc != null)
+		{
+			if (clone == null)
+			{
+				clone = elt.cloneNode(true);
+				cloneImages = clone.getElementsByTagName('image');
+			}
+
+			Sidebar.setImageHref(cloneImages[i], images[i].thumbRasterSrc);
+		}
+	}
+
+	return ((clone != null) ? clone : elt).innerHTML;
+};
+
+/**
+ * Creates the next bitmap in the queue of rasterizeThumbImage.
+ */
+Sidebar.prototype.processThumbRasterQueue = function()
+{
+	if (!this.thumbRasterBusy && this.thumbRasterQueue != null &&
+		this.thumbRasterQueue.length > 0)
+	{
+		var entry = this.thumbRasterQueue.shift();
+		this.thumbRasterBusy = true;
+
+		this.rasterizeSvgDataUri(entry.src, entry.width, entry.height,
+			entry.aspect, mxUtils.bind(this, function(uri)
+		{
+			// Null keeps the vector for this image and size
+			entry.uri = uri;
+
+			if (uri != null)
+			{
+				for (var i = 0; i < entry.images.length; i++)
+				{
+					this.setThumbImageBitmap(entry.images[i], entry.src, uri);
+				}
+			}
+
+			entry.images = null;
+			entry.src = null;
+			this.thumbRasterBusy = false;
+
+			// Next image in a new task, also after images that keep the vector
+			window.setTimeout(mxUtils.bind(this, this.processThumbRasterQueue), 0);
+		}));
+	}
+};
+
+/**
+ * Returns true if the given SVG looks the same as a bitmap of it. False
+ * for animations (SMIL and CSS), the color scheme (light-dark and
+ * prefers-color-scheme, which a bitmap would keep at the scheme of the time
+ * it was created), web fonts (which may still load when the bitmap is
+ * created) and HTML content (foreignObject, which taints the canvas in some
+ * browsers).
+ */
+Sidebar.prototype.isThumbRasterSvg = function(svg)
+{
+	return !(/<(\w+:)?(animate|animateMotion|animateTransform|animateColor|set|foreignObject)[\s\/>]/i.test(svg) ||
+		/@keyframes|animation(-name)?\s*:|@font-face|@import|color-scheme|light-dark\s*\(/i.test(svg));
+};
+
+/**
+ * Returns true if the pixels of a canvas can be read. Browsers that resist
+ * fingerprinting (eg. Tor Browser, Mullvad Browser, LibreWolf and Firefox
+ * with privacy.resistFingerprinting) return placeholder pixels (white or
+ * random) without an error, which would show as blank bitmaps. This draws a
+ * known pattern on a canvas of the size of a bitmap once and checks the
+ * pixels that are read. Small differences such as the noise that some
+ * browsers add (eg. Brave) are allowed. Called in a task of its own, as some
+ * browsers ask the user for the permission while user input is handled.
+ */
+Sidebar.prototype.isThumbRasterReadable = function()
+{
+	if (this.thumbRasterReadable == null)
+	{
+		var readable = false;
+
+		try
+		{
+			// Red, green, blue and black columns
+			var colors = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [0, 0, 0]];
+			var canvas = document.createElement('canvas');
+			canvas.width = 64;
+			canvas.height = 64;
+			var ctx = canvas.getContext('2d');
+
+			if (ctx != null)
+			{
+				for (var i = 0; i < colors.length; i++)
+				{
+					ctx.fillStyle = 'rgb(' + colors[i].join(',') + ')';
+					ctx.fillRect(i * 16, 0, 16, 64);
+				}
+
+				var data = ctx.getImageData(0, 0, 64, 64).data;
+				readable = data != null && data.length == 64 * 64 * 4;
+
+				// Checks the middle of each column
+				for (var i = 0; i < colors.length && readable; i++)
+				{
+					var offset = (32 * 64 + i * 16 + 8) * 4;
+					readable = data[offset + 3] >= 251;
+
+					for (var c = 0; c < 3 && readable; c++)
+					{
+						readable = Math.abs(data[offset + c] - colors[i][c]) <= 4;
+					}
+				}
+			}
+		}
+		catch (e)
+		{
+			readable = false;
+		}
+
+		this.thumbRasterReadable = readable;
+	}
+
+	return this.thumbRasterReadable;
+};
+
+/**
+ * Creates a PNG data URI of the given SVG data URI with the given size and
+ * passes it to done, or null if the SVG is not shown as a bitmap or if it
+ * cannot be drawn. If aspect is true then the bitmap keeps the aspect of the
+ * SVG within the given size, as the image element of the thumbnail places
+ * it in the middle like the SVG.
+ */
+Sidebar.prototype.rasterizeSvgDataUri = function(src, w, h, aspect, done)
+{
+	var timeout = null;
+	var finished = false;
+
+	var finish = function(uri)
+	{
+		if (!finished)
+		{
+			finished = true;
+			window.clearTimeout(timeout);
+			done(uri);
+		}
+	};
+
+	try
+	{
+		// No bitmaps if the pixels of a canvas cannot be read
+		var svg = (this.thumbRasterReadable !== false) ?
+			Sidebar.decodeDataUri(src) : null;
+
+		// Image elements place SVGs without a viewBox differently from a
+		// bitmap of them, eg. they stretch them where the aspect is kept
+		if (svg == null || !this.isThumbRasterSvg(svg) ||
+			!Sidebar.hasSvgViewBox(svg))
+		{
+			finish(null);
+		}
+		else
+		{
+			var img = new Image();
+
+			img.onload = mxUtils.bind(this, function()
+			{
+				// Draws in a new task (Safari draws data URI images too early)
+				window.setTimeout(mxUtils.bind(this, function()
+				{
+					var uri = null;
+
+					try
+					{
+						var nw = img.naturalWidth || img.width;
+						var nh = img.naturalHeight || img.height;
+						var cw = w;
+						var ch = h;
+
+						if (aspect)
+						{
+							var s = (nw > 0 && nh > 0) ? Math.min(w / nw, h / nh) : 0;
+							cw = Math.round(nw * s);
+							ch = Math.round(nh * s);
+						}
+
+						if (cw > 0 && ch > 0 && this.isThumbRasterReadable())
+						{
+							var canvas = document.createElement('canvas');
+							canvas.width = cw;
+							canvas.height = ch;
+							var ctx = canvas.getContext('2d');
+
+							if (ctx != null)
+							{
+								ctx.drawImage(img, 0, 0, cw, ch);
+								uri = canvas.toDataURL('image/png');
+
+								if (uri.substring(0, 22) != 'data:image/png;base64,')
+								{
+									uri = null;
+								}
+							}
+						}
+					}
+					catch (e)
+					{
+						// Tainted canvas or SVG without a size in Firefox
+						uri = null;
+					}
+
+					finish(uri);
+				}), 0);
+			});
+
+			img.onerror = function()
+			{
+				finish(null);
+			};
+
+			// Keeps the queue going if the image never loads
+			timeout = window.setTimeout(function()
+			{
+				finish(null);
+			}, 10000);
+
+			img.src = src;
+		}
+	}
+	catch (e)
+	{
+		finish(null);
+	}
+};
+
+/**
+ * Returns the size in bytes of the data of the given data URI.
+ */
+Sidebar.getDataUriSize = function(uri)
+{
+	var comma = uri.indexOf(',');
+	var size = uri.length - comma - 1;
+
+	return (uri.substring(0, comma).indexOf(';base64') >= 0) ?
+		Math.floor(size * 3 / 4) : size;
+};
+
+/**
+ * Returns the data of the given data URI as a string with one character per
+ * byte for base64 data. Throws an error for invalid data.
+ */
+Sidebar.decodeDataUri = function(uri)
+{
+	var comma = uri.indexOf(',');
+	var data = uri.substring(comma + 1);
+
+	return (uri.substring(0, comma).indexOf(';base64') >= 0) ?
+		atob(data) : decodeURIComponent(data);
+};
+
+/**
+ * Returns true if the root element of the given SVG has a viewBox.
+ */
+Sidebar.hasSvgViewBox = function(svg)
+{
+	var root = /<(\w+:)?svg[\s>][^>]*/i.exec(svg);
+
+	return root != null && /\sviewBox\s*=/i.test(root[0]);
+};
+
+/**
+ * Returns the source of the given image element.
+ */
+Sidebar.getImageHref = function(img)
+{
+	var href = img.getAttribute('href');
+
+	if (href == null && img.getAttributeNS != null)
+	{
+		href = img.getAttributeNS(mxConstants.NS_XLINK, 'href');
+	}
+
+	return href;
+};
+
+/**
+ * Sets the source of the given image element.
+ */
+Sidebar.setImageHref = function(img, href)
+{
+	if (img.hasAttribute('href'))
+	{
+		img.setAttribute('href', href);
+	}
+
+	if (img.getAttributeNS != null && img.getAttributeNS(
+		mxConstants.NS_XLINK, 'href') != null)
+	{
+		img.setAttributeNS(mxConstants.NS_XLINK, 'xlink:href', href);
+	}
 };
 
 /**
@@ -3147,7 +5482,7 @@ Sidebar.prototype.createSection = function(title)
  */
 Sidebar.prototype.createItem = function(cells, title, showLabel, showTitle, width, height,
 	allowCellsInserted, showTooltip, clickFn, thumbWidth, thumbHeight, icon, startEditing,
-	sourceCell, useElt)
+	sourceCell, useElt, connectEdge)
 {
 	showTooltip = (showTooltip != null) ? showTooltip : true;
 	thumbWidth = (thumbWidth != null) ? thumbWidth : this.thumbWidth;
@@ -3169,6 +5504,11 @@ Sidebar.prototype.createItem = function(cells, title, showLabel, showTitle, widt
 	// container hint isn't relevant here. The broken-image branch below
 	// overrides this with the actual cell title.
 	elt.setAttribute('title', '');
+
+	if (title != null)
+	{
+		elt.setAttribute('aria-label', title);
+	}
 	
 	// Blocks default click action
 	mxEvent.addListener(elt, 'click', function(evt)
@@ -3211,10 +5551,20 @@ Sidebar.prototype.createItem = function(cells, title, showLabel, showTitle, widt
 						this.sidebarTitleSize + 8) + 'px';
 				}
 
+				// A thumbnail that throws is left empty and does not stop the
+				// callers, which paint many thumbnails in one batch (the
+				// observer, the preparation of the shapes of Fusion)
 				elt.renderThumbFn = mxUtils.bind(this, function()
 				{
-					this.createThumb(originalCells, thumbWidth, thumbHeight,
-						elt, title, showLabel, showTitle, width, height);
+					try
+					{
+						this.createThumb(originalCells, thumbWidth, thumbHeight,
+							elt, title, showLabel, showTitle, width, height);
+					}
+					catch (e)
+					{
+						Graph.reportError(e, 'thumbnail');
+					}
 				});
 				this.getThumbObserver().observe(elt);
 			}
@@ -3228,8 +5578,8 @@ Sidebar.prototype.createItem = function(cells, title, showLabel, showTitle, widt
 		if (cells.length > 1 || cells[0].vertex)
 		{
 			var ds = this.createDragSource(elt, this.createDropHandler(cells, true, allowCellsInserted,
-				bounds, startEditing, sourceCell), this.createDragPreview(width, height),
-				cells, bounds, startEditing);
+				bounds, startEditing, sourceCell, connectEdge), this.createDragPreview(width, height),
+				cells, bounds, startEditing, sourceCell);
 			this.addClickHandler(elt, ds, cells, clickFn, startEditing);
 		
 			// Uses guides for vertices only if enabled in graph
@@ -3241,7 +5591,7 @@ Sidebar.prototype.createItem = function(cells, title, showLabel, showTitle, widt
 		else if (cells[0] != null && cells[0].edge)
 		{
 			var ds = this.createDragSource(elt, this.createDropHandler(cells, false, allowCellsInserted,
-				bounds, startEditing, sourceCell), this.createDragPreview(width, height),
+				bounds, startEditing, sourceCell, connectEdge), this.createDragPreview(width, height),
 				cells, bounds, startEditing);
 			this.addClickHandler(elt, ds, cells, clickFn);
 		}
@@ -3253,7 +5603,13 @@ Sidebar.prototype.createItem = function(cells, title, showLabel, showTitle, widt
 			{
 				if (mxEvent.isMouseEvent(evt))
 				{
-					this.showTooltip(elt, cells, bounds.width, bounds.height, title, showLabel);
+					// In embedInline mode the tooltip is anchored to the document
+					// body, but the editor is a small floating container, so the
+					// default element-relative offset collapses to the page origin.
+					// Anchor the preview near the cursor instead.
+					var off = (urlParams['embedInline'] == '1') ?
+						new mxPoint(evt.clientX + 16, evt.clientY + 16) : null;
+					this.showTooltip(elt, cells, bounds.width, bounds.height, title, showLabel, off);
 				}
 			}));
 		}
@@ -3301,14 +5657,67 @@ Sidebar.prototype.prepareCellsForInsert = function(cells)
 };
 
 /**
- * Creates a drop handler for inserting the given cells.
+ * Returns true if the given cells are a single plain text shape that should
+ * be added as a label of the given edge instead of splitting the edge.
  */
-Sidebar.prototype.createDropHandler = function(cells, allowSplit, allowCellsInserted, bounds, startEditing, sourceCell)
+Sidebar.prototype.isEdgeLabelDrop = function(edge, cells)
+{
+	var graph = this.editorUi.editor.graph;
+	var geo = (cells != null && cells.length == 1) ?
+		graph.getCellGeometry(cells[0]) : null;
+
+	return graph.model.isEdge(edge) && geo != null && !geo.relative &&
+		graph.model.isVertex(cells[0]) &&
+		graph.model.getChildCount(cells[0]) == 0 &&
+		typeof cells[0].style === 'string' &&
+		cells[0].style.substring(0, 5) == 'text;';
+};
+
+/**
+ * Adds the given cell as a label of the given edge with the center at the
+ * given location in screen coordinates.
+ */
+Sidebar.prototype.addEdgeLabel = function(edge, cell, x, y)
+{
+	var graph = this.editorUi.editor.graph;
+	var state = graph.view.getState(edge);
+	var geo = graph.getCellGeometry(cell).clone();
+	geo.relative = true;
+	geo.x = 0;
+	geo.y = 0;
+	geo.offset = new mxPoint(0, 0);
+
+	if (state != null)
+	{
+		var pt = graph.view.getRelativePoint(state, x, y);
+		geo.x = Math.round(pt.x * 10000) / 10000;
+		geo.y = Math.round(pt.y);
+
+		// Puts the center of the cell at the given location
+		pt = graph.view.getPoint(state, geo);
+		var s = graph.view.scale;
+		geo.offset = new mxPoint(Math.round((x - pt.x) / s - geo.width / 2),
+			Math.round((y - pt.y) / s - geo.height / 2));
+	}
+
+	graph.model.setGeometry(cell, geo);
+	cell.setConnectable(false);
+	graph.addCells([cell], edge);
+};
+
+/**
+ * Creates a drop handler for inserting the given cells. The handler takes the
+ * graph, the event, the drop target, the location of the cells, whether to
+ * ignore the element under the pointer and an optional point under the
+ * pointer if it is not the location of the cells (see previewOffset in
+ * createDragSource), where it splits edges and orders stack layouts.
+ */
+Sidebar.prototype.createDropHandler = function(cells, allowSplit, allowCellsInserted, bounds, startEditing, sourceCell, connectEdge)
 {
 	allowCellsInserted = (allowCellsInserted != null) ? allowCellsInserted : true;
 	this.prepareCellsForInsert.call(this, cells);
 	
-	return mxUtils.bind(this, function(graph, evt, target, x, y, force)
+	return mxUtils.bind(this, function(graph, evt, target, x, y, force, pointer)
 	{
 		var elt = (force) ? null : ((mxEvent.isTouchEvent(evt) || mxEvent.isPenEvent(evt)) ?
 			document.elementFromPoint(mxEvent.getClientX(evt), mxEvent.getClientY(evt)) :
@@ -3318,9 +5727,11 @@ Sidebar.prototype.createDropHandler = function(cells, allowSplit, allowCellsInse
 		{
 			elt = elt.parentNode;
 		}
-		
+
 		if (elt == null && graph.isEnabled())
 		{
+			// Tab continues in the diagram, not from the dragged shape (see getTabStart)
+			this.editorUi.tabStart = null;
 			cells = graph.getImportableCells(cells);
 			
 			if (cells.length > 0)
@@ -3337,7 +5748,15 @@ Sidebar.prototype.createDropHandler = function(cells, allowSplit, allowCellsInse
 				{
 					target = null;
 				}
-				
+
+				// When reconnecting an unconnected edge terminal to the dropped shape,
+				// ignores the drop target so the shape is inserted at the drop location
+				// and the terminal is connected (never splitting or nesting into it)
+				if (connectEdge != null)
+				{
+					target = null;
+				}
+
 				if (!graph.isCellLocked(target || graph.getDefaultParent()))
 				{
 					graph.model.beginUpdate();
@@ -3345,25 +5764,41 @@ Sidebar.prototype.createDropHandler = function(cells, allowSplit, allowCellsInse
 					{
 						x = Math.round(x);
 						y = Math.round(y);
+
+						// Splits edges and orders stack layouts at the pointer
+						var px = (pointer != null) ? pointer.x : x;
+						var py = (pointer != null) ? pointer.y : y;
 						
 						// Splits the target edge or inserts into target group
 						if (allowSplit && graph.isSplitTarget(target, cells, evt))
 						{
 							var s = graph.view.scale;
 							var tr = graph.view.translate;
-							var tx = (x + tr.x) * s;
-							var ty = (y + tr.y) * s;
+							var tx = (px + tr.x) * s;
+							var ty = (py + tr.y) * s;
 							
 							var clones = graph.cloneCells(cells);
-							graph.splitEdge(target, clones, null,
-								x - bounds.width / 2, y - bounds.height / 2,
-								tx, ty);
+
+							// Adds plain text shapes as labels of the edge
+							if (this.isEdgeLabelDrop(target, clones))
+							{
+								this.addEdgeLabel(target, clones[0], tx, ty);
+							}
+							else
+							{
+								// Centers the cells at the pointer if it is at the location
+								graph.splitEdge(target, clones, null,
+									(pointer != null) ? x : x - bounds.width / 2,
+									(pointer != null) ? y : y - bounds.height / 2,
+									tx, ty);
+							}
+
 							select = clones;
 						}
 						else if (cells.length > 0)
 						{
 							select = graph.importCells(cells, x, y, target);
-							
+
 							if (graph.model.isVertex(sourceCell) && select.length == 1 &&
 								graph.model.isVertex(select[0]))
 							{
@@ -3377,6 +5812,21 @@ Sidebar.prototype.createDropHandler = function(cells, allowSplit, allowCellsInse
 									graph.insertEdgeBeforeCell(edge, sourceCell);
 								}
 							}
+							// Reconnects an existing unconnected edge terminal to the dropped shape
+							else if (connectEdge != null && select.length == 1 &&
+								graph.model.isVertex(select[0]) &&
+								graph.model.contains(connectEdge.cell))
+							{
+								graph.model.setTerminal(connectEdge.cell, select[0], connectEdge.source);
+								var ceGeo = graph.getCellGeometry(connectEdge.cell);
+
+								if (ceGeo != null && ceGeo.getTerminalPoint(connectEdge.source) != null)
+								{
+									ceGeo = ceGeo.clone();
+									ceGeo.setTerminalPoint(null, connectEdge.source);
+									graph.model.setGeometry(connectEdge.cell, ceGeo);
+								}
+							}
 						}
 						
 						// Executes parent layout hooks for position/order
@@ -3388,8 +5838,8 @@ Sidebar.prototype.createDropHandler = function(cells, allowSplit, allowCellsInse
 							{
 								var s = graph.view.scale;
 								var tr = graph.view.translate;
-								var tx = (x + tr.x) * s;
-								var ty = (y + tr.y) * s;
+								var tx = (px + tr.x) * s;
+								var ty = (py + tr.y) * s;
 								
 								for (var i = 0; i < select.length; i++)
 								{
@@ -3423,8 +5873,16 @@ Sidebar.prototype.createDropHandler = function(cells, allowSplit, allowCellsInse
 	
 					if (select != null && select.length > 0)
 					{
-						graph.scrollCellToVisible(select[0]);
+						// Keeps the scroll position if any part of the
+						// dropped cell is visible, eg. for cells larger
+						// than the viewport or at high zoom levels
+						if (!graph.isCellVisibleInViewport(select[0]))
+						{
+							graph.scrollCellToVisible(select[0]);
+						}
+
 						graph.setSelectionCells(select);
+						this.addRecentShapes(select);
 					}
 
 					if (startEditing || (graph.editAfterInsert && evt != null &&
@@ -3453,8 +5911,129 @@ Sidebar.prototype.createDragPreview = function(width, height)
 	elt.className = 'geDragPreview';
 	elt.style.width = width + 'px';
 	elt.style.height = height + 'px';
-	
+
 	return elt;
+};
+
+/**
+ * Creates a live preview of the edge that connects the given source cell
+ * to the dropped cell (see createDropHandler) while dragging from the
+ * hover-icon shape picker. Reuses the connection handler's live preview
+ * (createEdgeState, updateEdgeState and createShape invoked on a minimal
+ * handler stand-in) so the previewed edge matches the edge inserted on
+ * drop, including the current edge style, the source's newEdgeStyle and
+ * preview routing overrides.
+ */
+Sidebar.prototype.createEdgePreview = function(graph, sourceCell, cell)
+{
+	var preview =
+	{
+		handler: null,
+		targetState: null,
+		shape: null
+	};
+
+	// Renders the preview edge from the source cell to the given preview
+	// rectangle (in view coordinates), creating the preview on demand
+	preview.update = function(x, y, w, h)
+	{
+		var sourceState = graph.view.getState(sourceCell);
+
+		if (sourceState == null)
+		{
+			preview.hide();
+			return;
+		}
+
+		if (preview.handler == null)
+		{
+			// Stand-in for the connection handler state read by
+			// createEdgeState, updateEdgeState and convertWaypoint
+			preview.handler = {graph: graph, previous: sourceState,
+				currentState: null, edgeState: null, sourceConstraint: null,
+				constraintHandler: null, waypoints: null,
+				convertWaypoint: mxConnectionHandler.prototype.convertWaypoint};
+			preview.handler.edgeState = mxConnectionHandler.prototype.
+				createEdgeState.call(preview.handler, null);
+
+			var targetCell = graph.cloneCell(cell);
+			preview.targetState = new mxCellState(graph.view, targetCell,
+				graph.getCellStyle(targetCell));
+			preview.handler.currentState = preview.targetState;
+		}
+
+		preview.handler.previous = sourceState;
+		var target = preview.targetState;
+		target.x = x;
+		target.y = y;
+		target.width = w;
+		target.height = h;
+
+		// Keeps the target geometry in model coordinates in sync for
+		// routers that inspect the cell rather than the state
+		var geo = target.cell.geometry;
+
+		if (geo != null)
+		{
+			var s = graph.view.scale;
+			var tr = graph.view.translate;
+			geo.x = x / s - tr.x;
+			geo.y = y / s - tr.y;
+			geo.width = w / s;
+			geo.height = h / s;
+		}
+
+		if (preview.shape == null)
+		{
+			preview.shape = mxConnectionHandler.prototype.createShape.call(
+				{graph: graph, livePreview: true,
+				edgeState: preview.handler.edgeState});
+			preview.shape.apply(preview.handler.edgeState);
+		}
+
+		mxConnectionHandler.prototype.updateEdgeState.call(preview.handler,
+			new mxPoint(x + w / 2, y + h / 2), null);
+
+		var edgeState = preview.handler.edgeState;
+		preview.shape.points = edgeState.absolutePoints;
+		preview.shape.scale = graph.view.scale;
+		edgeState.shape = preview.shape;
+		graph.cellRenderer.postConfigureShape(edgeState);
+		edgeState.shape = null;
+		preview.shape.node.style.display = '';
+		preview.shape.redraw();
+	};
+
+	preview.hide = function()
+	{
+		if (preview.shape != null)
+		{
+			preview.shape.node.style.display = 'none';
+		}
+	};
+
+	// Removes the preview and frees per-drag resources, the next call
+	// to update recreates the preview
+	preview.destroy = function()
+	{
+		if (preview.shape != null)
+		{
+			preview.shape.destroy();
+			preview.shape = null;
+		}
+
+		if (typeof LibavoidRouting !== 'undefined' &&
+			LibavoidRouting.endPreview != null)
+		{
+			// Drops the per-drag state of the libavoid connect preview
+			LibavoidRouting.endPreview(preview.handler);
+		}
+
+		preview.handler = null;
+		preview.targetState = null;
+	};
+
+	return preview;
 };
 
 /**
@@ -3465,13 +6044,30 @@ Sidebar.prototype.dropAndConnect = function(source, targets, direction, dropCell
 	var graph = this.editorUi.editor.graph;
 	var index = (graph.model.isEdge(source) || firstVertex != null) ? firstVertex : freeSourceEdge;
 	var geo = this.getDropAndConnectGeometry(source, targets[index], direction, targets);
-	
+
+	// Moves the drop geometry including the end of dangling edges
+	function translateGeometry(tx, ty)
+	{
+		geo.x += tx;
+		geo.y += ty;
+
+		var pt = geo.getTerminalPoint(false);
+
+		if (pt != null)
+		{
+			geo.setTerminalPoint(new mxPoint(pt.x + tx, pt.y + ty), false);
+		}
+	};
+
 	// Targets without the new edge for selection
 	var tmp = [];
 	
 	if (geo != null)
 	{
 		var editingCell = null;
+
+		// Cells that took their styles from the source (see styleDroppedConnection)
+		var styled = [];
 
 		graph.model.beginUpdate();
 		try
@@ -3500,8 +6096,8 @@ Sidebar.prototype.dropAndConnect = function(source, targets, direction, dropCell
 			var dx = 0;
 			var dy = 0;
 			
-			// Offsets by parent position
-			if (tmp != null)
+			// Offsets by parent position (geometry is absolute for relative sources)
+			if (tmp != null && (sourceGeo == null || !sourceGeo.relative))
 			{
 				var offset = tmp.origin;
 				dx = offset.x;
@@ -3518,7 +6114,9 @@ Sidebar.prototype.dropAndConnect = function(source, targets, direction, dropCell
 					return !graph.isContainer(state.cell);
 				});
 			
-			if (tempTarget != null && tempTarget != targetParent)
+			// Uses the parent of relative sources (eg. ports) if it is the container at the drop location
+			if (tempTarget != null && (tempTarget != targetParent || (!useParent && validLayout &&
+				!graph.isTableRow(source) && !graph.isTableCell(source))))
 			{
 				tmp = graph.view.getState(tempTarget);
 			
@@ -3531,15 +6129,13 @@ Sidebar.prototype.dropAndConnect = function(source, targets, direction, dropCell
 					
 					if (!graph.model.isEdge(source))
 					{
-						geo.x -= offset.x - dx;
-						geo.y -= offset.y - dy;
+						translateGeometry(dx - offset.x, dy - offset.y);
 					}
 				}
 			}
 			else if (!validLayout || graph.isTableRow(source) || graph.isTableCell(source))
 			{
-				geo.x += dx;
-				geo.y += dy;
+				translateGeometry(dx, dy);
 			}
 
 			dx = geo2.x;
@@ -3632,14 +6228,34 @@ Sidebar.prototype.dropAndConnect = function(source, targets, direction, dropCell
 				}
 				else
 				{
-					targets.push(graph.insertEdge(null, null, '', source, targets[dropCellIndex],
-						graph.createCurrentEdgeStyle()));
+					var edge = graph.insertEdge(null, null, '', source, targets[dropCellIndex],
+						graph.createCurrentEdgeStyle());
+					targets.push(edge);
+
+					// A single shape and its edge may take their styles from the source
+					if (targets.length == 2 && graph.model.getChildCount(targets[dropCellIndex]) == 0)
+					{
+						styled = graph.styleDroppedConnection(source, targets[dropCellIndex], edge,
+							direction, evt != null && mxEvent.isShiftDown(evt));
+					}
+
+					// Else the edge gets the newEdgeStyle of the source like the
+					// edge of a click on the arrow (see connectVertex) and of the
+					// preview of the drop (see createEdgePreview)
+					if (mxUtils.indexOf(styled, edge) < 0)
+					{
+						graph.applyNewEdgeStyle(source, [edge], direction);
+					}
 				}
 			}
-			
+
 			if (evt == null || !mxEvent.isShiftDown(evt))
 			{
-				graph.fireEvent(new mxEventObject('cellsInserted', 'cells', targets));
+				graph.fireEvent(new mxEventObject('cellsInserted', 'cells', (styled.length > 0) ?
+					targets.filter(function(cell)
+					{
+						return mxUtils.indexOf(styled, cell) < 0;
+					}) : targets));
 			}
 		}
 		catch (e)
@@ -3650,7 +6266,9 @@ Sidebar.prototype.dropAndConnect = function(source, targets, direction, dropCell
 		{
 			graph.model.endUpdate();
 		}
-		
+
+		this.addRecentShapes(targets);
+
 		if (graph.editAfterInsert && evt != null && mxEvent.isMouseEvent(evt) &&
 			editingCell != null)
 		{
@@ -3709,8 +6327,8 @@ Sidebar.prototype.getDropAndConnectGeometry = function(source, target, direction
 			if (geo.relative)
 			{
 				geo = geo.clone();
-				geo.x = (state.x - view.translate.x) / view.scale;
-				geo.y = (state.y - view.translate.y) / view.scale;
+				geo.x = state.x / view.scale - view.translate.x;
+				geo.y = state.y / view.scale - view.translate.y;
 			}
 			
 			var length = graph.defaultEdgeLength;
@@ -3825,13 +6443,14 @@ Sidebar.prototype.getDropAndConnectGeometry = function(source, target, direction
 };
 
 /**
- * Limits drop style to non-transparent source shapes.
+ * Limits drop style to non-transparent source shapes and groups.
  */
 Sidebar.prototype.isDropStyleEnabled = function(cells, firstVertex)
 {
 	var result = true;
 	
-	if (firstVertex != null && cells.length == 1)
+	if (firstVertex != null && cells.length == 1 &&
+		this.graph.model.getChildCount(cells[firstVertex]) == 0)
 	{
 		var vstyle = this.graph.getCellStyle(cells[firstVertex]);
 		
@@ -3852,6 +6471,44 @@ Sidebar.prototype.isDropStyleTargetIgnored = function(state)
 {
 	return this.graph.isSwimlane(state.cell) || this.graph.isTableCell(state.cell) ||
 		this.graph.isTableRow(state.cell) || this.graph.isTable(state.cell);
+};
+
+/**
+ * Returns the state of the edge label at the given position for the given
+ * edge state, checking the labels of the child cells and the label of the
+ * edge itself, in which case the given state is returned.
+ */
+Sidebar.prototype.getEdgeLabelStateAt = function(state, x, y)
+{
+	var graph = state.view.graph;
+	var result = null;
+
+	var childCount = graph.model.getChildCount(state.cell);
+
+	for (var i = childCount - 1; i >= 0 && result == null; i--)
+	{
+		var child = graph.model.getChildAt(state.cell, i);
+
+		if (graph.model.isVertex(child))
+		{
+			var childState = graph.view.getState(child);
+
+			if (childState != null && (mxUtils.contains(childState, x, y) ||
+				(childState.text != null && childState.text.boundingBox != null &&
+				mxUtils.contains(childState.text.boundingBox, x, y))))
+			{
+				result = childState;
+			}
+		}
+	}
+
+	if (result == null && state.text != null && state.text.boundingBox != null &&
+		mxUtils.contains(state.text.boundingBox, x, y))
+	{
+		result = state;
+	}
+
+	return result;
 };
 
 /**
@@ -3888,6 +6545,151 @@ Sidebar.prototype.getThumbObserver = function()
 };
 
 /**
+ * Lazily creates a shared IntersectionObserver used to defer palette
+ * content creation until the expanded palette scrolls near the
+ * viewport. Used by the virtual palettes path in deferPaletteInit.
+ */
+Sidebar.prototype.getPaletteObserver = function()
+{
+	if (this.paletteObserver == null)
+	{
+		this.paletteObserver = new IntersectionObserver(mxUtils.bind(this, function(entries)
+		{
+			for (var i = 0; i < entries.length; i++)
+			{
+				var entry = entries[i];
+
+				if (entry.isIntersecting)
+				{
+					var fn = entry.target.initPaletteFn;
+
+					if (fn != null)
+					{
+						this.paletteObserver.unobserve(entry.target);
+						fn();
+					}
+				}
+			}
+		// Viewport root like getThumbObserver — the sidebar wrapper has
+		// a zero-size rect in some themes (e.g. simple), which makes an
+		// element root never intersect
+		}), {rootMargin: '200px 0px'});
+	}
+
+	return this.paletteObserver;
+};
+
+/**
+ * Defers the given palette content creation until the content div
+ * first scrolls near the viewport. The pending initializer is kept on
+ * the content div so expand/collapse only toggles visibility — a
+ * collapsed (or hidden) palette never intersects and stays
+ * uninitialized until it is both expanded and scrolled into view.
+ */
+Sidebar.prototype.deferPaletteInit = function(content, title, onInit)
+{
+	if (content.style.minHeight == '')
+	{
+		content.style.minHeight = this.deferredPaletteHeight + 'px';
+	}
+
+	content.initPaletteFn = mxUtils.bind(this, function()
+	{
+		content.initPaletteFn = null;
+		content.style.minHeight = '';
+
+		var fo = mxClient.NO_FO;
+		mxClient.NO_FO = Editor.prototype.originalNoForeignObject;
+
+		// A palette that throws does not stop the callers, which create
+		// many palettes in one batch (the observer, the preparation of the
+		// shapes of Fusion)
+		try
+		{
+			onInit(content, title);
+		}
+		catch (e)
+		{
+			Graph.reportError(e, 'palette');
+		}
+		finally
+		{
+			mxClient.NO_FO = fo;
+		}
+	});
+
+	this.getPaletteObserver().observe(content);
+};
+
+/**
+ * Refines the placeholder height of a deferred palette from its entry
+ * count so off-screen palettes occupy roughly their real height.
+ */
+Sidebar.prototype.setDeferredPaletteSize = function(content, count)
+{
+	if (content != null && content.initPaletteFn != null && count > 0)
+	{
+		// Nominal 200px content width; exact numbers don't matter, the
+		// estimate only spreads the palettes out so the observer can
+		// tell which ones are actually near the viewport
+		var perRow = Math.max(1, Math.floor(200 /
+			(this.thumbWidth + 2 * this.thumbBorder + 4)));
+		content.style.minHeight = (Math.ceil(count / perRow) *
+			(this.thumbHeight + 2 * this.thumbBorder + 6)) + 'px';
+	}
+};
+
+/**
+ * Stops observing the given DOM subtree (deferred palette content and
+ * thumb placeholders) before it is removed from the DOM, so the shared
+ * observers do not keep the detached nodes alive.
+ */
+Sidebar.prototype.unobserveElements = function(elt)
+{
+	if (elt.nodeType == mxConstants.NODETYPE_ELEMENT &&
+		(this.thumbObserver != null || this.paletteObserver != null))
+	{
+		var nodes = [elt].concat(Array.prototype.slice.call(
+			elt.querySelectorAll('.geItem, .geSidebar')));
+
+		for (var i = 0; i < nodes.length; i++)
+		{
+			if (this.thumbObserver != null && nodes[i].renderThumbFn != null)
+			{
+				nodes[i].renderThumbFn = null;
+				this.thumbObserver.unobserve(nodes[i]);
+			}
+
+			if (this.paletteObserver != null && nodes[i].initPaletteFn != null)
+			{
+				nodes[i].initPaletteFn = null;
+				this.paletteObserver.unobserve(nodes[i]);
+			}
+		}
+	}
+};
+
+/**
+ * Disconnects the shared thumb and palette observers, dropping all
+ * pending lazy-render callbacks. Used when the sidebar is rebuilt;
+ * the observers are recreated lazily on next use.
+ */
+Sidebar.prototype.disconnectObservers = function()
+{
+	if (this.thumbObserver != null)
+	{
+		this.thumbObserver.disconnect();
+		this.thumbObserver = null;
+	}
+
+	if (this.paletteObserver != null)
+	{
+		this.paletteObserver.disconnect();
+		this.paletteObserver = null;
+	}
+};
+
+/**
  * Creates a drag source for the given element.
  */
 Sidebar.prototype.disablePointerEvents = function(node)
@@ -3906,7 +6708,7 @@ Sidebar.prototype.disablePointerEvents = function(node)
 /**
  * Creates a drag source for the given element.
  */
-Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, bounds, startEditing)
+Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, bounds, startEditing, sourceCell)
 {
 	// Checks if the cells contain any vertices
 	var ui = this.editorUi;
@@ -3916,6 +6718,12 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 	var sidebar = this;
 	var count = 0;
 	var livePreview = this.livePreview;
+
+	// Previews the edge that createDropHandler inserts between the source
+	// cell and the dropped cell (hover-icon shape picker drags)
+	var edgePreview = (sourceCell != null && graph.model.isVertex(sourceCell) &&
+		cells.length == 1 && graph.model.isVertex(cells[0])) ?
+		this.createEdgePreview(graph, sourceCell, cells[0]) : null;
 
 	for (var i = 0; i < cells.length && livePreview; i++)
 	{
@@ -3941,6 +6749,10 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 		}
 	}
 	
+	// Checks if the replace source is a group
+	var groupSource = firstVertex != null &&
+		graph.model.getChildCount(cells[firstVertex]) > 0;
+
 	var dropStyleEnabled = this.isDropStyleEnabled(cells, firstVertex);
 	
 	var dragSource = mxUtils.makeDraggable(elt, graph, mxUtils.bind(this, function(graph, evt, target, x, y)
@@ -3949,17 +6761,42 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 		{
 			window.clearTimeout(this.updateThread);
 		}
+
+		// Replaces and connects nothing while the graph is disabled (eg. a
+		// locked diagram, also if the lock started during the drag), and the
+		// drop handler inserts nothing then (createDropHandler,
+		// jgraph/drawio#5865)
+		var enabled = graph.isEnabled();
 		
-		if (cells != null && currentStyleTarget != null && activeArrow == styleTarget)
+		if (enabled && cells != null && currentStyleTarget != null && activeArrow == styleTarget)
 		{
-			var tmp = graph.isCellSelected(currentStyleTarget.cell) ? graph.getSelectionCells() : [currentStyleTarget.cell];
-			graph.updateShapes((graph.model.isEdge(currentStyleTarget.cell)) ? cells[0] : cells[firstVertex], tmp, true);
-			graph.setSelectionCells(tmp);
+			// Replaces the shape of the edge label under the mouse
+			if (styleTargetLabel)
+			{
+				graph.setSelectionCell(graph.updateEdgeLabelShape(
+					cells[firstVertex], currentStyleTarget.cell));
+			}
+			else
+			{
+				var tmp = graph.isCellSelected(currentStyleTarget.cell) ? graph.getSelectionCells() : [currentStyleTarget.cell];
+				graph.updateShapes((graph.model.isEdge(currentStyleTarget.cell)) ? cells[0] : cells[firstVertex], tmp, true);
+				graph.setSelectionCells(tmp);
+			}
 		}
-		else if (cells != null && activeArrow != null && currentTargetState != null && activeArrow != styleTarget)
+		else if (enabled && cells != null && activeArrow != null && currentTargetState != null && activeArrow != styleTarget)
 		{
 			var index = (graph.model.isEdge(currentTargetState.cell) || freeSourceEdge == null) ? firstVertex : freeSourceEdge;
 			graph.setSelectionCells(this.dropAndConnect(currentTargetState.cell, cells, direction, index, evt, firstVertex, freeSourceEdge));
+		}
+		else if (dragSource.previewOffset != null)
+		{
+			// Drops the cells at the corner of a preview that is held at an offset
+			// from the pointer (see mxDragSource.previewOffset) and gives the drop
+			// handler the point of the preview under the pointer
+			var s = graph.view.scale;
+			dropHandler.call(this, graph, evt, target, x, y, arguments[5],
+				new mxPoint(x - dragSource.previewOffset.x / s,
+				y - dragSource.previewOffset.y / s));
 		}
 		else
 		{
@@ -3991,10 +6828,9 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 			// Transparency for guides and target highlights
 			mxUtils.setOpacity(elt, 50);
 
+			// The styles that the drop gives the cells (see pasteNewCellStyles)
 			var clones = graph.cloneCells(cells);
-			this.graph.pasteCellStyles(graph.includeDescendants(clones),
-				graph.currentVertexStyle, graph.currentEdgeStyle,
-				null, graph.pasteEdgeStyle);
+			ui.pasteNewCellStyles(graph.includeDescendants(clones), this.graph);
 			
 			sidebar.createThumb(clones, s * Math.max(1, bounds.width),
 				s * Math.max(1, bounds.height), elt, null, null, null,
@@ -4006,6 +6842,16 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 	
 	// Overrides mouseDown to ignore popup triggers
 	var mouseDown = dragSource.mouseDown;
+	var dragOffset = dragSource.dragOffset;
+
+	// Minus half the size of the given element
+	function getCenterOffset(node)
+	{
+		var w = parseFloat(node.style.width);
+		var h = parseFloat(node.style.height);
+
+		return new mxPoint((isNaN(w)) ? 0 : -w / 2, (isNaN(h)) ? 0 : -h / 2);
+	};
 	
 	dragSource.mouseDown = function(evt)
 	{
@@ -4013,15 +6859,51 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 			!graph.isCellLocked(graph.getDefaultParent()))
 		{
 			graph.stopEditing();
+
+			// Shapes of a shape picker are held at their center, so guides align
+			// them with the shape of the arrow (see previewOffset in dragEnter).
+			// The press decides, as the first move over the diagram hides the picker
+			this.centerPreview = ui.shapePicker != null &&
+				mxUtils.isAncestorNode(ui.shapePicker, elt);
+			this.previewOffset = null;
 			mouseDown.apply(this, arguments);
+			this.dragOffset = (this.centerPreview && this.dragElement != null) ?
+				getCenterOffset(this.dragElement) : dragOffset;
 		}
 	};
 
-	// Workaround for event redirection via image tag in quirks and IE8
-	function createArrow(img, tooltip)
+	// Returns the image of the given name (triangleUp, roundDrop, refreshTarget,
+	// ...) of the drop targets, in the colors of the canvas (see
+	// getDropTargetImage), with the one under the pointer for active
+	function getDropImage(name, active)
 	{
+		return sidebar.getDropTargetImage(name, active);
+	};
+
+	// Gives the given drop target the image and the opacity of its state, the
+	// one under the pointer (active) or not
+	function updateArrow(arrow, active)
+	{
+		var img = getDropImage(arrow.dropTargetName, active);
+
+		if (arrow.getAttribute('src') != img.src)
+		{
+			arrow.setAttribute('src', img.src);
+			arrow.style.width = img.width + 'px';
+			arrow.style.height = img.height + 'px';
+		}
+
+		mxUtils.setOpacity(arrow, (active) ? 100 :
+			sidebar.getDropTargetOpacity(arrow.dropTargetName));
+	};
+
+	// Workaround for event redirection via image tag in quirks and IE8
+	function createArrow(name, tooltip)
+	{
+		var img = getDropImage(name);
 		var arrow = null;
 		arrow = mxUtils.createImage(img.src);
+		arrow.dropTargetName = name;
 		arrow.style.width = img.width + 'px';
 		arrow.style.height = img.height + 'px';
 		
@@ -4030,7 +6912,7 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 			arrow.setAttribute('title', tooltip);
 		}
 		
-		mxUtils.setOpacity(arrow, (img == this.refreshTarget) ? 30 : 20);
+		updateArrow(arrow, false);
 		arrow.style.position = 'absolute';
 		arrow.style.cursor = 'crosshair';
 		
@@ -4040,18 +6922,20 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 	var currentTargetState = null;
 	var currentStateHandle = null;
 	var currentStyleTarget = null;
+	var styleTargetBounds = null;
+	var styleTargetLabel = false;
 	var activeTarget = false;
 	
-	var arrowUp = createArrow(this.triangleUp, mxResources.get('connect'));
-	var arrowRight = createArrow(this.triangleRight, mxResources.get('connect'));
-	var arrowDown = createArrow(this.triangleDown, mxResources.get('connect'));
-	var arrowLeft = createArrow(this.triangleLeft, mxResources.get('connect'));
-	var styleTarget = createArrow(this.refreshTarget, mxResources.get('replace'));
+	var arrowUp = createArrow('triangleUp', mxResources.get('connect'));
+	var arrowRight = createArrow('triangleRight', mxResources.get('connect'));
+	var arrowDown = createArrow('triangleDown', mxResources.get('connect'));
+	var arrowLeft = createArrow('triangleLeft', mxResources.get('connect'));
+	var styleTarget = createArrow('refreshTarget', mxResources.get('replace'));
 
 	// Workaround for actual parentNode not being updated in old IE
 	var styleTargetParent = null;
-	var roundSource = createArrow(this.roundDrop);
-	var roundTarget = createArrow(this.roundDrop);
+	var roundSource = createArrow('roundDrop');
+	var roundTarget = createArrow('roundDrop');
 	var direction = mxConstants.DIRECTION_NORTH;
 	var activeArrow = null;
 	
@@ -4061,18 +6945,27 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 		{
 			if (mxUtils.contains(bounds, x, y))
 			{
-				mxUtils.setOpacity(arrow, 100);
+				updateArrow(arrow, true);
 				activeArrow = arrow;
 			}
 			else
 			{
-				mxUtils.setOpacity(arrow, (arrow == styleTarget) ? 30 : 20);
+				updateArrow(arrow, false);
 			}
 		}
 		
 		return bounds;
 	};
 	
+	// Returns the bounds of the round drop target at the given end of an edge
+	function getRoundDropBounds(pt)
+	{
+		var img = getDropImage('roundDrop');
+
+		return new mxRectangle(pt.x - img.width / 2, pt.y - img.height / 2,
+			img.width, img.height);
+	};
+
 	// Hides guides and preview if target is active
 	var dsCreatePreviewElement = dragSource.createPreviewElement;
 	
@@ -4100,6 +6993,18 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 		}
 		
 		dragEnter.apply(this, arguments);
+		this.previewOffset = (this.centerPreview && this.previewElement != null) ?
+			getCenterOffset(this.previewElement) : null;
+
+		// Uses the descendants of the drop target or the default parent as
+		// guides, like moving cells (see mxGraphHandler.getGuideContainer)
+		if (this.currentGuide != null)
+		{
+			this.currentGuide.isStateIgnored = mxUtils.bind(this, function(state)
+			{
+				return graph.isGuideStateOutside(state, this.currentDropTarget);
+			});
+		}
 	};
 	
 	var dragExit = dragSource.dragExit;
@@ -4109,8 +7014,23 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 		{
 			ui.hoverIcons.setDisplay('');
 		}
-		
+
+		if (edgePreview != null)
+		{
+			edgePreview.destroy();
+		}
+
 		dragExit.apply(this, arguments);
+
+		// The drop selects the new cells while the drag holds the pointer
+		// down (see dragEnter and InlineToolbar.isPointerDown), and a finger
+		// ends the drag in the pointerup or touchend of the shape in the
+		// sidebar, which the drag source consumes before the graph gets it,
+		// so the toolbar shows here once the pointer is up
+		if (ui.inlineToolbar != null && graph == ui.editor.graph)
+		{
+			ui.inlineToolbar.updateSelection();
+		}
 	};
 	
 	dragSource.dragOver = function(graph, evt)
@@ -4148,10 +7068,13 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 				
 				if (geo2 != null && !geo2.relative && graph.model.isVertex(parent) && parent != view.currentRoot)
 				{
+					// Uses the parent origin as the base of the child coordinate
+					// space since state.x/y of transparentBounds parents also
+					// contains the child-derived bounds offset
 					var pState = view.getState(parent);
-					
-					dx = pState.x;
-					dy = pState.y;
+
+					dx = view.scale * (view.translate.x + pState.origin.x);
+					dy = view.scale * (view.translate.y + pState.origin.y);
 				}
 				
 				var dx2 = geo3.x;
@@ -4187,11 +7110,16 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 				dragSource.currentHighlight.state != null &&
 				graph.model.isEdge(dragSource.currentHighlight.state.cell))
 			{
-				// Centers drop cells when splitting edges
-				this.previewElement.style.left = Math.round(parseInt(this.previewElement.style.left) -
-					bounds.width * view.scale / 2) + 'px';
-				this.previewElement.style.top = Math.round(parseInt(this.previewElement.style.top) -
-					bounds.height * view.scale / 2) + 'px';
+				// Centers drop cells when splitting edges (a preview with an offset
+				// stays where it is, as the drop handler gets the pointer, which is
+				// where it splits edges, see previewOffset)
+				if (this.previewOffset == null)
+				{
+					this.previewElement.style.left = Math.round(parseInt(this.previewElement.style.left) -
+						bounds.width * view.scale / 2) + 'px';
+					this.previewElement.style.top = Math.round(parseInt(this.previewElement.style.top) -
+						bounds.height * view.scale / 2) + 'px';
+				}
 			}
 			else
 			{
@@ -4206,12 +7134,36 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 					this.previewElement.className = '';
 				}
 			}
+
+			// Shows the connecting edge for drops that insert it: hidden
+			// while an arrow or replace target is active (dropAndConnect
+			// or style replace) and while splitting a highlighted edge
+			if (edgePreview != null)
+			{
+				if (activeArrow == null && currentStyleTarget == null &&
+					this.previewElement.style.display != 'none' &&
+					this.previewElement.style.visibility != 'hidden' &&
+					(dragSource.currentHighlight == null ||
+					dragSource.currentHighlight.state == null ||
+					!graph.model.isEdge(dragSource.currentHighlight.state.cell)))
+				{
+					edgePreview.update(parseFloat(this.previewElement.style.left),
+						parseFloat(this.previewElement.style.top),
+						parseFloat(this.previewElement.style.width),
+						parseFloat(this.previewElement.style.height));
+				}
+				else
+				{
+					edgePreview.hide();
+				}
+			}
 		}
 	};
 	
 	var startTime = new Date().getTime();
 	var timeOnTarget = 0;
 	var prev = null;
+	var lastMove = null;
 	
 	// Gets source cell style to compare shape below
 	var sourceCellStyle = this.editorUi.editor.graph.getCellStyle(cells[0]);
@@ -4241,8 +7193,10 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 			}
 		}
 		
-		// Ignores locked cells
-		if (graph.isCellLocked(cell))
+		// Ignores locked cells, and all cells while the graph is disabled (eg.
+		// a locked diagram), so there is no replace icon and no arrow
+		// (jgraph/drawio#5865)
+		if (!graph.isEnabled() || graph.isCellLocked(cell))
 		{
 			cell = null;
 		}
@@ -4250,6 +7204,7 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 		var state = graph.view.getState(cell);
 		activeArrow = null;
 		var bbox = null;
+		lastMove = {x: x, y: y, evt: evt};
 
 		// Time on target
 		if (prev != state)
@@ -4270,7 +7225,10 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 					if (activeArrow == null)
 					{
 						prev = state;
-						dragSource.getDropTarget(graph, x, y, evt);
+
+						// Uses the last mouse location since the mouse may have moved
+						// over the same cell, eg. from the end of an edge to its middle
+						dragSource.getDropTarget(graph, lastMove.x, lastMove.y, lastMove.evt);
 					}
 				}, this.dropTargetDelay + 10);
 			}
@@ -4280,58 +7238,84 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 			timeOnTarget = new Date().getTime() - startTime;
 		}
 
-		// Shift means disabled, delayed on cells with children, shows after this.dropTargetDelay, hides after 2500ms
-		if (dropStyleEnabled && (timeOnTarget < 2500) && state != null && !mxEvent.isShiftDown(evt) &&
-			// If shape is equal or target has no stroke, fill and gradient then use longer delay except for images
-			(((mxUtils.getValue(state.style, mxConstants.STYLE_SHAPE) != mxUtils.getValue(sourceCellStyle, mxConstants.STYLE_SHAPE) &&
+		// Uses the label of the edge or one of its children as the replace target
+		var labelState = (state != null && graph.model.isEdge(state.cell) &&
+			firstVertex != null && !groupSource && !graph.model.isEdge(cells[0])) ?
+			this.getEdgeLabelStateAt(state, x, y) : null;
+
+		// Shift means disabled, delayed on cells with children, shows after this.dropTargetDelay, hides after 3500ms
+		if (dropStyleEnabled && (timeOnTarget < 3500) && state != null && !mxEvent.isShiftDown(evt) &&
+			// If shape is equal or target has no stroke, fill and gradient then use longer delay except for images and groups
+			((((mxUtils.getValue(state.style, mxConstants.STYLE_SHAPE) != mxUtils.getValue(sourceCellStyle, mxConstants.STYLE_SHAPE) || groupSource) &&
 			(mxUtils.getValue(state.style, mxConstants.STYLE_STROKECOLOR, mxConstants.NONE) != mxConstants.NONE ||
 			mxUtils.getValue(state.style, mxConstants.STYLE_FILLCOLOR, mxConstants.NONE) != mxConstants.NONE ||
 			mxUtils.getValue(state.style, mxConstants.STYLE_GRADIENTCOLOR, mxConstants.NONE) != mxConstants.NONE)) ||
 			mxUtils.getValue(sourceCellStyle, mxConstants.STYLE_SHAPE) == 'image') ||
 			timeOnTarget > 1500 || graph.model.isEdge(state.cell)) && (timeOnTarget > this.dropTargetDelay) &&
-			!this.isDropStyleTargetIgnored(state) && ((graph.model.isVertex(state.cell) && firstVertex != null) ||
+			!this.isDropStyleTargetIgnored(state) && (labelState != null ||
+			(graph.model.isVertex(state.cell) && firstVertex != null) ||
 			(graph.model.isEdge(state.cell) && graph.model.isEdge(cells[0]))))
 		{
-			if (graph.isCellEditable(state.cell))
+			if (graph.isCellEditable((labelState != null) ? labelState.cell : state.cell))
 			{
-				currentStyleTarget = state;
-				var tmp = (graph.model.isEdge(state.cell)) ? graph.view.getPoint(state) :
-					new mxPoint(state.getCenterX(), state.getCenterY());
-				tmp = new mxRectangle(tmp.x - this.refreshTarget.width / 2, tmp.y - this.refreshTarget.height / 2,
-					this.refreshTarget.width, this.refreshTarget.height);
-				
+				currentStyleTarget = (labelState != null) ? labelState : state;
+				styleTargetLabel = labelState != null;
+				var tmp = null;
+
+				// Places the icon at the center of the label
+				if (labelState != null && labelState.text != null &&
+					labelState.text.boundingBox != null)
+				{
+					tmp = new mxPoint(labelState.text.boundingBox.getCenterX(),
+						labelState.text.boundingBox.getCenterY());
+				}
+				else
+				{
+					tmp = (graph.model.isEdge(currentStyleTarget.cell)) ?
+						graph.view.getPoint(currentStyleTarget) :
+						new mxPoint(currentStyleTarget.getCenterX(),
+							currentStyleTarget.getCenterY());
+				}
+
+				var refreshImg = getDropImage('refreshTarget');
+				tmp = new mxRectangle(tmp.x - refreshImg.width / 2, tmp.y - refreshImg.height / 2,
+					refreshImg.width, refreshImg.height);
+
 				styleTarget.style.left = Math.floor(tmp.x) + 'px';
 				styleTarget.style.top = Math.floor(tmp.y) + 'px';
-				
+
 				if (styleTargetParent == null)
 				{
 					graph.container.appendChild(styleTarget);
 					styleTargetParent = styleTarget.parentNode;
 				}
-				
+
+				styleTargetBounds = tmp;
 				checkArrow(x, y, tmp, styleTarget);
 			}
 		}
-		// Does not reset on ignored edges
-		else if (currentStyleTarget == null || !mxUtils.contains(currentStyleTarget, x, y) ||
+		// Does not reset on ignored edges or inside the icon bounds, but at
+		// once while the graph is disabled (eg. a lock during the drag)
+		else if (!graph.isEnabled() || currentStyleTarget == null ||
+			!(mxUtils.contains(currentStyleTarget, x, y) ||
+			(styleTargetBounds != null && mxUtils.contains(styleTargetBounds, x, y))) ||
 			(timeOnTarget > 1500 && !mxEvent.isShiftDown(evt)))
 		{
 			currentStyleTarget = null;
-			
+			styleTargetBounds = null;
+			styleTargetLabel = false;
+
 			if (styleTargetParent != null)
 			{
 				styleTarget.parentNode.removeChild(styleTarget);
 				styleTargetParent = null;
 			}
 		}
-		else if (currentStyleTarget != null && styleTargetParent != null)
+		else if (currentStyleTarget != null && styleTargetParent != null &&
+			styleTargetBounds != null)
 		{
 			// Sets active Arrow as side effect
-			var tmp = (graph.model.isEdge(currentStyleTarget.cell)) ? graph.view.getPoint(currentStyleTarget) :
-				new mxPoint(currentStyleTarget.getCenterX(), currentStyleTarget.getCenterY());
-			tmp = new mxRectangle(tmp.x - this.refreshTarget.width / 2, tmp.y - this.refreshTarget.height / 2,
-				this.refreshTarget.width, this.refreshTarget.height);
-			checkArrow(x, y, tmp, styleTarget);
+			checkArrow(x, y, styleTargetBounds, styleTarget);
 		}
 		
 		// Checks if inside bounds
@@ -4346,18 +7330,12 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 				
 				if (roundSource.parentNode != null)
 				{
-					var p0 = pts[0];
-					bbox.add(checkArrow(x, y, new mxRectangle(p0.x - this.roundDrop.width / 2,
-						p0.y - this.roundDrop.height / 2, this.roundDrop.width,
-						this.roundDrop.height), roundSource));
+					bbox.add(checkArrow(x, y, getRoundDropBounds(pts[0]), roundSource));
 				}
 				
 				if (roundTarget.parentNode != null)
 				{
-					var pe = pts[pts.length - 1];
-					bbox.add(checkArrow(x, y, new mxRectangle(pe.x - this.roundDrop.width / 2,
-						pe.y - this.roundDrop.height / 2, this.roundDrop.width,
-						this.roundDrop.height), roundTarget));
+					bbox.add(checkArrow(x, y, getRoundDropBounds(pts[pts.length - 1]), roundTarget));
 				}
 			}
 			else
@@ -4392,16 +7370,21 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 					}
 				}
 				
-				bbox.add(checkArrow(x, y, new mxRectangle(currentTargetState.getCenterX() - this.triangleUp.width / 2,
-					bds.y - this.triangleUp.height, this.triangleUp.width, this.triangleUp.height), arrowUp));
+				var up = getDropImage('triangleUp');
+				var right = getDropImage('triangleRight');
+				var down = getDropImage('triangleDown');
+				var left = getDropImage('triangleLeft');
+
+				bbox.add(checkArrow(x, y, new mxRectangle(currentTargetState.getCenterX() - up.width / 2,
+					bds.y - up.height, up.width, up.height), arrowUp));
 				bbox.add(checkArrow(x, y, new mxRectangle(bds.x + bds.width,
-					currentTargetState.getCenterY() - this.triangleRight.height / 2,
-					this.triangleRight.width, this.triangleRight.height), arrowRight));
-				bbox.add(checkArrow(x, y, new mxRectangle(currentTargetState.getCenterX() - this.triangleDown.width / 2,
-						bds.y + bds.height, this.triangleDown.width, this.triangleDown.height), arrowDown));
-				bbox.add(checkArrow(x, y, new mxRectangle(bds.x - this.triangleLeft.width,
-						currentTargetState.getCenterY() - this.triangleLeft.height / 2,
-						this.triangleLeft.width, this.triangleLeft.height), arrowLeft));
+					currentTargetState.getCenterY() - right.height / 2,
+					right.width, right.height), arrowRight));
+				bbox.add(checkArrow(x, y, new mxRectangle(currentTargetState.getCenterX() - down.width / 2,
+						bds.y + bds.height, down.width, down.height), arrowDown));
+				bbox.add(checkArrow(x, y, new mxRectangle(bds.x - left.width,
+						currentTargetState.getCenterY() - left.height / 2,
+						left.width, left.height), arrowLeft));
 			}
 			
 			// Adds tolerance
@@ -4409,21 +7392,6 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 			{
 				bbox.grow(10);
 			}
-		}
-		
-		direction = mxConstants.DIRECTION_NORTH;
-		
-		if (activeArrow == arrowRight)
-		{
-			direction = mxConstants.DIRECTION_EAST;
-		}
-		else if (activeArrow == arrowDown || activeArrow == roundTarget)
-		{
-			direction = mxConstants.DIRECTION_SOUTH;
-		}
-		else if (activeArrow == arrowLeft)
-		{
-			direction = mxConstants.DIRECTION_WEST;
 		}
 		
 		if (currentStyleTarget != null && activeArrow == styleTarget)
@@ -4435,8 +7403,9 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 			((graph.model.isEdge(cell) && firstVertex != null) ||
 			(graph.model.isVertex(cell) && graph.isCellConnectable(cell)));
 		
-		// Drop arrows shown after this.dropTargetDelay, hidden after 5 secs, switches arrows after 500ms
-		if ((currentTargetState != null && timeOnTarget >= 5000) ||
+		// Drop arrows shown after this.dropTargetDelay, hidden after 5 secs, switches arrows after 500ms,
+		// hidden at once while the graph is disabled (eg. a lock during the drag)
+		if ((currentTargetState != null && (timeOnTarget >= 5000 || !graph.isEnabled())) ||
 			(currentTargetState != state &&
 			(bbox == null || !mxUtils.contains(bbox, x, y) ||
 			(timeOnTarget > 500 && activeArrow == null && validTarget))))
@@ -4455,6 +7424,9 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 					{
 						elts[i].parentNode.removeChild(elts[i]);
 					}
+
+					// In the colors of the canvas of now (a switch of dark mode)
+					updateArrow(elts[i], false);
 				}
 				
 				if (graph.model.isEdge(cell))
@@ -4466,11 +7438,12 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 						var p0 = pts[0];
 						var pe = pts[pts.length - 1];
 						
-						roundSource.style.left = Math.floor(p0.x - this.roundDrop.width / 2) + 'px';
-						roundSource.style.top = Math.floor(p0.y - this.roundDrop.height / 2) + 'px';
+						var round = getDropImage('roundDrop');
+						roundSource.style.left = Math.floor(p0.x - round.width / 2) + 'px';
+						roundSource.style.top = Math.floor(p0.y - round.height / 2) + 'px';
 						
-						roundTarget.style.left = Math.floor(pe.x - this.roundDrop.width / 2) + 'px';
-						roundTarget.style.top = Math.floor(pe.y - this.roundDrop.height / 2) + 'px';
+						roundTarget.style.left = Math.floor(pe.x - round.width / 2) + 'px';
+						roundTarget.style.top = Math.floor(pe.y - round.height / 2) + 'px';
 						
 						if (graph.model.getTerminal(cell, true) == null)
 						{
@@ -4480,6 +7453,14 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 						if (graph.model.getTerminal(cell, false) == null)
 						{
 							graph.container.appendChild(roundTarget);
+						}
+
+						// Activates the end under the mouse at once since a drop
+						// before the next move would otherwise split the edge
+						if (activeArrow == null)
+						{
+							checkArrow(x, y, getRoundDropBounds(p0), roundSource);
+							checkArrow(x, y, getRoundDropBounds(pe), roundTarget);
 						}
 					}
 				}
@@ -4515,16 +7496,20 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 						}
 					}
 					
-					arrowUp.style.left = Math.floor(state.getCenterX() - this.triangleUp.width / 2) + 'px';
-					arrowUp.style.top = Math.floor(bds.y - this.triangleUp.height) + 'px';
+					var up = getDropImage('triangleUp');
+					var right = getDropImage('triangleRight');
+					var left = getDropImage('triangleLeft');
+
+					arrowUp.style.left = Math.floor(state.getCenterX() - up.width / 2) + 'px';
+					arrowUp.style.top = Math.floor(bds.y - up.height) + 'px';
 					
 					arrowRight.style.left = Math.floor(bds.x + bds.width) + 'px';
-					arrowRight.style.top = Math.floor(state.getCenterY() - this.triangleRight.height / 2) + 'px';
+					arrowRight.style.top = Math.floor(state.getCenterY() - right.height / 2) + 'px';
 					
 					arrowDown.style.left = arrowUp.style.left
 					arrowDown.style.top = Math.floor(bds.y + bds.height) + 'px';
 					
-					arrowLeft.style.left = Math.floor(bds.x - this.triangleLeft.width) + 'px';
+					arrowLeft.style.left = Math.floor(bds.x - left.width) + 'px';
 					arrowLeft.style.top = arrowRight.style.top;
 					
 					if (state.style['portConstraint'] != 'eastwest')
@@ -4564,15 +7549,35 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 			}
 		}
 
+		direction = mxConstants.DIRECTION_NORTH;
+
+		if (activeArrow == arrowRight)
+		{
+			direction = mxConstants.DIRECTION_EAST;
+		}
+		else if (activeArrow == arrowDown || activeArrow == roundTarget)
+		{
+			direction = mxConstants.DIRECTION_SOUTH;
+		}
+		else if (activeArrow == arrowLeft)
+		{
+			direction = mxConstants.DIRECTION_WEST;
+		}
+
 		if (!activeTarget && currentStateHandle != null)
 		{
 			currentStateHandle.setHandlesVisible(true);
 		}
 		
-		// Handles drop target
+		// Handles drop target and looks through vertices that are no drop
+		// targets to find drop targets below (eg. containers under shapes)
 		var target = ((!mxEvent.isAltDown(evt) || mxEvent.isShiftDown(evt)) &&
 			!(currentStyleTarget != null && activeArrow == styleTarget)) ?
-			mxDragSource.prototype.getDropTarget.apply(this, arguments) : null;
+			graph.getCellAt(x, y, null, null, null, function(state)
+			{
+				return graph.model.isVertex(state.cell) &&
+					!graph.isValidDropTarget(state.cell, cells, evt);
+			}) : null;
 
 		if (target != null && (activeArrow != null ||
 			!graph.isSplitTarget(target, cells, evt)))
@@ -4617,11 +7622,37 @@ Sidebar.prototype.createDragSource = function(elt, dropHandler, preview, cells, 
 		currentStateHandle = null;
 		currentTargetState = null;
 		currentStyleTarget = null;
+		styleTargetBounds = null;
+		styleTargetLabel = false;
 		styleTargetParent = null;
 		activeArrow = null;
 	};
 	
 	return dragSource;
+};
+
+/**
+ * Returns true if the given cells are a single unconnected edge and the
+ * selection consists of two connectable vertices.
+ */
+Sidebar.prototype.isConnectSelectedVertices = function(cells)
+{
+	var graph = this.editorUi.editor.graph;
+	var model = graph.model;
+
+	if (cells != null && cells.length == 1 && model.isEdge(cells[0]) &&
+		model.getTerminal(cells[0], true) == null &&
+		model.getTerminal(cells[0], false) == null &&
+		graph.getSelectionCount() == 2)
+	{
+		var sel = graph.getSelectionCells();
+
+		return sel[0] != sel[1] && model.isVertex(sel[0]) &&
+			model.isVertex(sel[1]) && graph.isCellConnectable(sel[0]) &&
+			graph.isCellConnectable(sel[1]);
+	}
+
+	return false;
 };
 
 /**
@@ -4631,7 +7662,17 @@ Sidebar.prototype.itemClicked = function(cells, ds, evt, elt)
 {
 	var graph = this.editorUi.editor.graph;
 	graph.container.focus();
-	
+
+	// Tab continues in the diagram, not from the clicked shape (see getTabStart)
+	this.editorUi.tabStart = null;
+
+	// Every branch changes the diagram, so nothing while the graph is disabled
+	// (eg. a locked diagram with a selection of a plugin, jgraph/drawio#5865)
+	if (!graph.isEnabled())
+	{
+		return;
+	}
+
 	// Alt+Click inserts and connects
 	if (mxEvent.isAltDown(evt) && graph.getSelectionCount() == 1)
 	{
@@ -4663,6 +7704,34 @@ Sidebar.prototype.itemClicked = function(cells, ds, evt, elt)
 			(mxEvent.isShiftDown(evt) ? mxConstants.DIRECTION_EAST : mxConstants.DIRECTION_SOUTH),
 			index, evt, firstVertex, freeSourceEdge));
 		graph.scrollCellToVisible(graph.getSelectionCell());
+	}
+	// Click on edge connects two selected vertices (in selection order)
+	else if (!mxEvent.isAltDown(evt) && !mxEvent.isShiftDown(evt) &&
+		this.isConnectSelectedVertices(cells))
+	{
+		var sel = graph.getSelectionCells();
+		var edge = graph.cloneCell(cells[0]);
+		var geo = edge.geometry;
+
+		if (geo != null)
+		{
+			geo.setTerminalPoint(null, true);
+			geo.setTerminalPoint(null, false);
+			geo.points = null;
+		}
+
+		graph.model.beginUpdate();
+		try
+		{
+			edge = graph.addEdge(edge, null, sel[0], sel[1]);
+			graph.fireEvent(new mxEventObject('cellsInserted', 'cells', [edge]));
+		}
+		finally
+		{
+			graph.model.endUpdate();
+		}
+
+		graph.setSelectionCell(edge);
 	}
 	// Shift+Click updates shape
 	else if (mxEvent.isShiftDown(evt) && !graph.isSelectionEmpty())
@@ -4699,6 +7768,41 @@ Sidebar.prototype.itemClicked = function(cells, ds, evt, elt)
 Sidebar.prototype.addClickHandler = function(elt, ds, cells, clickFn)
 {
 	var graph = this.editorUi.editor.graph;
+
+	// Shapes are reached with the arrow keys instead of Tab, which would have to
+	// pass all of them, and insert their cells with Enter and Space like a click
+	elt.setAttribute('role', 'button');
+	elt.setAttribute('tabindex', '-1');
+	elt.setAttribute('data-sidebar-item', '1');
+
+	mxEvent.addListener(elt, 'keydown', mxUtils.bind(this, function(evt)
+	{
+		if (!mxEvent.isControlDown(evt) && !mxEvent.isMetaDown(evt))
+		{
+			if (evt.keyCode == 13 /* Enter */ || evt.keyCode == 32 /* Space */)
+			{
+				if (clickFn != null)
+				{
+					clickFn(evt);
+				}
+
+				if (!mxEvent.isConsumed(evt))
+				{
+					this.itemClicked(cells, ds, evt, elt);
+				}
+
+				mxEvent.consume(evt);
+			}
+			// Arrow keys without Shift scroll the shapes (see EditorUi.isInScrollArea)
+			else if (evt.keyCode >= 37 && evt.keyCode <= 40 && !mxEvent.isAltDown(evt) &&
+				(mxEvent.isShiftDown(evt) || !this.editorUi.isInScrollArea(elt)))
+			{
+				this.focusItemInDirection(elt, evt.keyCode);
+				mxEvent.consume(evt);
+			}
+		}
+	}));
+
 	var oldGetGraphForEvent = ds.getGraphForEvent;
 	var oldMouseDown = ds.mouseDown;
 	var oldMouseMove = ds.mouseMove;
@@ -4848,12 +7952,16 @@ Sidebar.prototype.createVertexTemplateFromData = function(data, width, height, t
  */
 Sidebar.prototype.createVertexTemplateFromCells = function(cells, width, height, title, showLabel,
 	showTitle, allowCellsInserted, showTooltip, clickFn, thumbWidth, thumbHeight, icon, startEditing,
-	sourceCell)
+	sourceCell, connectEdge)
 {
 	// Use this line to convert calls to this function with lots of boilerplate code for creating cells
 	//console.trace('xml', Graph.compress(mxUtils.getXml(this.graph.encodeCells(cells))), cells);
+
+	// Edges end at the labels of new shapes with a label outside the shape
+	this.graph.addLabelPerimeters(cells);
+
 	return this.createItem(cells, title, showLabel, showTitle, width, height, allowCellsInserted,
-		showTooltip, clickFn, thumbWidth, thumbHeight, icon, startEditing, sourceCell);
+		showTooltip, clickFn, thumbWidth, thumbHeight, icon, startEditing, sourceCell, undefined, connectEdge);
 };
 
 /**
@@ -4900,7 +8008,7 @@ Sidebar.prototype.createEdgeTemplateFromCells = function(cells, width, height, t
  */
 Sidebar.prototype.addPaletteFunctions = function(id, title, expanded, fns)
 {
-	this.addPalette(id, title, expanded, mxUtils.bind(this, function(content)
+	var div = this.addPalette(id, title, expanded, mxUtils.bind(this, function(content)
 	{
 		for (var i = 0; i < fns.length; i++)
 		{
@@ -4912,19 +8020,26 @@ Sidebar.prototype.addPaletteFunctions = function(id, title, expanded, fns)
 			}
 		}
 	}));
+
+	this.setDeferredPaletteSize(div, fns.length);
+
+	return div;
 };
 
 /**
- * Adds the given palette.
+ * Adds the given palette. The optional eager flag forces the content
+ * to be created synchronously when expanded, bypassing the deferred
+ * virtualPalettes path — used for interactive palettes (user
+ * libraries, scratchpad) whose content is accessed programmatically.
  */
-Sidebar.prototype.addPalette = function(id, title, expanded, onInit)
+Sidebar.prototype.addPalette = function(id, title, expanded, onInit, eager)
 {
 	var elt = this.createTitle(title);
 	this.appendChild(elt);
-	
+
 	var div = document.createElement('div');
 	div.className = 'geSidebar';
-	
+
 	// Disables built-in pan and zoom on touch devices
 	if (mxClient.IS_POINTER)
 	{
@@ -4933,14 +8048,22 @@ Sidebar.prototype.addPalette = function(id, title, expanded, onInit)
 
 	if (expanded && this.expandLibraries)
 	{
-		onInit(div, elt);
+		if (this.virtualPalettes && !eager)
+		{
+			this.deferPaletteInit(div, elt, onInit);
+		}
+		else
+		{
+			onInit(div, elt);
+		}
+
 		onInit = null;
 	}
 	else
 	{
 		div.style.display = 'none';
 	}
-	
+
     this.addFoldingHandler(elt, div, onInit);
 	
 	var outer = document.createElement('div');
@@ -4963,6 +8086,10 @@ Sidebar.prototype.addFoldingHandler = function(title, content, funct)
 {
 	var initialized = false;
 
+	// The label is the control for the keyboard as the title of a library
+	// also contains its buttons (see Editor.addFocusRing)
+	var control = title.querySelector('.geTitleLabel') || title;
+
 	title.style.backgroundImage = (content.style.display == 'none') ?
 		'url(\'' + Editor.arrowRightImage + '\')' :
 		'url(\'' + Editor.arrowDownImage + '\')';
@@ -4981,22 +8108,32 @@ Sidebar.prototype.addFoldingHandler = function(title, content, funct)
 				if (!initialized)
 				{
 					initialized = true;
-					
-					if (funct != null)
+
+					if (funct != null && this.virtualPalettes)
+					{
+						// Shows the palette immediately and lets the
+						// observer create the content when it scrolls
+						// into view (right away if the palette is in
+						// view, but Expand All stays cheap for the
+						// off-screen palettes)
+						this.deferPaletteInit(content, title, funct);
+						this.setContentVisible(content, true);
+					}
+					else if (funct != null)
 					{
 						// Wait cursor does not show up on Mac
 						title.style.cursor = 'wait';
 
 						// Captures child nodes
 						var children = [];
-						
+
 						for (var i = 0; i < title.children.length; i++)
 						{
 							children.push(title.children[i]);
 						}
 
 						title.innerHTML = mxResources.get('loading') + '...';
-						
+
 						window.setTimeout(mxUtils.bind(this, function()
 						{
 							this.setContentVisible(content, true);
@@ -5026,18 +8163,120 @@ Sidebar.prototype.addFoldingHandler = function(title, content, funct)
 				}
 				
 				title.style.backgroundImage = 'url(\'' + Editor.arrowDownImage + '\')';
+				control.setAttribute('aria-expanded', 'true');
 			}
 			else
 			{
 				title.style.backgroundImage = 'url(\'' + Editor.arrowRightImage + '\')';
+				control.setAttribute('aria-expanded', 'false');
 				this.setContentVisible(content, false);
 			}
-			
+
 			mxEvent.consume(evt);
 		}
 	}));
 
-	mxEvent.preventDefault(title);
+	// Enter and Space collapse and expand the palette, Shift+Arrow Down moves
+	// into its shapes if it is expanded (see addClickHandler), and Arrow Down
+	// if the shapes do not scroll (see EditorUi.isInScrollArea). A click on
+	// the title keeps the focus where it is.
+	this.editorUi.initKeyboardButton(control);
+	control.setAttribute('aria-expanded', (content.style.display == 'none') ? 'false' : 'true');
+
+	if (control != title)
+	{
+		Editor.addFocusRing(control, title);
+		mxEvent.preventDefault(title);
+	}
+
+	mxEvent.addListener(title, 'keydown', mxUtils.bind(this, function(evt)
+	{
+		if (evt.keyCode == 40 /* Down */ && !mxEvent.isAltDown(evt) && !mxEvent.isControlDown(evt) &&
+			!mxEvent.isMetaDown(evt) && content.style.display != 'none' &&
+			(mxEvent.isShiftDown(evt) || !this.editorUi.isInScrollArea(title)) &&
+			this.focusFirstItem(content))
+		{
+			mxEvent.consume(evt);
+		}
+	}));
+};
+
+/**
+ * Returns the shapes in the given palette that the keyboard reaches (see
+ * addClickHandler).
+ */
+Sidebar.prototype.getKeyboardItems = function(content)
+{
+	var elts = content.querySelectorAll('[data-sidebar-item]');
+	var items = [];
+
+	for (var i = 0; i < elts.length; i++)
+	{
+		if (elts[i].getClientRects().length > 0)
+		{
+			items.push(elts[i]);
+		}
+	}
+
+	return items;
+};
+
+/**
+ * Moves the focus to the first shape in the given palette and returns true if
+ * the focus was moved.
+ */
+Sidebar.prototype.focusFirstItem = function(content)
+{
+	var items = this.getKeyboardItems(content);
+
+	if (items.length > 0)
+	{
+		items[0].focus();
+	}
+
+	return items.length > 0;
+};
+
+/**
+ * Moves the focus from the given shape to the nearest shape of its palette in
+ * the direction of the given arrow key or, if there is none, to the nearest
+ * control, eg. the title of the palette (see EditorUi.focusTabStopInDirection).
+ */
+Sidebar.prototype.focusItemInDirection = function(elt, keyCode)
+{
+	var ui = this.editorUi;
+	var picker = ui.shapePicker;
+	var items = this.getKeyboardItems((picker != null && mxUtils.isAncestorNode(picker, elt)) ?
+		picker : elt.parentNode);
+	var bounds = elt.getBoundingClientRect();
+	var dx = (keyCode == 37) ? -1 : ((keyCode == 39) ? 1 : 0);
+	var dy = (keyCode == 38) ? -1 : ((keyCode == 40) ? 1 : 0);
+	var next = null;
+	var min = null;
+
+	for (var i = 0; i < items.length; i++)
+	{
+		if (items[i] != elt)
+		{
+			var dist = ui.getDirectionalDistance(bounds,
+				items[i].getBoundingClientRect(), dx, dy);
+
+			if (dist != null && (min == null || dist < min))
+			{
+				next = items[i];
+				min = dist;
+			}
+		}
+	}
+
+	if (next != null)
+	{
+		next.focus();
+	}
+	else
+	{
+		ui.focusTabStopInDirection(elt, keyCode);
+	}
 };
 
 /**
@@ -5083,19 +8322,20 @@ Sidebar.prototype.setContentVisible = function(content, visible)
 Sidebar.prototype.removePalette = function(id)
 {
 	var elts = this.palettes[id];
-	
+
 	if (elts != null)
 	{
 		this.palettes[id] = null;
-		
+
 		for (var i = 0; i < elts.length; i++)
 		{
+			this.unobserveElements(elts[i]);
 			this.container.removeChild(elts[i]);
 		}
-		
+
 		return true;
 	}
-	
+
 	return false;
 };
 
@@ -5236,6 +8476,11 @@ Sidebar.prototype.destroy = function()
 		this.graph.destroy();
 		this.graph = null;
 	}
+
+	// Stops the bitmaps of thumbnails after the current one
+	this.thumbRasterCache = null;
+	this.thumbRasterKeys = null;
+	this.thumbRasterQueue = null;
 
 	if (this.escapeListener != null)
 	{
