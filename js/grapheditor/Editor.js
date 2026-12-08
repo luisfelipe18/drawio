@@ -10,6 +10,7 @@ Editor = function(chromeless, themes, model, graph, editable)
 	this.chromeless = (chromeless != null) ? chromeless : this.chromeless;
 	this.initStencilRegistry();
 	this.graph = graph || this.createGraph(themes, model);
+	this.graph.chromeless = this.chromeless;
 	this.editable = (editable != null) ? editable : !chromeless;
 	this.undoManager = this.createUndoManager();
 	this.status = '';
@@ -66,6 +67,7 @@ mxConstants.POINTS = 1;
 mxConstants.MILLIMETERS = 2;
 mxConstants.INCHES = 3;
 mxConstants.METERS = 4;
+mxConstants.CENTIMETERS = 5;
 
 /**
  * This ratio is with page scale 1
@@ -165,8 +167,10 @@ Editor.extensionImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3d
 Editor.colorDropperImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTYgNDJ2LTguNGwxOC44NS0xOC44NS0zLjYtMy42TDIzLjMgOS4xbDQuNiA0LjZMMzUgNi42cS41NS0uNTUgMS4xNzUtLjU1dDEuMTc1LjU1bDQuMDUgNC4wNXEuNTUuNTUuNTUgMS4xNzVUNDEuNCAxM2wtNy4xIDcuMSA0LjYgNC42LTIuMDUgMi4wNS0zLjYtMy42TDE0LjQgNDJabTMtM2g0LjM1TDMxLjEgMjEuMjVsLTQuMzUtNC4zNUw5IDM0LjY1Wm0yMy4xNS0yMSA2LjItNi4yLTIuMTUtMi4xNS02LjIgNi4yWm0wIDBMMzAgMTUuODUgMzIuMTUgMThaIi8+PC9zdmc+';
 Editor.magnifyImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgLTk2MCA5NjAgOTYwIiB3aWR0aD0iMjQiPjxwYXRoIGQ9Ik03ODQtMTIwIDUzMi0zNzJxLTMwIDI0LTY5IDM4dC04MyAxNHEtMTA5IDAtMTg0LjUtNzUuNVQxMjAtNTgwcTAtMTA5IDc1LjUtMTg0LjVUMzgwLTg0MHExMDkgMCAxODQuNSA3NS41VDY0MC01ODBxMCA0NC0xNCA4M3QtMzggNjlsMjUyIDI1Mi01NiA1NlpNMzgwLTQwMHE3NSAwIDEyNy41LTUyLjVUNTYwLTU4MHEwLTc1LTUyLjUtMTI3LjVUMzgwLTc2MHEtNzUgMC0xMjcuNSA1Mi41VDIwMC01ODBxMCA3NSA1Mi41IDEyNy41VDM4MC00MDBaIi8+PC9zdmc+';
 Editor.sendImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgLTk2MCA5NjAgOTYwIiB3aWR0aD0iMjQiPjxwYXRoIGQ9Ik0xMjAtMTYwdi02NDBsNzYwIDMyMC03NjAgMzIwWm04MC0xMjAgNDc0LTIwMC00NzQtMjAwdjE0MGwyNDAgNjAtMjQwIDYwdjE0MFptMCAwdi00MDAgNDAwWiIvPjwvc3ZnPg==';
+Editor.micImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjRweCIgdmlld0JveD0iMCAtOTYwIDk2MCA5NjAiIHdpZHRoPSIyNHB4IiBmaWxsPSIjMDAwMDAwIj48cGF0aCBkPSJNNDgwLTQwMHEtNTAgMC04NS0zNXQtMzUtODV2LTI0MHEwLTUwIDM1LTg1dDg1LTM1cTUwIDAgODUgMzV0MzUgODV2MjQwcTAgNTAtMzUgODV0LTg1IDM1Wm0tNDAgMzIwdi0xMjNxLTEwNC0xNC0xNzItOTN0LTY4LTE4NGg4MHEwIDgzIDU4LjUgMTQxLjVUNDgwLTI4MHE4MyAwIDE0MS41LTU4LjVUNjgwLTQ4MGg4MHEwIDEwNS02OCAxODR0LTE3MiA5M3YxMjNoLTgwWiIvPjwvc3ZnPg==';
 Editor.sparklesImage = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iODAwcHgiIGhlaWdodD0iODAwcHgiIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPgo8cGF0aCBkPSJNMjU5LjkyLDI2Mi45MSwyMTYuNCwxNDkuNzdhOSw5LDAsMCwwLTE2LjgsMEwxNTYuMDgsMjYyLjkxYTksOSwwLDAsMS01LjE3LDUuMTdMMzcuNzcsMzExLjZhOSw5LDAsMCwwLDAsMTYuOGwxMTMuMTQsNDMuNTJhOSw5LDAsMCwxLDUuMTcsNS4xN0wxOTkuNiw0OTAuMjNhOSw5LDAsMCwwLDE2LjgsMGw0My41Mi0xMTMuMTRhOSw5LDAsMCwxLDUuMTctNS4xN0wzNzguMjMsMzI4LjRhOSw5LDAsMCwwLDAtMTYuOEwyNjUuMDksMjY4LjA4QTksOSwwLDAsMSwyNTkuOTIsMjYyLjkxWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwMDAwIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iNDAiIGRhdGEtZGFya3JlYWRlci1pbmxpbmUtc3Ryb2tlPSIiIHN0eWxlPSItLWRhcmtyZWFkZXItaW5saW5lLXN0cm9rZTogIzE4MWExYjsiLz4KPHBvbHlnb24gcG9pbnRzPSIxMDggNjggODggMTYgNjggNjggMTYgODggNjggMTA4IDg4IDE2MCAxMDggMTA4IDE2MCA4OCAxMDggNjgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzAwMDAwMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2Utd2lkdGg9IjMwIi8+Cjxwb2x5Z29uIHBvaW50cz0iNDI2LjY3IDExNy4zMyA0MDAgNDggMzczLjMzIDExNy4zMyAzMDQgMTQ0IDM3My4zMyAxNzAuNjcgNDAwIDI0MCA0MjYuNjcgMTcwLjY3IDQ5NiAxNDQgNDI2LjY3IDExNy4zMyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwMDAwIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMzAiLz4KPC9zdmc+';
 Editor.thinSparklesImage = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iODAwcHgiIGhlaWdodD0iODAwcHgiIHZpZXdCb3g9IjAgMCA1MTIgNTEyIgogICAgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICAgIDxwYXRoIGQ9Ik0yNTkuOTIsMjYyLjkxLDIxNi40LDE0OS43N2E5LDksMCwwLDAtMTYuOCwwTDE1Ni4wOCwyNjIuOTFhOSw5LDAsMCwxLTUuMTcsNS4xN0wzNy43NywzMTEuNmE5LDksMCwwLDAsMCwxNi44bDExMy4xNCw0My41MmE5LDksMCwwLDEsNS4xNyw1LjE3TDE5OS42LDQ5MC4yM2E5LDksMCwwLDAsMTYuOCwwbDQzLjUyLTExMy4xNGE5LDksMCwwLDEsNS4xNy01LjE3TDM3OC4yMywzMjguNGE5LDksMCwwLDAsMC0xNi44TDI2NS4wOSwyNjguMDhBOSw5LDAsMCwxLDI1OS45MiwyNjIuOTFaIiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAwMDAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIyNCIgZGF0YS1kYXJrcmVhZGVyLWlubGluZS1zdHJva2U9IiIgc3R5bGU9Ii0tZGFya3JlYWRlci1pbmxpbmUtc3Ryb2tlOiAjMTgxYTFiOyIvPgogICAgPHBvbHlnb24gcG9pbnRzPSIxMDggNjggODggMTYgNjggNjggMTYgODggNjggMTA4IDg4IDE2MCAxMDggMTA4IDE2MCA4OCAxMDggNjgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzAwMDAwMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2Utd2lkdGg9IjI0Ii8+CiAgICA8cG9seWdvbiBwb2ludHM9IjQyNi42NyAxMTcuMzMgNDAwIDQ4IDM3My4zMyAxMTcuMzMgMzA0IDE0NCAzNzMuMzMgMTcwLjY3IDQwMCAyNDAgNDI2LjY3IDE3MC42NyA0OTYgMTQ0IDQyNi42NyAxMTcuMzMiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzAwMDAwMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2Utd2lkdGg9IjI0Ii8+Cjwvc3ZnPg==';
+Editor.layoutImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjRweCIgdmlld0JveD0iMCAtOTYwIDk2MCA5NjAiIHdpZHRoPSIyNHB4IiBmaWxsPSIjMWYxZjFmIj48cGF0aCBkPSJNNjAwLTE2MHYtODBINDQwdi0yMDBoLTgwdjgwSDgwdi0yNDBoMjgwdjgwaDgwdi0yMDBoMTYwdi04MGgyODB2MjQwSDYwMHYtODBoLTgwdjMyMGg4MHYtODBoMjgwdjI0MEg2MDBabTgwLTgwaDEyMHYtODBINjgwdjgwWk0xNjAtNDQwaDEyMHYtODBIMTYwdjgwWm01MjAtMjAwaDEyMHYtODBINjgwdjgwWm0wIDQwMHYtODAgODBaTTI4MC00NDB2LTgwIDgwWm00MDAtMjAwdi04MCA4MFoiLz48L3N2Zz4=';
 Editor.arrowRightImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjRweCIgdmlld0JveD0iMCAtOTYwIDk2MCA5NjAiIHdpZHRoPSIyNHB4IiBmaWxsPSIjMDAwMDAwIj48cGF0aCBkPSJNNDAwLTI4MHYtNDAwbDIwMCAyMDAtMjAwIDIwMFoiLz48L3N2Zz4=';
 Editor.arrowDownImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjRweCIgdmlld0JveD0iMCAtOTYwIDk2MCA5NjAiIHdpZHRoPSIyNHB4IiBmaWxsPSIjMDAwMDAwIj48cGF0aCBkPSJNNDgwLTM2MCAyODAtNTYwaDQwMEw0ODAtMzYwWiIvPjwvc3ZnPg==';
 Editor.arrowUpImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjRweCIgdmlld0JveD0iMCAtOTYwIDk2MCA5NjAiIHdpZHRoPSIyNHB4IiBmaWxsPSIjMDAwMDAwIj48cGF0aCBkPSJtMjgwLTQwMCAyMDAtMjAwIDIwMCAyMDBIMjgwWiIvPjwvc3ZnPg==';
@@ -211,6 +215,7 @@ Editor.linkImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My
 Editor.lightDarkLinkImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjRweCIgdmlld0JveD0iMCAtOTYwIDk2MCA5NjAiIHdpZHRoPSIyNHB4IiBzdHlsZT0iY29sb3Itc2NoZW1lOmxpZ2h0IGRhcms7IiBmaWxsPSJsaWdodC1kYXJrKCMwMDAwMDAsI2ZmZmZmZikiPjxwYXRoIGQ9Ik00NDAtMjgwSDI4MHEtODMgMC0xNDEuNS01OC41VDgwLTQ4MHEwLTgzIDU4LjUtMTQxLjVUMjgwLTY4MGgxNjB2ODBIMjgwcS01MCAwLTg1IDM1dC0zNSA4NXEwIDUwIDM1IDg1dDg1IDM1aDE2MHY4MFpNMzIwLTQ0MHYtODBoMzIwdjgwSDMyMFptMjAwIDE2MHYtODBoMTYwcTUwIDAgODUtMzV0MzUtODVxMC01MC0zNS04NXQtODUtMzVINTIwdi04MGgxNjBxODMgMCAxNDEuNSA1OC41VDg4MC00ODBxMCA4My01OC41IDE0MS41VDY4MC0yODBINTIwWiIvPjwvc3ZnPg==';
 Editor.tooltipImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjRweCIgdmlld0JveD0iMCAtOTYwIDk2MCA5NjAiIHdpZHRoPSIyNHB4IiBmaWxsPSIjMWYxZjFmIj48cGF0aCBkPSJNNDQwLTI4MGg4MHYtMjQwaC04MHYyNDBabTY4LjUtMzMxLjVRNTIwLTYyMyA1MjAtNjQwdC0xMS41LTI4LjVRNDk3LTY4MCA0ODAtNjgwdC0yOC41IDExLjVRNDQwLTY1NyA0NDAtNjQwdDExLjUgMjguNVE0NjMtNjAwIDQ4MC02MDB0MjguNS0xMS41Wk00ODAtODBxLTgzIDAtMTU2LTMxLjVUMTk3LTE5N3EtNTQtNTQtODUuNS0xMjdUODAtNDgwcTAtODMgMzEuNS0xNTZUMTk3LTc2M3E1NC01NCAxMjctODUuNVQ0ODAtODgwcTgzIDAgMTU2IDMxLjVUNzYzLTc2M3E1NCA1NCA4NS41IDEyN1Q4ODAtNDgwcTAgODMtMzEuNSAxNTZUNzYzLTE5N3EtNTQgNTQtMTI3IDg1LjVUNDgwLTgwWm0wLTgwcTEzNCAwIDIyNy05M3Q5My0yMjdxMC0xMzQtOTMtMjI3dC0yMjctOTNxLTEzNCAwLTIyNyA5M3QtOTMgMjI3cTAgMTM0IDkzIDIyN3QyMjcgOTNabTAtMzIwWiIvPjwvc3ZnPg==';
 Editor.lightDarkTooltipImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjRweCIgdmlld0JveD0iMCAtOTYwIDk2MCA5NjAiIHdpZHRoPSIyNHB4IiBzdHlsZT0iY29sb3Itc2NoZW1lOmxpZ2h0IGRhcms7IiBmaWxsPSJsaWdodC1kYXJrKCMwMDAwMDAsI2ZmZmZmZikiPjxwYXRoIGQ9Ik00NDAtMjgwaDgwdi0yNDBoLTgwdjI0MFptNjguNS0zMzEuNVE1MjAtNjIzIDUyMC02NDB0LTExLjUtMjguNVE0OTctNjgwIDQ4MC02ODB0LTI4LjUgMTEuNVE0NDAtNjU3IDQ0MC02NDB0MTEuNSAyOC41UTQ2My02MDAgNDgwLTYwMHQyOC41LTExLjVaTTQ4MC04MHEtODMgMC0xNTYtMzEuNVQxOTctMTk3cS01NC01NC04NS41LTEyN1Q4MC00ODBxMC04MyAzMS41LTE1NlQxOTctNzYzcTU0LTU0IDEyNy04NS41VDQ4MC04ODBxODMgMCAxNTYgMzEuNVQ3NjMtNzYzcTU0IDU0IDg1LjUgMTI3VDg4MC00ODBxMCA4My0zMS41IDE1NlQ3NjMtMTk3cS01NCA1NC0xMjcgODUuNVQ0ODAtODBabTAtODBxMTM0IDAgMjI3LTkzdDkzLTIyN3EwLTEzNC05My0yMjd0LTIyNy05M3EtMTM0IDAtMjI3IDkzdC05MyAyMjdxMCAxMzQgOTMgMjI3dDIyNyA5M1ptMC0zMjBaIi8+PC9zdmc+';
+Editor.lightDarkNoteImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjRweCIgdmlld0JveD0iMCAtOTYwIDk2MCA5NjAiIHdpZHRoPSIyNHB4IiBzdHlsZT0iY29sb3Itc2NoZW1lOmxpZ2h0IGRhcms7IiBmaWxsPSJsaWdodC1kYXJrKCMwMDAwMDAsI2ZmZmZmZikiPjxwYXRoIGQ9Ik0yNDAtMTIwcS0zMyAwLTU2LjUtMjMuNVQxNjAtMjAwdi01NjBxMC0zMyAyMy41LTU2LjVUMjQwLTg0MGg0ODBxMzMgMCA1Ni41IDIzLjVUODAwLTc2MHYzNjBMNTIwLTEyMEgyNDBabTAtODBoMjA3di0yMzNoMjUzdi0zMjdIMjQwdjU2MFptODAtMzYwdi04MGgzMjB2ODBIMzIwWm0wIDE2MHYtODBoMTIwdjgwSDMyMFoiLz48L3N2Zz4=';
 Editor.imageImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjRweCIgdmlld0JveD0iMCAtOTYwIDk2MCA5NjAiIHdpZHRoPSIyNHB4IiBmaWxsPSIjMDAwMDAwIj48cGF0aCBkPSJNMjAwLTEyMHEtMzMgMC01Ni41LTIzLjVUMTIwLTIwMHYtNTYwcTAtMzMgMjMuNS01Ni41VDIwMC04NDBoNTYwcTMzIDAgNTYuNSAyMy41VDg0MC03NjB2NTYwcTAgMzMtMjMuNSA1Ni41VDc2MC0xMjBIMjAwWm0wLTgwaDU2MHYtNTYwSDIwMHY1NjBabTQwLTgwaDQ4MEw1NzAtNDgwIDQ1MC0zMjBsLTkwLTEyMC0xMjAgMTYwWm0tNDAgODB2LTU2MCA1NjBaIi8+PC9zdmc+';
 Editor.horizontalRuleImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjRweCIgdmlld0JveD0iMCAtOTYwIDk2MCA5NjAiIHdpZHRoPSIyNHB4IiBmaWxsPSIjMDAwMDAwIj48cGF0aCBkPSJNMTYwLTQ0MHYtODBoNjQwdjgwSDE2MFoiLz48L3N2Zz4=';
 Editor.tableImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjRweCIgdmlld0JveD0iMCAtOTYwIDk2MCA5NjAiIHdpZHRoPSIyNHB4IiBmaWxsPSIjMDAwMDAwIj48cGF0aCBkPSJNMjAwLTEyMHEtMzMgMC01Ni41LTIzLjVUMTIwLTIwMHYtNTYwcTAtMzMgMjMuNS01Ni41VDIwMC04NDBoNTYwcTMzIDAgNTYuNSAyMy41VDg0MC03NjB2NTYwcTAgMzMtMjMuNSA1Ni41VDc2MC0xMjBIMjAwWm0yNDAtMjQwSDIwMHYxNjBoMjQwdi0xNjBabTgwIDB2MTYwaDI0MHYtMTYwSDUyMFptLTgwLTgwdi0xNjBIMjAwdjE2MGgyNDBabTgwIDBoMjQwdi0xNjBINTIwdjE2MFpNMjAwLTY4MGg1NjB2LTgwSDIwMHY4MFoiLz48L3N2Zz4=';
@@ -225,6 +230,7 @@ Editor.autosizeImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy
 Editor.checkmarkImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB3aWR0aD0iMjJweCIgaGVpZ2h0PSIxOHB4IiB2ZXJzaW9uPSIxLjEiPjxwYXRoIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQgMCkiIGQ9Ik03LjE4MSwxNS4wMDdhMSwxLDAsMCwxLS43OTMtMC4zOTFMMy4yMjIsMTAuNUExLDEsMCwxLDEsNC44MDgsOS4yNzRMNy4xMzIsMTIuM2w2LjA0NC04Ljg2QTEsMSwwLDEsMSwxNC44Myw0LjU2OWwtNi44MjMsMTBhMSwxLDAsMCwxLS44LjQzN0g3LjE4MVoiIGZpbGw9IiMwMDAwMDAiLz48L3N2Zz4=';
 Editor.swapImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjRweCIgdmlld0JveD0iMCAtOTYwIDk2MCA5NjAiIHdpZHRoPSIyNHB4IiBmaWxsPSIjMDAwMDAwIj48cGF0aCBkPSJNMzIwLTQ0MHYtMjg3TDIxNy02MjRsLTU3LTU2IDIwMC0yMDAgMjAwIDIwMC01NyA1Ni0xMDMtMTAzdjI4N2gtODBaTTYwMC04MCA0MDAtMjgwbDU3LTU2IDEwMyAxMDN2LTI4N2g4MHYyODdsMTAzLTEwMyA1NyA1Nkw2MDAtODBaIi8+PC9zdmc+';
 Editor.copyImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjRweCIgdmlld0JveD0iMCAtOTYwIDk2MCA5NjAiIHdpZHRoPSIyNHB4IiBmaWxsPSIjMDAwMDAwIj48cGF0aCBkPSJNNzYwLTIwMEgzMjBxLTMzIDAtNTYuNS0yMy41VDI0MC0yODB2LTU2MHEwLTMzIDIzLjUtNTYuNVQzMjAtOTIwaDI4MGwyNDAgMjQwdjQwMHEwIDMzLTIzLjUgNTYuNVQ3NjAtMjAwWk01NjAtNjQwdi0yMDBIMzIwdjU2MGg0NDB2LTM2MEg1NjBaTTE2MC00MHEtMzMgMC01Ni41LTIzLjVUODAtMTIwdi01NjBoODB2NTYwaDQ0MHY4MEgxNjBabTE2MC04MDB2MjAwLTIwMCA1NjAtNTYwWiIvPjwvc3ZnPg==';
+Editor.pasteImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjRweCIgdmlld0JveD0iMCAtOTYwIDk2MCA5NjAiIHdpZHRoPSIyNHB4IiBmaWxsPSIjMDAwMDAwIj48cGF0aCBkPSJNMjAwLTEyMHEtMzMgMC01Ni41LTIzLjVUMTIwLTIwMHYtNTYwcTAtMzMgMjMuNS01Ni41VDIwMC04NDBoMTY4cTEzLTM2IDQzLjUtNTh0NjguNS0yMnEzOCAwIDY4LjUgMjJ0NDMuNSA1OGgxNjhxMzMgMCA1Ni41IDIzLjVUODQwLTc2MHY1NjBxMCAzMy0yMy41IDU2LjVUNzYwLTEyMEgyMDBabTAtODBoNTYwdi01NjBoLTgwdjEyMEgyODB2LTEyMGgtODB2NTYwWm0yODAtNTYwcTE3IDAgMjguNS0xMS41VDUyMC04MDBxMC0xNy0xMS41LTI4LjVUNDgwLTg0MHEtMTcgMC0yOC41IDExLjVUNDQwLTgwMHEwIDE3IDExLjUgMjguNVQ0ODAtNzYwWiIvPjwvc3ZnPg==';
 Editor.doubleArrowUpImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjRweCIgdmlld0JveD0iMCAtOTYwIDk2MCA5NjAiIHdpZHRoPSIyNHB4IiBmaWxsPSIjMDAwMDAwIj48cGF0aCBkPSJtMjk2LTIyNC01Ni01NiAyNDAtMjQwIDI0MCAyNDAtNTYgNTYtMTg0LTE4My0xODQgMTgzWm0wLTI0MC01Ni01NiAyNDAtMjQwIDI0MCAyNDAtNTYgNTYtMTg0LTE4My0xODQgMTgzWiIvPjwvc3ZnPg==';
 Editor.doubleArrowDownImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjRweCIgdmlld0JveD0iMCAtOTYwIDk2MCA5NjAiIHdpZHRoPSIyNHB4IiBmaWxsPSIjMDAwMDAwIj48cGF0aCBkPSJNNDgwLTIwMCAyNDAtNDQwbDU2LTU2IDE4NCAxODMgMTg0LTE4MyA1NiA1Ni0yNDAgMjQwWm0wLTI0MEwyNDAtNjgwbDU2LTU2IDE4NCAxODMgMTg0LTE4MyA1NiA1Ni0yNDAgMjQwWiIvPjwvc3ZnPg==';
 Editor.opacityImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjRweCIgdmlld0JveD0iMCAtOTYwIDk2MCA5NjAiIHdpZHRoPSIyNHB4IiBmaWxsPSIjMWYxZjFmIj48cGF0aCBkPSJNNDgwLTEyMHEtMTMzIDAtMjI2LjUtOTJUMTYwLTQzNnEwLTY1IDI1LTEyMS41VDI1NC02NThsMjI2LTIyMiAyMjYgMjIycTQ0IDQ0IDY5IDEwMC41VDgwMC00MzZxMCAxMzItOTMuNSAyMjRUNDgwLTEyMFpNMjQyLTQwMGg0NzRxMTItNzItMTMuNS0xMjNUNjUwLTYwMEw0ODAtNzY4IDMxMC02MDBxLTI3IDI2LTUzIDc3dC0xNSAxMjNaIi8+PC9zdmc+';
@@ -233,18 +239,18 @@ Editor.shareImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53M
 /**
  * All fill styles supported by rough.js.
  */
-Editor.roughFillStyles = [{val: 'auto', dispName: 'Auto'}, {val: 'hachure', dispName: 'Hachure'},
-	{val: 'solid', dispName: 'Solid'}, {val: 'zigzag', dispName: 'ZigZag'},
-	{val: 'cross-hatch', dispName: 'Cross Hatch'}, {val: 'dashed', dispName: 'Dashed'},
-	{val: 'zigzag-line', dispName: 'ZigZag Line'}];
+Editor.roughFillStyles = [{val: 'auto', dispName: 'Auto', res: 'automatic'}, {val: 'hachure', dispName: 'Hachure', res: 'hachure'},
+	{val: 'solid', dispName: 'Solid', res: 'solid'}, {val: 'zigzag', dispName: 'Zigzag', res: 'zigzag'},
+	{val: 'cross-hatch', dispName: 'Cross Hatch', res: 'crossHatch'}, {val: 'dashed', dispName: 'Dashed', res: 'dashed'},
+	{val: 'zigzag-line', dispName: 'Zigzag Line', res: 'zigzagLine'}];
 
 /**
  * Fill styles for normal mode.
  */
-Editor.fillStyles = [{val: 'auto', dispName: 'Auto'}, {val: 'hatch', dispName: 'Hatch'},
-	{val: 'solid', dispName: 'Solid'}, {val: 'dots', dispName: 'Dots'}, 
-	{val: 'cross-hatch', dispName: 'Cross Hatch'}, {val: 'dashed', dispName: 'Dashed'},
-	{val: 'zigzag-line', dispName: 'ZigZag Line'}];
+Editor.fillStyles = [{val: 'auto', dispName: 'Auto', res: 'automatic'}, {val: 'hatch', dispName: 'Hatch', res: 'hatch'},
+	{val: 'solid', dispName: 'Solid', res: 'solid'}, {val: 'dots', dispName: 'Dots', res: 'dots'},
+	{val: 'cross-hatch', dispName: 'Cross Hatch', res: 'crossHatch'}, {val: 'dashed', dispName: 'Dashed', res: 'dashed'},
+	{val: 'zigzag-line', dispName: 'Zigzag Line', res: 'zigzagLine'}];
 
 /**
  * List of supported custom themes.
@@ -285,7 +291,16 @@ Editor.fitWindowBorders = null;
  * Specifies if the diagram should be saved automatically if possible. Default
  * is true.
  */
-Editor.popupsAllowed = window.urlParams != null? urlParams['noDevice'] != '1' : true;
+/**
+ * Specifies if the host blocks opening new windows/tabs (window.open). When true
+ * (via the suppressNewWindows config option or ?suppressNewWindows=1), link
+ * clicks are forwarded to the embedding host instead of opening locally, and the
+ * "open in new window/tab" options in the Save/Export/HTML dialogs are hidden
+ * (popupsAllowed is forced off). Default false.
+ */
+Editor.suppressNewWindows = window.urlParams != null && urlParams['suppressNewWindows'] == '1';
+
+Editor.popupsAllowed = (window.urlParams != null? urlParams['noDevice'] != '1' : true) && !Editor.suppressNewWindows;
 
 /**
  * Specifies if the html and whiteSpace styles should be removed on inserted cells.
@@ -298,6 +313,14 @@ Editor.simpleLabels = false;
  * and redundant wrapper spans are unwrapped. Default is false.
  */
 Editor.optimizeHtmlLabels = false;
+
+/**
+ * Specifies if the cells are painted in model units in the editor so that
+ * zoom and pan do not repaint the diagram (see mxGraphView.modelCoordinates).
+ * Chromeless views always paint in model units. Default is true (false via
+ * fastRendering in the configuration switches the editor to the old path).
+ */
+Editor.fastRendering = true;
 	
 /**
  * Specifies if the native clipboard is enabled. Blocked in iframes for possible sandbox attribute.
@@ -333,6 +356,67 @@ Editor.darkColor = '#121212';
 Editor.darkColorVar = '--ge-dark-color';
 
 /**
+ * Default foreground color for dark mode. Default is '#ffffff'.
+ */
+Editor.lightColor = '#ffffff';
+
+/**
+ * Name of the variable to use for the light color var in exported SVG.
+ * Default is '--ge-light-color'.
+ */
+Editor.lightColorVar = '--ge-light-color';
+
+/**
+ * Specifies if the default colors use the CSS system colors Canvas and
+ * CanvasText, which the browser resolves for the color scheme, instead
+ * of fixed colors for light mode. Default is false.
+ */
+Editor.systemColors = false;
+
+/**
+ * Returns the default foreground color of shapes as a light-dark
+ * expression. Editor.lightColorVar allows to override the dark color
+ * in exported SVGs.
+ */
+Editor.getShapeForegroundColor = function()
+{
+	return 'light-dark(' + ((Editor.systemColors) ? 'CanvasText' : '#000000') +
+		', var(' + Editor.lightColorVar + ', ' + Editor.lightColor + '))';
+};
+
+/**
+ * Returns the default background color of shapes as a light-dark
+ * expression. Editor.darkColorVar allows to override the dark color
+ * in exported SVGs.
+ */
+Editor.getShapeBackgroundColor = function()
+{
+	return 'light-dark(' + ((Editor.systemColors) ? 'Canvas' : '#ffffff') +
+		', var(' + Editor.darkColorVar + ', ' + Editor.darkColor + '))';
+};
+
+/**
+ * Default page background color for light mode. Default is '#ffffff'.
+ */
+Editor.pageBackgroundColor = '#ffffff';
+
+/**
+ * Default page background color for dark mode. Editor.darkColor is used
+ * if this is null.
+ */
+Editor.darkPageBackgroundColor = null;
+
+/**
+ * Returns the default page background color as a light-dark expression.
+ */
+Editor.getDefaultPageBackgroundColor = function()
+{
+	return 'light-dark(' + Editor.pageBackgroundColor + ', ' +
+		((Editor.darkPageBackgroundColor != null) ?
+		Editor.darkPageBackgroundColor : Editor.darkColor) + ')';
+};
+
+/**
  * Label for the font size unit. Default is 'px'.
  */
 Editor.fontSizeUnit = 'px';
@@ -358,9 +442,42 @@ Editor.removeImageMetadata = true;
 Editor.showConnectHandle = false;
 
 /**
- * Whether to enable the inline toolbar. Default is true.
+ * Whether the inline toolbar is enabled: the toolbar itself, its toolbar
+ * for selected connectors with their labels and ties (one or more) and
+ * Insert at the top of the context menu of the background (see
+ * isInlineToolbarEnabled), the toggle Inline Toolbar of the Configuration
+ * dialog. Default is null,
+ * which uses the default of the theme (the feature inlineToolbars: on in
+ * every theme). False leaves out the toolbar, also for shapes with
+ * enableShapeInlineToolbar true.
  */
-Editor.enableInlineToolbar = true;
+Editor.enableInlineToolbar = null;
+
+/**
+ * Whether the inline toolbar is shown for selections with a shape, also
+ * shapes with connectors (see isShapeInlineToolbarEnabled and
+ * InlineToolbar.isToolbarSelection), the toggle Inline Toolbar for Shapes of
+ * the Configuration dialog. Needs enableInlineToolbar. Default
+ * is null, which uses the default of the theme (the feature
+ * shapeInlineToolbars: off in Classic, Sketch and Atlas, on in Simple,
+ * Minimal and Fusion).
+ */
+Editor.enableShapeInlineToolbar = null;
+
+/**
+ * Whether new groups are created with transparentBounds=1 so that their
+ * bounds are derived from their children (the Automatic option in the
+ * Arrange panel). Default is false. See jgraph/drawio#5688.
+ */
+Editor.defaultTransparentGroups = false;
+
+/**
+ * Whether to show the "Automatic" (tangent) label rotation option in the
+ * Arrange > Rotation panel. The engine support (labelAutoRotate style) is
+ * always active so saved diagrams render correctly; this only gates the UI.
+ * Experimental, see jgraph/drawio#5365.
+ */
+Editor.enableAutoRotateLabels = true;
 
 /**
  * Returns the current state of the dark mode.
@@ -368,6 +485,287 @@ Editor.enableInlineToolbar = true;
 Editor.isDarkMode = function()
 {
 	return Editor.darkMode;
+};
+
+/**
+ * Returns the value of enableInlineToolbar in the configuration: true if it
+ * is explicitly on, false if it is explicitly off, or null if the
+ * configuration does not set it (the default of the theme applies, see
+ * isInlineToolbarEnabled). The two keys are separate switches again as in
+ * release 32.7.5 (the driver, 22 November 2026: "Schlüssel wieder getrennt
+ * wie im Release"), see getShapeInlineToolbarConfig.
+ */
+Editor.getInlineToolbarConfig = function()
+{
+	var value = Editor.enableInlineToolbar;
+
+	return (value != null) ? !!value : null;
+};
+
+/**
+ * Returns the value of enableShapeInlineToolbar in the configuration: true
+ * if it is explicitly on, false if it is explicitly off, or null if the
+ * configuration does not set it (the default of the theme applies, see
+ * isShapeInlineToolbarEnabled).
+ */
+Editor.getShapeInlineToolbarConfig = function()
+{
+	var value = Editor.enableShapeInlineToolbar;
+
+	return (value != null) ? !!value : null;
+};
+
+/**
+ * Returns true if the inline toolbar is enabled, the toolbar itself, its
+ * toolbar for selected connectors with their labels and ties and Insert at
+ * the top of the context menu of the background: the URL parameter
+ * inlineToolbar (1 or 0,
+ * which switches the toolbar of shapes too), else enableInlineToolbar of the
+ * configuration (getInlineToolbarConfig, the toggle Inline Toolbar of the
+ * Configuration dialog) if it sets it, else the default of the theme (the
+ * feature inlineToolbars of Editor.featureDefaults: on in every theme).
+ */
+Editor.isInlineToolbarEnabled = function()
+{
+	var param = urlParams['inlineToolbar'];
+	var config = Editor.getInlineToolbarConfig();
+
+	return (param == '1' || param == '0') ? param == '1' :
+		((config != null) ? config : Editor.isFeatureEnabled('inlineToolbars'));
+};
+
+/**
+ * Returns true if the inline toolbar is shown for selections with a shape
+ * (see InlineToolbar.isToolbarSelection): the URL parameter inlineToolbar (1 or 0, which
+ * switches the whole toolbar), else false if the toolbar is not enabled
+ * (isInlineToolbarEnabled, so enableInlineToolbar: false with
+ * enableShapeInlineToolbar: true is off, as in release 32.7.5), else
+ * enableShapeInlineToolbar of the configuration (getShapeInlineToolbarConfig,
+ * the toggle Inline Toolbar for Shapes of the Configuration dialog) if it
+ * sets it, else the default of the theme (the feature shapeInlineToolbars of
+ * Editor.featureDefaults: off in Classic, Sketch and Atlas, on in Simple,
+ * Minimal and Fusion).
+ */
+Editor.isShapeInlineToolbarEnabled = function()
+{
+	var param = urlParams['inlineToolbar'];
+	var config = Editor.getShapeInlineToolbarConfig();
+
+	return (param == '1' || param == '0') ? param == '1' :
+		(Editor.isInlineToolbarEnabled() && ((config != null) ? config :
+			Editor.isFeatureEnabled('shapeInlineToolbars')));
+};
+
+/**
+ * The switches of features and their defaults by theme and platform, one row
+ * per feature (see Editor.isFeatureEnabled). A row has:
+ * - url: the URL parameter, where 1 turns the feature on and 0 off in every
+ *   theme (other values are ignored).
+ * - config: the key of the configuration, where true turns the feature on
+ *   and false off in every theme (Editor.featureConfig).
+ * - the default of each theme (the values of Editor.getFeatureTheme), which
+ *   is true, false or an object with the default of each platform (the values
+ *   of Editor.getFeaturePlatform: online, desktop, atlassian, embed). A theme
+ *   or a platform that the row does not list has the feature off.
+ * - fixed: the themes whose default the URL and the configuration do not
+ *   change, as their UI is built on the feature or has a switch of its own.
+ * - publicBuild: what the public build (Editor.isPublicBuild) does with the
+ *   feature. The public build has the dialogs and menus of before, and the
+ *   new ones of the work on the theme Fusion stay in the internal builds (the
+ *   driver, 22 November 2026: "auf die bisherigen. fusion theme mit dialogen
+ *   bleibt in den internen builds"): a row without the key is off there,
+ *   whatever the theme, the URL and the configuration say. true keeps the
+ *   feature as in the other builds (the inline toolbars, which release
+ *   32.7.5 had with their keys); optIn has it off by default in every theme,
+ *   and the URL and the configuration may switch it on (Tidy up, which
+ *   release 32.7.5 had behind enableTidy and tidy=1).
+ * The URL wins over the configuration, which wins over the default of the
+ * theme. The application adds its rows (see diagramly/Editor.js).
+ */
+Editor.featureDefaults = {
+	// The inline toolbar, its toolbar for selected connectors with their
+	// labels and ties and Insert in the context menu of the background
+	// (Editor.isInlineToolbarEnabled): on in every theme
+	inlineToolbars: {url: 'inlineToolbar', config: 'enableInlineToolbar',
+		kennedy: true, simple: true, fusion: true, sketch: true, min: true, atlas: true,
+		publicBuild: true},
+	// The inline toolbar for selections with a shape
+	// (Editor.isShapeInlineToolbarEnabled, needs inlineToolbars): off by
+	// default in Classic, Sketch and Atlas, on in Simple, Minimal and Fusion
+	// (the driver, 22 November 2026)
+	shapeInlineToolbars: {url: 'inlineToolbar', config: 'enableShapeInlineToolbar',
+		kennedy: false, simple: true, fusion: true, sketch: false, min: true, atlas: false,
+		publicBuild: true}
+};
+
+/**
+ * The values of the keys of the configuration of the features (the config
+ * of the rows in Editor.featureDefaults) that a configuration has set.
+ */
+Editor.featureConfig = {};
+
+/**
+ * Returns true in the public build (jgraph/drawio and what is built from it,
+ * such as the Docker image; not the desktop app, whose release ships the
+ * *.min.js of the release branch of drawio-dev with fusion.min.js and
+ * fusion.min.css), which ships neither the theme Fusion
+ * nor the new dialogs and menus of its work in the other themes (the driver,
+ * 22 November 2026: "auf die bisherigen. fusion theme mit dialogen bleibt in
+ * den internen builds"): the rows of Editor.featureDefaults without
+ * publicBuild are off there, so that it shows the dialogs and menus of
+ * before. The generic editor returns false; the application returns true
+ * where the build wrote none into Editor.fusionThemeBuild
+ * (diagramly/FusionTheme.js). It checks the build, not the host or the
+ * loaded scripts, and the internal builds (also atlas.min.js, which has no
+ * FusionTheme.js) are not changed by it.
+ */
+Editor.isPublicBuild = function()
+{
+	return false;
+};
+
+/**
+ * Returns false if this build leaves out the given feature of
+ * Editor.featureDefaults: the public build (Editor.isPublicBuild) leaves out
+ * the rows without publicBuild. For a feature that also has a choice of its
+ * own (eg. the library In This Diagram, which the user may switch on), so
+ * that the public build does not offer it. Unknown features are left out.
+ */
+Editor.isFeatureInBuild = function(name)
+{
+	var row = (Object.prototype.hasOwnProperty.call(Editor.featureDefaults, name)) ?
+		Editor.featureDefaults[name] : null;
+
+	return row != null && (row.publicBuild === true || row.publicBuild == 'optIn' ||
+		!Editor.isPublicBuild());
+};
+
+/**
+ * Returns the theme of the current UI as named in Editor.featureDefaults:
+ * kennedy for the default theme (also '', dark and default), else
+ * Editor.currentTheme.
+ */
+Editor.getFeatureTheme = function()
+{
+	var theme = Editor.currentTheme;
+
+	return (theme == null || theme == '' || theme == 'dark' ||
+		theme == 'default') ? 'kennedy' : theme;
+};
+
+/**
+ * Returns the platform of this session as named in Editor.featureDefaults.
+ * This returns online, the application detects its other platforms (see
+ * diagramly/Editor.js).
+ */
+Editor.getFeaturePlatform = function()
+{
+	return 'online';
+};
+
+/**
+ * Returns the default of the given row of Editor.featureDefaults for the
+ * given theme and platform.
+ */
+Editor.getFeatureDefault = function(row, theme, platform)
+{
+	var value = (Object.prototype.hasOwnProperty.call(row, theme)) ? row[theme] : null;
+
+	if (value != null && typeof value === 'object')
+	{
+		value = (Object.prototype.hasOwnProperty.call(value, platform)) ? value[platform] : null;
+	}
+
+	return value === true;
+};
+
+/**
+ * Returns true if the given feature of Editor.featureDefaults is on: the URL
+ * parameter of the feature, else its key in the configuration, else the
+ * default of the given theme (default is the current theme) on the given
+ * platform (default is the platform of this session). Unknown features are
+ * off, and so are the features that the build leaves out (the public build,
+ * see Editor.isPublicBuild and publicBuild in Editor.featureDefaults); a
+ * feature with publicBuild optIn is off by default there, and its URL and
+ * its configuration may switch it on.
+ */
+Editor.isFeatureEnabled = function(name, theme, platform)
+{
+	var row = (Object.prototype.hasOwnProperty.call(Editor.featureDefaults, name)) ?
+		Editor.featureDefaults[name] : null;
+	var result = false;
+
+	// The public build has the dialogs and menus of before (see
+	// Editor.isPublicBuild): a feature that it leaves out is off, and one with
+	// publicBuild optIn is off by default there
+	if (row != null && Editor.isFeatureInBuild(name))
+	{
+		theme = (theme != null) ? theme : Editor.getFeatureTheme();
+		platform = (platform != null) ? platform : Editor.getFeaturePlatform();
+		result = (row.publicBuild != 'optIn' || !Editor.isPublicBuild()) &&
+			Editor.getFeatureDefault(row, theme, platform);
+
+		if (row.fixed == null || mxUtils.indexOf(row.fixed, theme) < 0)
+		{
+			var param = (row.url != null) ? urlParams[row.url] : null;
+
+			if (param == '1' || param == '0')
+			{
+				result = param == '1';
+			}
+			else if (row.config != null && Editor.featureConfig[row.config] != null)
+			{
+				result = Editor.featureConfig[row.config] === true;
+			}
+		}
+	}
+
+	return result;
+};
+
+/**
+ * The themes of Editor.featureDefaults (the values of Editor.getFeatureTheme).
+ */
+Editor.featureThemes = ['kennedy', 'simple', 'fusion', 'sketch', 'min', 'atlas'];
+
+/**
+ * Returns true if the given feature is on in any theme on the platform of this
+ * session, so that a switch of the theme without a restart may show it: the
+ * themes of its row in Editor.featureDefaults, the themes of
+ * Editor.featureThemes and the current theme, as the URL and the
+ * configuration also switch a feature on in the themes that its row does not
+ * list (Editor.isFeatureEnabled). It is true wherever Editor.isFeatureEnabled
+ * is, also where the row lists only themes whose default they do not change
+ * (fixed).
+ */
+Editor.isFeatureAvailable = function(name)
+{
+	var row = (Object.prototype.hasOwnProperty.call(Editor.featureDefaults, name)) ?
+		Editor.featureDefaults[name] : null;
+
+	if (row != null)
+	{
+		var themes = Editor.featureThemes.concat([Editor.getFeatureTheme()]);
+
+		for (var key in row)
+		{
+			if (key != 'url' && key != 'config' && key != 'fixed' && key != 'publicBuild' &&
+				Object.prototype.hasOwnProperty.call(row, key))
+			{
+				themes.push(key);
+			}
+		}
+
+		for (var i = 0; i < themes.length; i++)
+		{
+			if (Editor.isFeatureEnabled(name, themes[i]))
+			{
+				return true;
+			}
+		}
+	}
+
+	return false;
 };
 
 /**
@@ -622,7 +1020,7 @@ Editor.extractGraphModelFromText = function(text)
 
 		if (index >= 0)
 		{
-			text = text.substring(text, 0, index + 6);
+			text = text.substring(0, index);
 		}
 
 		return text;
@@ -650,6 +1048,155 @@ Editor.extractGraphModelFromText = function(text)
 	{
 		return [text, '', ''];
 	}
+};
+
+/**
+ * Returns the given XML with an incomplete trailing construct removed
+ * and all open elements closed, or null if the text is not truncated.
+ * Used to render the complete prefix of a diagram from a response that
+ * was cut off mid-stream (eg. by an output token limit).
+ */
+Editor.repairTruncatedXml = function(text)
+{
+	// Anchors the scan at the diagram so a stray < in prose
+	// around the XML does not derail the tag scanner
+	var offset = text.indexOf('<mxfile');
+
+	if (offset < 0)
+	{
+		offset = text.indexOf('<mxGraphModel');
+	}
+
+	if (offset < 0)
+	{
+		offset = 0;
+	}
+
+	var stack = [];
+	var lastGood = offset;
+	var truncated = false;
+	var pos = offset;
+
+	while (pos < text.length)
+	{
+		var lt = text.indexOf('<', pos);
+
+		if (lt < 0)
+		{
+			// Trailing character data is dropped if any element is
+			// still open as it may be cut off mid-entity
+			truncated = stack.length > 0;
+			break;
+		}
+
+		if (text.substring(lt, lt + 4) == '<!--')
+		{
+			var close = text.indexOf('-->', lt + 4);
+
+			if (close < 0)
+			{
+				truncated = true;
+				break;
+			}
+
+			pos = close + 3;
+		}
+		else if (text.substring(lt, lt + 9) == '<![CDATA[')
+		{
+			var close = text.indexOf(']]>', lt + 9);
+
+			if (close < 0)
+			{
+				truncated = true;
+				break;
+			}
+
+			pos = close + 3;
+		}
+		else
+		{
+			// Finds the end of the tag ignoring > in attribute values
+			var quote = null;
+			var gt = -1;
+
+			for (var i = lt + 1; i < text.length; i++)
+			{
+				var c = text.charAt(i);
+
+				if (quote != null)
+				{
+					if (c == quote)
+					{
+						quote = null;
+					}
+				}
+				else if (c == '"' || c == '\'')
+				{
+					quote = c;
+				}
+				else if (c == '>')
+				{
+					gt = i;
+					break;
+				}
+			}
+
+			if (gt < 0)
+			{
+				truncated = true;
+				break;
+			}
+
+			var first = text.charAt(lt + 1);
+
+			if (first == '/')
+			{
+				var match = /^<\/\s*([^\s>]+)/.exec(text.substring(lt, gt));
+
+				if (match != null)
+				{
+					// Tolerates unbalanced content by closing all
+					// elements that were opened after the match
+					for (var j = stack.length - 1; j >= 0; j--)
+					{
+						if (stack[j] == match[1])
+						{
+							stack.splice(j);
+							break;
+						}
+					}
+				}
+			}
+			else if (first != '?' && first != '!' &&
+				text.charAt(gt - 1) != '/')
+			{
+				var match = /^<\s*([^\s\/>]+)/.exec(text.substring(lt, gt));
+
+				if (match != null)
+				{
+					stack.push(match[1]);
+				}
+			}
+
+			pos = gt + 1;
+		}
+
+		lastGood = pos;
+	}
+
+	if ((!truncated && stack.length == 0) || lastGood <= offset)
+	{
+		return null;
+	}
+
+	var result = text.substring(0, lastGood);
+
+	for (var k = stack.length - 1; k >= 0; k--)
+	{
+		result += '</' + stack[k] + '>';
+	}
+
+	return result;
 };
 
 /**
@@ -825,6 +1372,353 @@ Editor.soundex = function(name)
 };
 
 /**
+ * Makes the given element a button for the keyboard: Tab focuses it, Enter and
+ * Space click it (see clickWithKeyboard) or call the given function with the
+ * keystroke and aria-disabled follows its disabled attribute. A click with the
+ * mouse keeps the focus where it is, eg. in the diagram, unless mouseFocus is
+ * true, eg. for a list of choices where the keys continue from a clicked one.
+ */
+Editor.initKeyboardButton = function(elt, funct, mouseFocus)
+{
+	elt.setAttribute('role', 'button');
+	elt.setAttribute('tabindex', '0');
+
+	if (!mouseFocus)
+	{
+		mxEvent.preventDefault(elt);
+	}
+
+	mxEvent.addListener(elt, 'keydown', function(evt)
+	{
+		if ((evt.keyCode == 13 /* Enter */ || evt.keyCode == 32 /* Space */) &&
+			!mxEvent.isAltDown(evt) && !mxEvent.isControlDown(evt) &&
+			!mxEvent.isMetaDown(evt))
+		{
+			if (funct != null)
+			{
+				funct(evt);
+			}
+			else
+			{
+				Editor.clickWithKeyboard(elt, evt);
+			}
+
+			mxEvent.consume(evt);
+		}
+	});
+
+	// Disabled with the attribute or with the mxDisabled class, eg. in Layers
+	var updateDisabled = function()
+	{
+		elt.setAttribute('aria-disabled', (elt.hasAttribute('disabled') ||
+			elt.classList.contains('mxDisabled')) ? 'true' : 'false');
+	};
+
+	updateDisabled();
+
+	if (window.MutationObserver != null)
+	{
+		new MutationObserver(updateDisabled).observe(elt,
+			{attributes: true, attributeFilter: ['disabled', 'class']});
+	}
+};
+
+/**
+ * Keeps the keyboard focus in the given list whose controls are created again
+ * after a click, eg. the folders of a file dialog: if the focused control is
+ * removed, the first control that is added next gets the focus, eg. the first
+ * entry of the folder or the first entry of the next page after More.
+ */
+Editor.keepFocusInList = function(container)
+{
+	var inside = false;
+
+	mxEvent.addListener(container, 'focusin', function()
+	{
+		inside = true;
+	});
+
+	// Removing the focused control fires no focusout with a target
+	mxEvent.addListener(container, 'focusout', function(evt)
+	{
+		if (evt.relatedTarget != null && !mxUtils.isAncestorNode(
+			container, evt.relatedTarget))
+		{
+			inside = false;
+		}
+	});
+
+	if (window.MutationObserver != null)
+	{
+		new MutationObserver(function(records)
+		{
+			if (inside && (document.activeElement == null ||
+				document.activeElement == document.body))
+			{
+				for (var i = 0; i < records.length; i++)
+				{
+					for (var j = 0; j < records[i].addedNodes.length; j++)
+					{
+						var node = records[i].addedNodes[j];
+
+						if (node.nodeType == mxConstants.NODETYPE_ELEMENT &&
+							mxUtils.isAncestorNode(container, node))
+						{
+							var stops = (node.tabIndex >= 0 && node.getAttribute('tabindex') != null) ?
+								[node] : Dialog.getTabStops(node);
+
+							if (stops.length > 0)
+							{
+								stops[0].focus();
+
+								return;
+							}
+						}
+					}
+				}
+			}
+		}).observe(container, {childList: true, subtree: true});
+	}
+};
+
+/**
+ * Shows the keyboard focus of the given element, eg. the label of a page tab,
+ * as a ring on the given container (class geFocusRing), eg. the tab. This is
+ * for containers with other controls, which cannot be controls themselves as
+ * screen readers do not announce controls inside of controls.
+ */
+Editor.addFocusRing = function(elt, container)
+{
+	elt.classList.add('geFocusLabel');
+
+	mxEvent.addListener(elt, 'focus', function()
+	{
+		var visible = true;
+
+		try
+		{
+			visible = elt.matches(':focus-visible');
+		}
+		catch (e)
+		{
+			// ignores unsupported :focus-visible
+		}
+
+		container.classList.toggle('geFocusRing', visible);
+	});
+
+	mxEvent.addListener(elt, 'blur', function()
+	{
+		container.classList.remove('geFocusRing');
+	});
+};
+
+/**
+ * Clicks the given element for the given keystroke, with Shift like a click
+ * with Shift, eg. to show only one tag.
+ */
+Editor.clickWithKeyboard = function(elt, evt)
+{
+	elt.dispatchEvent(new MouseEvent('click', {bubbles: true,
+		cancelable: true, shiftKey: mxEvent.isShiftDown(evt)}));
+};
+
+/**
+ * Makes the controls in the rows of the given container, eg. the layers with
+ * their buttons, one tab stop for the keyboard: the arrow keys move between
+ * the rows and the controls of a row, Home and End to the first and last row,
+ * Enter and Space click the control (see clickWithKeyboard) and Shift+arrow
+ * keys are left to the other controls (see EditorUi.isArrowKeyEvent). The
+ * optional function handles other keystrokes for a control and returns true
+ * if it handled them. Lists that are created again call begin, addRow for each
+ * row in the order of the rows and end, which keeps the focus and the tab stop
+ * on the same control of the same row, eg. after a click changed the model.
+ * If directional is true, Shift+arrow keys also move the focus to each control
+ * like to the controls around the grid, eg. for the colors of the color dialog
+ * (see EditorUi.getDirectionalStops), and the tab stop follows the focus.
+ */
+Editor.createKeyboardGrid = function(container, keyFn, directional)
+{
+	var rows = [];
+	var entry = null;
+	var position = null;
+	var focused = null;
+
+	function getPosition(elt)
+	{
+		for (var i = 0; i < rows.length; i++)
+		{
+			var j = mxUtils.indexOf(rows[i].controls, elt);
+
+			if (j >= 0)
+			{
+				return {row: i, key: rows[i].key, column: j};
+			}
+		}
+
+		return null;
+	};
+
+	function getControl(pos)
+	{
+		var row = null;
+
+		for (var i = 0; i < rows.length && row == null; i++)
+		{
+			if (rows[i].key === pos.key)
+			{
+				row = rows[i];
+			}
+		}
+
+		// Next row if the row was removed
+		if (row == null && pos.row != null && rows.length > 0)
+		{
+			row = rows[Math.min(pos.row, rows.length - 1)];
+		}
+
+		return (row != null && row.controls.length > 0) ?
+			row.controls[Math.min(pos.column, row.controls.length - 1)] : null;
+	};
+
+	function setEntry(elt)
+	{
+		if (entry != null && entry != elt)
+		{
+			if (entry.nodeName == 'INPUT' || directional)
+			{
+				entry.setAttribute('tabindex', '-1');
+			}
+			else
+			{
+				entry.removeAttribute('tabindex');
+			}
+		}
+
+		entry = elt;
+
+		if (elt != null)
+		{
+			elt.setAttribute('tabindex', '0');
+			position = getPosition(elt);
+		}
+	};
+
+	if (directional)
+	{
+		mxEvent.addListener(container, 'focusin', function(evt)
+		{
+			var source = mxEvent.getSource(evt);
+
+			if (source != entry && getPosition(source) != null)
+			{
+				setEntry(source);
+			}
+		});
+	}
+
+	mxEvent.addListener(container, 'keydown', function(evt)
+	{
+		var source = mxEvent.getSource(evt);
+		var pos = getPosition(source);
+
+		if (pos != null && !source.isContentEditable && !mxEvent.isAltDown(evt) &&
+			!mxEvent.isControlDown(evt) && !mxEvent.isMetaDown(evt))
+		{
+			var next = null;
+
+			if (keyFn != null && keyFn(evt, source, pos.key, pos.column))
+			{
+				mxEvent.consume(evt);
+			}
+			else if (!mxEvent.isShiftDown(evt) && evt.keyCode >= 35 && evt.keyCode <= 40)
+			{
+				var row = (evt.keyCode == 36 /* Home */) ? 0 : ((evt.keyCode == 35 /* End */) ?
+					rows.length - 1 : pos.row + ((evt.keyCode == 38 /* Up */) ? -1 :
+					((evt.keyCode == 40 /* Down */) ? 1 : 0)));
+				var column = pos.column + ((evt.keyCode == 37 /* Left */) ? -1 :
+					((evt.keyCode == 39 /* Right */) ? 1 : 0));
+
+				if (row >= 0 && row < rows.length && column >= 0 &&
+					column < rows[row].controls.length)
+				{
+					next = rows[row].controls[column];
+				}
+				else if (row >= 0 && row < rows.length && column == pos.column)
+				{
+					next = rows[row].controls[rows[row].controls.length - 1];
+				}
+
+				if (next != null)
+				{
+					setEntry(next);
+					next.focus();
+					mxEvent.consume(evt);
+				}
+			}
+			// Space in a checkbox is native
+			else if (evt.keyCode == 13 /* Enter */ || (evt.keyCode == 32 /* Space */ &&
+				source.nodeName != 'INPUT'))
+			{
+				Editor.clickWithKeyboard(source, evt);
+				mxEvent.consume(evt);
+			}
+		}
+	});
+
+	return {
+		begin: function()
+		{
+			focused = getPosition(document.activeElement);
+			rows = [];
+		},
+		addRow: function(key, controls)
+		{
+			for (var i = 0; i < controls.length; i++)
+			{
+				// Directional controls can get the focus without being a tab stop
+				if (controls[i].nodeName == 'INPUT' || (directional &&
+					!controls[i].hasAttribute('tabindex')))
+				{
+					controls[i].setAttribute('tabindex', '-1');
+				}
+
+				if (directional)
+				{
+					controls[i].classList.add('geDirectionalStop');
+				}
+			}
+
+			rows.push({key: key, controls: controls});
+		},
+		end: function(key, column)
+		{
+			var elt = (position != null) ? getControl(position) : null;
+
+			if (elt == null && rows.length > 0)
+			{
+				elt = getControl({key: key, column: column || 0}) || rows[0].controls[0];
+			}
+
+			setEntry(elt);
+
+			if (focused != null)
+			{
+				var next = getControl(focused);
+
+				if (next != null)
+				{
+					setEntry(next);
+					next.focus();
+				}
+			}
+
+			focused = null;
+		}
+	};
+};
+
+/**
  * Selects the given part of the input element.
  */
 Editor.selectFilename = function(input)
@@ -880,46 +1774,81 @@ Editor.selectSubstring = function(input, startPos, endPos)
 /**
  * 
  */
-Editor.toUnit = function(value, unit)
+Editor.toUnit = function(pixels, unit)
 {
 	if (unit == mxConstants.INCHES)
 	{
-		return Math.round(value * 100 / mxConstants.PIXELS_PER_INCH) / 100;
+		return Math.round(pixels * 1000 / mxConstants.PIXELS_PER_INCH) / 1000;
 	}
 	else if (unit == mxConstants.MILLIMETERS)
 	{
-		return  Math.round(value * 100 / mxConstants.PIXELS_PER_MM) / 100;
+		return  Math.round(pixels * 1000 / mxConstants.PIXELS_PER_MM) / 1000;
 	}
 	else if (unit == mxConstants.METERS)
 	{
-		return  Math.round(value * 1000 / (mxConstants.PIXELS_PER_MM * 1000)) / 1000;
+		return  Math.round(pixels * 100000 / (mxConstants.PIXELS_PER_MM * 1000)) / 100000;
+	}
+	else if (unit == mxConstants.CENTIMETERS)
+	{
+		return  Math.round(pixels * 10000 / (mxConstants.PIXELS_PER_MM * 10)) / 10000;
 	}
 	else
 	{
-		return Math.round(value);
+		return Math.round(pixels * 10) / 10;
 	}
 };
 
 /**
- * 
+ * Converts the given value in the given unit to pixels. If unrounded is
+ * true then the result is not rounded to 0.1px (eg. for grid sizes, which
+ * must be exact multiples of the unit to snap to whole units).
  */
-Editor.fromUnit = function(value, unit)
+Editor.fromUnit = function(value, unit, unrounded)
 {
 	if (unit == mxConstants.INCHES)
 	{
-		return Math.round(value * mxConstants.PIXELS_PER_INCH);
+		value = value * mxConstants.PIXELS_PER_INCH;
 	}
 	else if (unit == mxConstants.MILLIMETERS)
 	{
-		return Math.round(value * mxConstants.PIXELS_PER_MM);
+		value = value * mxConstants.PIXELS_PER_MM;
 	}
 	else if (unit == mxConstants.METERS)
 	{
-		return Math.round(value * mxConstants.PIXELS_PER_MM * 1000);
+		value = value * mxConstants.PIXELS_PER_MM * 1000;
+	}
+	else if (unit == mxConstants.CENTIMETERS)
+	{
+		value = value * mxConstants.PIXELS_PER_MM * 10;
+	}
+
+	// Rounds to 0.1px so unit round-trips are stable and values
+	// entered in one unit convert back exactly (eg. 1/8in = 12.5px)
+	return (unrounded) ? value : Math.round(value * 10) / 10;
+};
+
+/**
+ * Returns the cursor-key nudge step in model pixels for the given unit. This makes
+ * arrow-key moves correspond to a sensible increment of the document unit instead of
+ * a fixed pixel. Points (the default) return 1 so point-based diagrams are unchanged.
+ */
+Editor.getCursorMoveStep = function(unit)
+{
+	if (unit == mxConstants.MILLIMETERS || unit == mxConstants.CENTIMETERS)
+	{
+		return 0.1 * mxConstants.PIXELS_PER_MM;
+	}
+	else if (unit == mxConstants.INCHES)
+	{
+		return 0.01 * mxConstants.PIXELS_PER_INCH;
+	}
+	else if (unit == mxConstants.METERS)
+	{
+		return 0.0001 * mxConstants.PIXELS_PER_MM * 1000;
 	}
 	else
 	{
-		return Math.round(value);
+		return 1;
 	}
 };
 
@@ -1041,7 +1970,7 @@ Editor.prototype.editAsNew = function(xml, title, lightbox, pageId)
 	
 	if (pageId != null)
 	{
-		p += ((p.length > 0) ? '&' : '?') + 'page-id=' + pageId;
+		p += ((p.length > 0) ? '&' : '?') + 'page-id=' + encodeURIComponent(pageId);
 	}
 	
 	if (!navigator.standalone &&
@@ -1087,16 +2016,6 @@ Editor.prototype.createGraph = function(themes, model)
 {
 	var graph = new Graph(null, model, null, null, themes);
 	graph.transparentBackground = false;
-	
-	// Disables CSS transforms in Safari in chromeless mode
-	var graphIsCssTransformsSupported = graph.isCssTransformsSupported;
-	var self = this;
-
-	graph.isCssTransformsSupported = function()
-	{
-		return graphIsCssTransformsSupported.apply(this, arguments) &&
-			(!self.chromeless || !mxClient.IS_SF);
-	};
 
 	// Opens all links in a new window while editing
 	if (!this.chromeless)
@@ -1117,7 +2036,7 @@ Editor.prototype.resetGraph = function()
 {
 	this.graph.gridEnabled = this.graph.defaultGridEnabled && (!this.isChromelessView() || urlParams['grid'] == '1');
 	this.graph.graphHandler.guidesEnabled = true;
-	this.graph.setTooltips(true);
+	this.graph.setTooltips(window.urlParams == null || urlParams['tooltips'] != '0');
 	this.graph.setConnectable(this.graph.defaultConnectable);
 	this.graph.connectionArrowsEnabled = this.graph.defaultConnectionArrowsEnabled;
 	this.graph.foldingEnabled = this.graph.defaultFoldingEnabled;
@@ -1128,9 +2047,8 @@ Editor.prototype.resetGraph = function()
 	this.graph.background = null;
 	this.graph.pageScale = mxGraph.prototype.pageScale;
 	this.graph.pageFormat = mxGraph.prototype.pageFormat;
-	this.graph.currentScale = 1;
-	this.graph.currentTranslate.x = 0;
-	this.graph.currentTranslate.y = 0;
+	this.graph.setMeasureScale(null);
+	this.graph.setBackgroundGradient(null);
 	this.updateGraphComponents();
 	this.graph.view.setScale(1);
 };
@@ -1168,9 +2086,10 @@ Editor.prototype.readGraphState = function(node)
 
 	this.graph.gridEnabled = (urlParams['grid'] != null ? urlParams['grid'] != '0' : grid != '0') &&
 		(!this.isChromelessView() || urlParams['grid'] == '1');
-	this.graph.gridSize = parseFloat(node.getAttribute('gridSize')) || mxGraph.prototype.gridSize;
+	this.graph.gridSize = Graph.parseGridSize(node.getAttribute('gridSize'));
 	this.graph.graphHandler.guidesEnabled = node.getAttribute('guides') != '0';
-	this.graph.setTooltips(node.getAttribute('tooltips') != '0');
+	this.graph.setTooltips(node.getAttribute('tooltips') != '0' &&
+		(window.urlParams == null || urlParams['tooltips'] != '0'));
 	var connect = node.getAttribute('connect');
 
 	if (connect != null && Editor.config != null && Editor.config.defaultConnectable != null)
@@ -1258,17 +2177,14 @@ Editor.prototype.readGraphState = function(node)
 		this.graph.pageFormat = new mxRectangle(0, 0, pw, ph);
 	}
 
+	this.graph.setMeasureScale(node.getAttribute('measureScale'));
+
 	// Loads the persistent state settings
-	var bg = node.getAttribute('background');
-	
-	if (bg != null && bg.length > 0)
-	{
-		this.graph.background = bg;
-	}
-	else
-	{
-		this.graph.background = null;
-	}
+	this.graph.background = Graph.parseBackground(node.getAttribute('background'));
+
+	// Validated gradient of the page background
+	this.graph.setBackgroundGradient(node.getAttribute('backgroundGradient'),
+		node.getAttribute('backgroundGradientDirection'));
 };
 
 /**
@@ -1371,9 +2287,31 @@ Editor.prototype.getGraphXml = function(ignoreSelection)
 	node.setAttribute('pageWidth', this.graph.pageFormat.width);
 	node.setAttribute('pageHeight', this.graph.pageFormat.height);
 
+	// Only written if it is not the default so that other files are unchanged
+	var measureScale = Graph.parseMeasureScale(this.graph.measureScale);
+
+	if (measureScale != 1)
+	{
+		node.setAttribute('measureScale', measureScale);
+	}
+
 	if (this.graph.background != null)
 	{
 		node.setAttribute('background', this.graph.background);
+	}
+
+	// Gradient of the page background (see Graph.backgroundGradient)
+	var gradient = Graph.parseBackgroundGradient(this.graph.backgroundGradient,
+		this.graph.backgroundGradientDirection);
+
+	if (gradient.color != null)
+	{
+		node.setAttribute('backgroundGradient', gradient.color);
+
+		if (gradient.direction != null)
+		{
+			node.setAttribute('backgroundGradientDirection', gradient.direction);
+		}
 	}
 	
 	return node;
@@ -1553,6 +2491,7 @@ OpenFile.prototype.cancel = function(cancel)
 function Dialog(editorUi, elt, w, h, modal, closable, onClose, noScroll, transparent, minSize, ignoreBgClick)
 {
 	this.editorUi = editorUi;
+	this.returnFocus = this.getReturnFocus();
 
 	if (this.bg == null)
 	{
@@ -1569,28 +2508,91 @@ function Dialog(editorUi, elt, w, h, modal, closable, onClose, noScroll, transpa
 	var div = editorUi.createDiv(transparent? 'geTransDialog' : 'geDialog');
 	div.style.width = (w + 48) + 'px';
 
+	// The time of the last click or key in the dialog: a change of its height
+	// that follows it keeps the top of the frame (Dialog.setFrameHeight)
+	var input = function()
+	{
+		div.frameInputTime = Date.now();
+	};
+
+	div.addEventListener('click', input, true);
+	div.addEventListener('keydown', input, true);
+
 	if (h != null)
 	{
 		div.style.height = (h + 48) + 'px';
 	}
 
-	if (urlParams['embedInline'] == '1' && !Editor.inlineFullscreen &&
-		editorUi.embedViewport != null)
-	{
-		div.style.left = (editorUi.embedViewport.x + editorUi.embedViewport.width / 2) + 'px';
-		div.style.top = (editorUi.embedViewport.y + editorUi.embedViewport.height / 2) + 'px';
-	}
+	// The UI whose visible area holds the frame (Dialog.fitFrame), in the
+	// middle of the part of an inline embed that its host shows
+	div.frameUi = editorUi;
+	Dialog.placeFrame(div);
 
 	div.appendChild(elt);
+	div.setAttribute('role', 'dialog');
+
+	if (modal)
+	{
+		div.setAttribute('aria-modal', 'true');
+	}
+
+	// Names the dialog after its title for screen readers, or after the
+	// aria-label of its content for dialogs without a title
+	var title = elt.querySelector('h3, .geDialogTitle');
+
+	if (title != null)
+	{
+		if (title.id == '')
+		{
+			title.id = 'geDialogTitle' + Dialog.titleCount++;
+		}
+
+		div.setAttribute('aria-labelledby', title.id);
+	}
+	else if (elt.getAttribute('aria-label') != null)
+	{
+		div.setAttribute('aria-label', elt.getAttribute('aria-label'));
+		elt.removeAttribute('aria-label');
+	}
 
 	if (document.body != null)
 	{
 		document.body.appendChild(div);
+
+		// The width and height above have the 48 of padding of the style of the
+		// editor; where another style gives the frame more (the viewer's, see
+		// Dialog.getFrameInsets), its content keeps the size it asked for
+		if (!transparent)
+		{
+			var insetsX = Dialog.getFrameInsets(div, true);
+
+			if (insetsX != 48 && typeof w === 'number')
+			{
+				div.style.width = (w + insetsX) + 'px';
+			}
+
+			var insetsY = Dialog.getFrameInsets(div);
+
+			if (insetsY != 48 && h != null)
+			{
+				div.style.height = (h + insetsY) + 'px';
+			}
+		}
 	}
 
+	// Content with dialogAutoHeight keeps the height of its content while it
+	// is shown (Dialog.isAutoHeight), else the frame takes the height that
+	// it measures now
 	if (h == null)
 	{
-		div.style.height = (elt.scrollHeight + 48) + 'px';
+		if (Dialog.isAutoHeight(elt))
+		{
+			div.classList.add('geDialogAutoHeight');
+		}
+		else
+		{
+			div.style.height = Dialog.getFrameHeight(div, elt.scrollHeight) + 'px';
+		}
 	}
 	
 	if (closable)
@@ -1608,6 +2610,7 @@ function Dialog(editorUi, elt, w, h, modal, closable, onClose, noScroll, transpa
 			editorUi.hideDialog(true);
 		}));
 		
+		Editor.initKeyboardButton(closeImg);
 		div.appendChild(closeImg);
 		
 		if (!ignoreBgClick)
@@ -1631,12 +2634,856 @@ function Dialog(editorUi, elt, w, h, modal, closable, onClose, noScroll, transpa
 	this.onDialogClose = onClose;
 	this.container = div;
 
+	if (modal)
+	{
+		this.installFocusTrap();
+	}
+
 	if (minSize != null)
 	{
 		this.addResizeHandler(minSize);
 	}
-	
+
+	this.installFrameFit();
 	editorUi.editor.fireEvent(new mxEventObject('showDialog'));
+};
+
+/**
+ * Keeps the frame of the dialog in the visible area (Dialog.fitFrame) while
+ * it is shown: now, when its size changes (whoever changes it, eg. a
+ * section that opens or a theme that measures its content), when the window
+ * is resized, when an on-screen keyboard opens, closes or moves (the events
+ * resize and scroll of the visual viewport), when the page scrolls (in its
+ * place: frames are placed from the top of the document, see
+ * Dialog.setFrameRoom) and when the host of an inline embed shows another
+ * part of the editor (embedViewportChanged) or the whole window
+ * (inlineFullscreenChanged), where the frame goes to the middle of that part
+ * again. Dialog.close removes the listeners.
+ */
+Dialog.prototype.installFrameFit = function()
+{
+	var div = this.container;
+	var doc = document.documentElement;
+	var area = null;
+	var areaScale = 1;
+
+	// The scale of the page (window.visualViewport, 1 without it)
+	var getScale = function()
+	{
+		var vv = window.visualViewport;
+
+		return (vv != null && isFinite(vv.scale) && vv.scale > 0) ? vv.scale : 1;
+	};
+
+	// Takes the area of the frame, the scale whose visual viewport it is (1
+	// where it is the window of a zoom, Dialog.getViewport) and the size of
+	// the layout, which the frame keeps during a zoom with two fingers while
+	// that size stays (Dialog.setFrameRoom). Where the size of the layout
+	// changed during the zoom, the frame takes the area that it had, moved
+	// into the new layout (Dialog.getMovedFrameArea: the cut of a keyboard
+	// stays). That is always the area that it took before the first change
+	// of the size (div.frameStartArea in a layout of the size
+	// div.frameStartLayout), not the area of the last change, whose cut is
+	// smaller where it left only the least room of a frame (Claude's review
+	// of #1670: a turn to 844 by 390 and back with a keyboard of 330 left a
+	// cut of 190 in the window of 844, so the frame went under the keyboard)
+	var takeArea = function()
+	{
+		var moved = Dialog.getMovedFrameArea(div);
+
+		if (moved == null)
+		{
+			div.frameStartArea = null;
+			div.frameStartLayout = null;
+		}
+		else if (div.frameStartArea == null)
+		{
+			div.frameStartArea = div.frameArea;
+			div.frameStartLayout = div.frameLayout;
+		}
+
+		area = moved || Dialog.getViewport(div.frameUi);
+		areaScale = (Dialog.isZoomed()) ? 1 : getScale();
+		div.frameArea = area;
+		div.frameLayout = new mxRectangle(0, 0, doc.clientWidth, doc.clientHeight);
+	};
+
+	takeArea();
+
+	// A change of the window or of the part of an inline embed centers the
+	// frame again: a frame that kept its top (Dialog.setFrameHeight) goes back
+	var fit = function()
+	{
+		takeArea();
+
+		if (div.frameResizeListener != null)
+		{
+			div.frameResizeListener();
+		}
+
+		Dialog.placeFrame(div);
+		Dialog.fitFrame(div);
+	};
+
+	this.frameFitListener = fit;
+
+	// An on-screen keyboard makes only the visual viewport smaller on phones
+	// (Dialog.getViewport), and on iOS it also moves it. A zoom with two
+	// fingers fires the same events but leaves the visible area of the frame
+	// as it is, so the frame stays where it is (Claude's review of #1621: a
+	// frame that kept its top went back to the middle, away from the pointer)
+	var vv = (window.visualViewport != null &&
+		typeof window.visualViewport.addEventListener === 'function') ?
+		window.visualViewport : null;
+	this.frameViewport = vv;
+
+	// Only a change of the area that no zoom makes is a change of the window
+	// or a keyboard that opens, closes or moves. A zoom changes the area too
+	// as it begins (a scale just past 1, where the area is still the visual
+	// viewport) and while a keyboard is open (the zoom leaves out its cut),
+	// so the frame went back to the middle and the sheets of Fusion's phones
+	// under the keyboard (Claude's review of #1631). Safari on iOS also fires
+	// resize on the window during the zoom and as it ends, as
+	// window.innerWidth and innerHeight are the size of the part that the
+	// zoom shows (Claude's review of #1635). So the area is compared only
+	// where it is not that of a zoom (Dialog.isZoomed), and near the scale 1
+	// (eg. a zoom that ends at 1.005) a change counts only where it is larger
+	// than the zoom makes it: the visual viewport is smaller by its size
+	// times 1 - 1 / scale and moves by up to as much, and in Safari on iOS
+	// the window is smaller too, so twice that and the rounding of pixels
+	// (Codex on #1635: a keyboard that opened there was left out), for the
+	// scale now and the one that the area was taken at (Codex and Claude's
+	// review of #1643: an area of 1.005 differed by 2 to 4 at the scale 1, so
+	// a frame that kept its top went back to the middle). Where a zoom ends
+	// at 1 with no other change, the frame takes the area of the scale 1 and
+	// is fit in it in its place. During a zoom, a layout whose size changed
+	// (a window that is resized or turns) is a change of the window: the
+	// frame takes its area in the new layout and goes back to the middle
+	// (Claude's review of #1650: only a change of the size of the frame fit
+	// it during the zoom, so a frame that kept its size stayed laid out for
+	// the window before the turn and was cut until the zoom ended, and Codex
+	// on #1650: a frame that grew after the turn kept the room of that window
+	// as it turned back, as its area and layout were still those of before).
+	// What else changed during the zoom is fit at the scale 1 again.
+	this.frameViewportListener = function()
+	{
+		if (!Dialog.isZoomed())
+		{
+			// The area that a change of the size of the layout during a zoom
+			// moves (takeArea) is that of before the zoom that ended
+			div.frameStartArea = null;
+			div.frameStartLayout = null;
+			var vp = Dialog.getViewport(div.frameUi);
+			var s = getScale();
+			var f = 2 * (Math.abs(1 - 1 / s) + Math.abs(1 - 1 / areaScale));
+			var dw = 0.5 + f * area.width;
+			var dh = 0.5 + f * area.height;
+
+			if (Math.abs(vp.x - area.x) >= dw || Math.abs(vp.y - area.y) >= dh ||
+				Math.abs(vp.width - area.width) >= dw || Math.abs(vp.height - area.height) >= dh)
+			{
+				fit();
+			}
+			else if (Math.abs(s - 1) < 1e-4 && Math.abs(areaScale - 1) >= 1e-4)
+			{
+				takeArea();
+				Dialog.fitFrame(div);
+			}
+			else if (Dialog.getPageScroll() != div.frameScroll)
+			{
+				// The page scrolled since the last fit, eg. during a zoom that
+				// ended in the area of before (WebKit on iOS moves the layout as
+				// the zoom pans, Claude's review of #1681: the sheet stayed off
+				// by the scroll until the page scrolled again)
+				Dialog.fitFrame(div);
+			}
+		}
+		else if (!Dialog.isFrameLayout(div))
+		{
+			fit();
+		}
+	};
+
+	mxEvent.addListener(window, 'resize', this.frameViewportListener);
+
+	if (vv != null)
+	{
+		vv.addEventListener('resize', this.frameViewportListener);
+		vv.addEventListener('scroll', this.frameViewportListener);
+	}
+
+	// A scroll of the page moves the frames, which are placed from the top of
+	// the document, but not the visible area in the window, and fires no event
+	// of the visual viewport where its place in the window stays (eg. Safari on
+	// iOS that scrolls the page to show a field after an on-screen keyboard
+	// opened), so the frame is fit in the area again in its place (Claude's
+	// review of #1634: a sheet of Fusion's phones went up by the scroll),
+	// except during a zoom with two fingers, where the frame stays as it is.
+	// The scroll is compared with the one of the last fit (div.frameScroll,
+	// see Dialog.setFrameRoom), whatever fit it (Claude's review of #1681:
+	// compared with the last scroll that this listener saw, a fit of a
+	// keyboard in a page that Safari on iOS had scrolled by 300 stayed where
+	// EditorUi scrolled the page back to its top before this listener)
+	this.frameScrollListener = function()
+	{
+		if (!Dialog.isZoomed() && Dialog.getPageScroll() != div.frameScroll)
+		{
+			Dialog.fitFrame(div);
+		}
+	};
+
+	mxEvent.addListener(window, 'scroll', this.frameScrollListener);
+
+	if (typeof this.editorUi.addListener === 'function')
+	{
+		this.editorUi.addListener('embedViewportChanged', this.frameFitListener);
+		this.editorUi.addListener('inlineFullscreenChanged', this.frameFitListener);
+	}
+
+	if (typeof window.ResizeObserver === 'function')
+	{
+		this.frameObserver = new ResizeObserver(function()
+		{
+			Dialog.fitFrame(div);
+		});
+
+		this.frameObserver.observe(div);
+	}
+
+	Dialog.fitFrame(div);
+};
+
+/**
+ * Counter for the IDs of dialog titles without an ID.
+ */
+Dialog.titleCount = 0;
+
+/**
+ * Returns whether a zoom with two fingers shows a part of the page
+ * (window.visualViewport at a scale that is more than 1 % away from 1). The
+ * visible area of the dialogs is then the window at the size of the layout
+ * (Dialog.getViewport), and a frame keeps the area that it had before the
+ * zoom (Dialog.setFrameRoom).
+ */
+Dialog.isZoomed = function()
+{
+	var vv = window.visualViewport;
+
+	return vv != null && Math.abs(vv.scale - 1) >= 0.01;
+};
+
+/**
+ * Returns the scroll of the page: the top of the layout in the document, in
+ * which the frames of the dialogs are placed (.geDialog is absolute in the
+ * body), from the visual viewport where it has one (its place in the page
+ * less its place in the window, visualViewport.pageTop - offsetTop), as
+ * window.pageYOffset is the place of the visual viewport in the page in
+ * WebKit, with the pan of an on-screen keyboard (Claude's review of #1681:
+ * the pan counted twice, and a sheet of Fusion's phones went down by it),
+ * else window.pageYOffset.
+ */
+Dialog.getPageScroll = function()
+{
+	var vv = window.visualViewport;
+	var y = (vv != null) ? vv.pageTop - vv.offsetTop : NaN;
+
+	return (typeof y === 'number' && isFinite(y)) ? y : (window.pageYOffset || 0);
+};
+
+/**
+ * Returns the visible area for the dialogs of the given UI in the
+ * coordinates of the window: the window, less what an on-screen keyboard
+ * covers (the visual viewport: Chrome on Android from 108 and Safari on iOS
+ * make only that smaller and leave the window as it is; not the part that a
+ * zoom with two fingers shows, where the dialog stays as it is laid out:
+ * the window is the size of the layout then, as Safari on iOS has the size
+ * of that part in window.innerWidth and innerHeight, Claude's review of
+ * #1631), and in an inline embed that is not fullscreen (embedInline=1) the
+ * part of the frame of the editor that its host shows
+ * (EditorUi.embedViewport, the message viewport, see etc/notionExtension),
+ * as far as it is in that area.
+ */
+Dialog.getViewport = function(editorUi)
+{
+	var vv = window.visualViewport;
+	var zoom = Dialog.isZoomed();
+	var doc = document.documentElement;
+	var w = (zoom && doc.clientWidth > 0) ? doc.clientWidth : window.innerWidth || doc.clientWidth;
+	var h = (zoom && doc.clientHeight > 0) ? doc.clientHeight : window.innerHeight || doc.clientHeight;
+	var result = new mxRectangle(0, 0, w, h);
+
+	// Keeps the part of the area in the given bounds, unless nothing is left
+	var cut = function(x, y, width, height)
+	{
+		var x0 = Math.max(result.x, x);
+		var y0 = Math.max(result.y, y);
+		var x1 = Math.min(result.x + result.width, x + width);
+		var y1 = Math.min(result.y + result.height, y + height);
+
+		if (x1 - x0 >= 1 && y1 - y0 >= 1)
+		{
+			result = new mxRectangle(x0, y0, x1 - x0, y1 - y0);
+		}
+	};
+
+	if (vv != null && !zoom)
+	{
+		cut(vv.offsetLeft, vv.offsetTop, vv.width, vv.height);
+	}
+
+	var vp = (editorUi != null) ? editorUi.embedViewport : null;
+
+	if (vp != null && urlParams['embedInline'] == '1' && !Editor.inlineFullscreen)
+	{
+		// The viewport is in the coordinates of the document of the frame
+		cut(parseFloat(vp.x) - (window.pageXOffset || 0),
+			parseFloat(vp.y) - (window.pageYOffset || 0),
+			parseFloat(vp.width), parseFloat(vp.height));
+	}
+
+	return result;
+};
+
+/**
+ * Puts the given frame of a dialog (.geDialog) in the middle of the part of
+ * an inline embed that its host shows (EditorUi.embedViewport of the UI of
+ * the frame, div.frameUi). Other frames are in the middle of the window
+ * (CSS), also a frame of an inline embed that went fullscreen.
+ */
+Dialog.placeFrame = function(div)
+{
+	var ui = div.frameUi;
+	var x = null;
+	var y = null;
+
+	if (ui != null && ui.embedViewport != null && urlParams['embedInline'] == '1' &&
+		!Editor.inlineFullscreen)
+	{
+		x = parseFloat(ui.embedViewport.x) + parseFloat(ui.embedViewport.width) / 2;
+		y = parseFloat(ui.embedViewport.y) + parseFloat(ui.embedViewport.height) / 2;
+	}
+
+	if (x != null && y != null && isFinite(x) && isFinite(y))
+	{
+		div.style.left = x + 'px';
+		div.style.top = y + 'px';
+		div.framePlaced = true;
+	}
+	else if (div.framePlaced)
+	{
+		div.style.left = '';
+		div.style.top = '';
+		div.framePlaced = false;
+	}
+};
+
+/**
+ * The least room of the frame of a dialog (Dialog.setFrameRoom). In a
+ * smaller visible area (eg. where the host of an inline embed shows only a
+ * little of its frame, Codex on #1611: there the padding of the frame alone
+ * was higher than its room) the frame is as large as in an area of this
+ * size, so that its content has room, and it is shown smaller
+ * (Dialog.fitFrame). Frames without a transform (eg. the sheets of phones),
+ * which are never shown smaller, have the area as their room.
+ */
+Dialog.minFrameRoom = 200;
+
+/**
+ * Returns whether the layout (document.documentElement.clientWidth and
+ * clientHeight) has the size that it had where the given frame of a dialog
+ * (.geDialog) took its area (div.frameLayout, see
+ * Dialog.prototype.installFrameFit), or the frame has no such size.
+ */
+Dialog.isFrameLayout = function(div)
+{
+	var doc = document.documentElement;
+	var layout = div.frameLayout;
+
+	return layout == null || (layout.width == doc.clientWidth && layout.height == doc.clientHeight);
+};
+
+/**
+ * Returns the area of the given frame of a dialog (.geDialog) during a zoom
+ * with two fingers (Dialog.isZoomed) in a layout whose size changed since
+ * the frame took its area (div.frameArea in a layout of the size
+ * div.frameLayout, see Dialog.prototype.installFrameFit), eg. a window that
+ * is resized or turns, or null where the page is not zoomed, the layout
+ * has that size or the frame has no area. The area is moved from the one
+ * that the frame took before the first such change during the zoom
+ * (div.frameStartArea in a layout of the size div.frameStartLayout, where
+ * the frame has it), so a turn and a turn back give the area of before
+ * (Claude's review of #1670), as it was along each side of the layout that
+ * has its size of then again (Codex on #1700 and on #1721). The area of
+ * the zoom is the whole layout (Dialog.getViewport), so the area keeps the
+ * distance to each edge of the layout that it had (eg. the cut of an
+ * on-screen keyboard at the bottom, Codex on #1650: the area of the zoom
+ * put the sheets of Fusion's phones under the keyboard), as far as it
+ * leaves the least room of a frame (Dialog.minFrameRoom, or the whole
+ * layout where that is smaller).
+ */
+Dialog.getMovedFrameArea = function(div)
+{
+	var doc = document.documentElement;
+	var start = div.frameStartArea != null && div.frameStartLayout != null;
+	var area = (start) ? div.frameStartArea : div.frameArea;
+	var layout = (start) ? div.frameStartLayout : div.frameLayout;
+
+	if (area == null || layout == null || !Dialog.isZoomed() || Dialog.isFrameLayout(div) ||
+		!(doc.clientWidth > 0) || !(doc.clientHeight > 0))
+	{
+		return null;
+	}
+
+	// The start and the size of the area in the given size of the layout, with
+	// its distance to the start and to the end of the size before (smaller in
+	// the same ratio where they leave less than the least room). Where the
+	// layout has the size along it that the area was taken in (eg. a turn and
+	// a turn back, or the height of a window that only gets narrower), the
+	// area is as it was along it, also where it is lower than the least room
+	// of a frame (Codex on #1700: the 100 above a keyboard in a window of 844
+	// by 390 became 200, so the frame went under the keyboard; Codex on #1721:
+	// the same for the height of a turn back to 843 by 390, as only a layout
+	// of the same width and height kept the area)
+	var move = function(start, size, before, now)
+	{
+		if (before == now)
+		{
+			return {start: start, size: size};
+		}
+
+		var a = Math.max(0, start);
+		var b = Math.max(0, before - start - size);
+		var room = Math.min(now, Math.max(now - a - b, Dialog.minFrameRoom));
+		var f = (a + b > 0) ? (now - room) / (a + b) : 0;
+
+		return {start: a * f, size: room};
+	};
+
+	var x = move(area.x, area.width, layout.width, doc.clientWidth);
+	var y = move(area.y, area.height, layout.height, doc.clientHeight);
+
+	return new mxRectangle(x.start, y.start, x.size, y.size);
+};
+
+/**
+ * Gives the given frame of a dialog (.geDialog) the size of the visible area
+ * of its UI as its room (--dialog-room-width and --dialog-room-height, at
+ * least Dialog.minFrameRoom where it has a transform, see Dialog.fitFrame)
+ * and the place of the area in the page (--dialog-room-top, the space
+ * above it, and --dialog-room-bottom, the space below it, eg. an on-screen
+ * keyboard: frames without a transform that keep their own places, such as
+ * the sheets of phones, stay in the area with them), and takes back its
+ * move into the area and its scale. Returns the area. Where the scale of
+ * the page is not 1 (a zoom with two fingers, also one near 1) the area is
+ * the one that the frame had before (div.frameArea, the area of its dialog
+ * at its last fit, see Dialog.prototype.installFrameFit): the area of the
+ * zoom leaves out the cut of an on-screen keyboard (Dialog.getViewport), so
+ * the fit of a frame that changed its size during the zoom put it under the
+ * keyboard, also after the zoom (Codex on #1635). That is only while the
+ * layout has the size that it had then (div.frameLayout): a window that is
+ * resized or turns during the zoom has a new area (Codex and Claude's
+ * review of #1643: the frame was laid out for the window before and cut),
+ * which keeps the cut of a keyboard (Dialog.getMovedFrameArea, Codex on
+ * #1650). The space below the area is taken from the height of the layout
+ * (document.documentElement.clientHeight), in which the frames are placed,
+ * as Safari on iOS has the size of the part that a zoom shows in
+ * window.innerHeight (Claude's review of #1631). The frames are placed from
+ * the top of the document (.geDialog is absolute in the body), so both
+ * spaces are in its coordinates: with a scroll of the page
+ * (Dialog.getPageScroll; Safari on iOS scrolls the page to show a field, and
+ * a web app on the home screen keeps that scroll, see EditorUi) the space
+ * above is larger and the one below smaller by it, also less than 0, as the
+ * frames went up by the scroll (Claude's review of #1634: a bottom sheet with
+ * its title above the window, a full-screen sheet with its bar cut). The
+ * frame keeps the scroll of its last fit (div.frameScroll), so a scroll of
+ * the page that it did not see is fit again (Dialog.prototype.installFrameFit).
+ */
+Dialog.setFrameRoom = function(div)
+{
+	var vv = window.visualViewport;
+	var doc = document.documentElement;
+	var vp = (div.frameArea != null && vv != null && isFinite(vv.scale) &&
+		Math.abs(vv.scale - 1) >= 1e-4) ? ((Dialog.isFrameLayout(div)) ?
+		div.frameArea.clone() : Dialog.getMovedFrameArea(div)) : null;
+	vp = (vp != null) ? vp : Dialog.getViewport(div.frameUi);
+	var h = (doc.clientHeight > 0) ? doc.clientHeight : window.innerHeight;
+
+	// Frames without a transform (eg. the sheets of phones) are never shown
+	// smaller, so their room is the area as it is (Codex on #1631: a sheet
+	// had the room of 200 in the 100 above a keyboard and its buttons under it)
+	var style = mxUtils.getCurrentStyle(div);
+	var min = (style != null && style.transform == 'none') ? 0 : Dialog.minFrameRoom;
+	var sy = Dialog.getPageScroll();
+	div.frameScroll = sy;
+	div.style.setProperty('--dialog-room-width', Math.max(vp.width, min) + 'px');
+	div.style.setProperty('--dialog-room-height', Math.max(vp.height, min) + 'px');
+	div.style.setProperty('--dialog-room-top', (Math.max(0, vp.y) + sy) + 'px');
+	div.style.setProperty('--dialog-room-bottom', (Math.max(0, h - vp.y - vp.height) - sy) + 'px');
+
+	if (div.style.translate)
+	{
+		div.style.translate = '';
+	}
+
+	if (div.style.scale)
+	{
+		div.style.scale = '';
+	}
+
+	return vp;
+};
+
+/**
+ * Keeps the given frame of a dialog (.geDialog) in the visible area of its
+ * UI (Dialog.getViewport of div.frameUi), so no dialog is ever cut (the
+ * driver, 25 November 2026: "abgeschnittene dialoge: sollen verkleinert
+ * angezeigt werden so dass sie nicht abgeschnitten sind, ggf scrollbar
+ * anzeigen"). The frame is at most as large as the area less its margin on
+ * every side: the area is its room (--dialog-room-width and
+ * --dialog-room-height), the theme gives the margin (--dialog-margin, see
+ * .geDialog in grapheditor.css), and its content scrolls where the frame is
+ * cut, with the footer of CustomDialog and of the templates in view. A frame
+ * that is elsewhere (an anchor in the middle of an older part of an inline
+ * embed, a top that stayed in place, see Dialog.setFrameHeight) is moved
+ * inside the area with the margin (CSS translate, which adds to the
+ * centering transform, so the place of the frame and its centering stay as
+ * they are). A frame that is larger than the area less its margin even at
+ * its smallest (its padding, or the least room of Dialog.minFrameRoom in a
+ * smaller area) is shown smaller (CSS scale). Frames without a transform
+ * (eg. the sheets of phones) keep their own places and sizes, which their
+ * CSS can keep in the area (--dialog-room-top and --dialog-room-bottom, see
+ * Dialog.setFrameRoom), but a frame that reaches below the area (eg. a
+ * sheet at the bottom of the window where an on-screen keyboard covers it,
+ * Claude's review of #1621) is moved up to end at its bottom, as far as its
+ * top stays in the area (CSS translate).
+ */
+Dialog.fitFrame = function(div)
+{
+	if (div == null || div.parentNode == null)
+	{
+		return;
+	}
+
+	var vp = Dialog.setFrameRoom(div);
+	var style = mxUtils.getCurrentStyle(div);
+
+	if (style != null && style.transform != null && style.transform != 'none')
+	{
+		var margin = Math.max(0, parseFloat(style.getPropertyValue('--dialog-margin')) || 0);
+		var rect = div.getBoundingClientRect();
+
+		// The size without the scale of an animation that runs (around the middle)
+		var w = div.offsetWidth;
+		var h = div.offsetHeight;
+		var left = rect.left + (rect.width - w) / 2;
+		var top = rect.top + (rect.height - h) / 2;
+
+		// The scale that makes the frame as large as the area less its margin,
+		// at most the one that a frame that kept its top is shown at
+		// (Dialog.setFrameHeight) until it is centered again
+		var s = (typeof div.style.scale === 'string') ? Math.floor(1000 * Math.min(1,
+			Math.max(1, vp.width - 2 * margin) / Math.max(1, w),
+			Math.max(1, vp.height - 2 * margin) / Math.max(1, h))) / 1000 : 1;
+		s = (div.frameScale > 0 && div.frameScale < s) ? div.frameScale : s;
+
+		if (s < 1)
+		{
+			// The scale is around the middle of the frame without its transform,
+			// so the frame moves by the offset of the transform (translate(-50%,
+			// -50%), the default) times the change of the scale
+			var m = /^matrix(3d)?\(([^)]*)\)$/.exec(style.transform);
+			var v = (m != null) ? m[2].split(',') : [];
+			var i = (v.length == 16) ? 12 : 4;
+			var ox = (v.length > i + 1) ? parseFloat(v[i]) : -w / 2;
+			var oy = (v.length > i + 1) ? parseFloat(v[i + 1]) : -h / 2;
+			left += (1 - s) * (w / 2 - ((isFinite(ox)) ? ox : -w / 2));
+			top += (1 - s) * (h / 2 - ((isFinite(oy)) ? oy : -h / 2));
+			div.style.scale = String(s);
+		}
+
+		// Moves the start and the end of the given range inside the given one
+		var shift = function(start, size, min, max)
+		{
+			return (start < min || size > max - min) ? min - start :
+				((start + size > max) ? max - start - size : 0);
+		};
+
+		var dx = Math.round(shift(left, s * w, vp.x + margin, vp.x + vp.width - margin));
+		var dy = Math.round(shift(top, s * h, vp.y + margin, vp.y + vp.height - margin));
+
+		if (dx != 0 || dy != 0)
+		{
+			div.style.translate = dx + 'px ' + dy + 'px';
+		}
+	}
+	else if (style != null)
+	{
+		// The top of the frame in the window without its animation (eg. a
+		// sheet that slides in with translate) and without a scroll of the page
+		var parent = div.offsetParent;
+		var origin = (parent != null && parent != document.body) ? parent.getBoundingClientRect() : null;
+		var y = (origin != null) ? origin.top + parent.clientTop + div.offsetTop :
+			div.offsetTop - Dialog.getPageScroll();
+		var lift = Math.min(0, Math.max(vp.y - y, vp.y + vp.height - y - div.offsetHeight));
+
+		if (lift != 0)
+		{
+			div.style.translate = '0px ' + lift + 'px';
+		}
+	}
+};
+
+/**
+ * Returns the height of the given frame of a dialog (.geDialog) for the
+ * given height of its content: the content and the padding of the frame
+ * above and below it (48). Dialogs that fit their height to their content
+ * after a change use this.
+ */
+Dialog.getFrameHeight = function(div, height)
+{
+	return height + Dialog.getFrameInsets(div);
+};
+
+/**
+ * Returns the padding and border of the given frame of a dialog (.geDialog)
+ * above and below its content, or left and right of it if horizontal is true:
+ * the 48 of the style of the editor (24 of padding on each side, see
+ * grapheditor.css), more where another style applies to the frame, eg. the
+ * style of the viewer (GraphViewer.getCss: 30 of padding and a border of 1,
+ * 62) in a page that has the viewer and the style of the editor (the lightbox
+ * of a viewer, as in Confluence), where a frame with 48 cut 14 of its
+ * content, or high contrast (high-contrast.css: a border of 1, 50). 48 for
+ * a frame that is not in the page yet or not a .geDialog. Themes that size
+ * their frames from 48 themselves override this (SimpleDialogs.js).
+ */
+Dialog.getFrameInsets = function(div, horizontal)
+{
+	var insets = 48;
+
+	try
+	{
+		if (div != null && div.parentNode != null && div.classList.contains('geDialog'))
+		{
+			var style = window.getComputedStyle(div);
+
+			if (style.boxSizing == 'border-box')
+			{
+				var value = (horizontal) ?
+					parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) +
+					parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth) :
+					parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) +
+					parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
+
+				if (isFinite(value))
+				{
+					insets = value;
+				}
+			}
+		}
+	}
+	catch (e)
+	{
+		// The 48 of the style of the editor
+	}
+
+	return insets;
+};
+
+/**
+ * Returns true if the frame of the given content of a dialog that is shown
+ * without a height has the height of its content as long as it is shown
+ * (elt.dialogAutoHeight; the class geDialogAutoHeight of the frame, see
+ * grapheditor.css): no height of its own, at most its room in the visible
+ * area less its margin (max-height of .geDialog), where its content scrolls.
+ * A height that is measured once is cut where the content gets higher after
+ * that, eg. by a scrollbar that shows in it later or a text that gets a line
+ * more (the driver, 1 December 2026: a sideways scrollbar took 10 of the
+ * height of the access to a file of Google Drive in Simple, which cut the
+ * row of its links). For short content that does not change after a click
+ * (a frame that grows keeps its middle, not its top, see
+ * Dialog.setFrameHeight).
+ */
+Dialog.isAutoHeight = function(elt)
+{
+	return elt != null && elt.dialogAutoHeight == true;
+};
+
+/**
+ * Milliseconds after a click or key in a dialog in which a change of its
+ * height keeps the top of its frame (Dialog.setFrameHeight).
+ */
+Dialog.frameInputDelay = 1000;
+
+/**
+ * Gives the given frame of a shown dialog (.geDialog) the given height. After
+ * a click or key in the dialog it keeps its top edge where it was (top, the
+ * top of the frame before the change, for callers that clear the height to
+ * measure the content first): the frame grows and shrinks at its bottom, so
+ * the control that changed the content (eg. a section that opens) stays
+ * under the pointer instead of moving with the center of the frame (the
+ * driver, 19 November 2026: no button may move away under the pointer).
+ * Where the visible area (Dialog.getViewport: the window, or the part of an
+ * inline embed that its host shows) has no room below the top for the given
+ * height, the frame ends at the bottom of the room that max-height leaves
+ * it, its margin above the bottom of the area, and its content scrolls, as
+ * it does where max-height cuts a frame; the frame stays in the area in any
+ * case (Dialog.fitFrame). A frame that is shown smaller (an area below
+ * Dialog.minFrameRoom) keeps its scale: it gets as much height as fits
+ * below its top at that scale (Codex on #1621: cut to the visible height
+ * without the scale, a frame of 184 in an area of 120 went from 0.56 to
+ * 0.93 of its size, wider, and its controls away from the pointer), its top
+ * stays where it was seen at that scale, and it is shown at no larger scale
+ * until it is centered again (div.frameScale, see Dialog.fitFrame), also
+ * where it gets lower and would fit without it (Codex on #1634: a frame of
+ * 184 at 0.565 in an area of 120 was shown at 1 when it got 100 high, 264 to
+ * 468 wide, and a frame at 0.728 that got higher went down by 49, its top
+ * set for the frame without its scale). Other changes
+ * (eg. content that loads while the dialog opens) center the frame as
+ * before. Frames without a transform (eg. sheets of phones) only get the
+ * height, and a change of the size of the window or of the part of an
+ * inline embed centers the frame again
+ * with the given height. With center the frame is centered again also after
+ * a click or key: the exceptions of the driver for the Print dialog (22
+ * November 2026) and the Page Setup dialog (25 November 2026), which center
+ * again when their section of more options opens or closes (their content
+ * has the class geDialogCenterAdvanced, see addAdvancedSection and the
+ * More options of the forms of Fusion); every other dialog keeps its top,
+ * the Export dialog included.
+ */
+Dialog.setFrameHeight = function(div, height, top, center)
+{
+	top = (top != null) ? top : div.getBoundingClientRect().top;
+
+	// The scale of a frame that is shown smaller (Dialog.fitFrame), which
+	// Dialog.setFrameRoom takes back: the frame keeps it below its top
+	var scale = parseFloat(div.style.scale);
+	scale = (scale > 0 && scale < 1) ? scale : 1;
+
+	// The visible area of the frame (Dialog.fitFrame), without its move into
+	// it: the top that stays is where the frame was seen
+	var vp = Dialog.setFrameRoom(div);
+	var style = mxUtils.getCurrentStyle(div);
+	var keepTop = !center && div.frameInputTime != null &&
+		Date.now() - div.frameInputTime < Dialog.frameInputDelay;
+
+	// The frame is centered again, at the scale that fits it
+	if (!keepTop)
+	{
+		if (div.frameResizeListener != null)
+		{
+			div.frameResizeListener();
+		}
+
+		div.frameScale = null;
+	}
+
+	div.style.height = height + 'px';
+
+	if (keepTop && div.parentNode != null && style != null && style.transform != null && style.transform != 'none')
+	{
+		// The room of the frame in the visible area (max-height) and its margin
+		// (also in an area below the least room, Dialog.setFrameRoom)
+		div.style.height = '100000px';
+		var room = div.getBoundingClientRect().height;
+		var margin = Math.max(0, (Math.max(vp.height, Dialog.minFrameRoom) - room) / 2);
+		var bottom = vp.y + vp.height - margin;
+
+		// Centered frames always have at least half of the room below their
+		// top, at the scale that the frame is shown at
+		var h = Math.max(Math.min(height, (bottom - top) / scale), Math.min(height, room / 2));
+		top = Math.max(vp.y + margin, Math.min(top, bottom - scale * h));
+		div.style.height = h + 'px';
+
+		// The top is that of the frame at its scale, which it keeps until it
+		// is centered again (Dialog.fitFrame, also a frame that gets lower and
+		// would fit without it, Codex on #1634: it was shown larger and wider)
+		// and which moves its top around its middle (Codex on #1634: the top
+		// was set for the frame without its scale, so the frame went down)
+		if (scale < 1)
+		{
+			div.frameScale = scale;
+			div.style.scale = String(scale);
+		}
+
+		var rect = div.getBoundingClientRect();
+		var current = parseFloat(style.top);
+		var moved = !isNaN(current) && Math.abs(top - rect.top) >= 0.5;
+
+		// A change of the window or of the visible area centers the frame
+		// again (Dialog.prototype.installFrameFit, which leaves out the resize
+		// of the window that Safari on iOS fires for a zoom with two fingers,
+		// Claude's review of #1635)
+		if ((moved || h < height || div.frameScale != null) && div.frameResizeListener == null)
+		{
+			var value = div.style.top;
+
+			div.frameResizeListener = function()
+			{
+				div.frameResizeListener = null;
+				div.frameScale = null;
+				div.style.top = value;
+
+				// The frame gets the height of its content back unless it was
+				// resized since (Dialog.prototype.addResizeHandler)
+				if (div.frameHeight != null && div.style.height == div.frameCutHeight)
+				{
+					div.style.height = div.frameHeight;
+				}
+			};
+		}
+
+		div.frameHeight = height + 'px';
+		div.frameCutHeight = h + 'px';
+
+		if (moved)
+		{
+			div.style.top = (current + top - rect.top) + 'px';
+		}
+	}
+
+	Dialog.fitFrame(div);
+};
+
+/**
+ * Returns the focused control if the focus goes back to it when the dialog
+ * closes. This is a control outside of the diagram that was focused with the
+ * keyboard, eg. a button in the format panel or in another dialog. Text
+ * fields are ignored as they also match :focus-visible after a click.
+ */
+Dialog.prototype.getReturnFocus = function()
+{
+	var elt = document.activeElement;
+	var result = null;
+
+	try
+	{
+		if (elt != null && elt != document.body && !this.editorUi.isTextInputElement(elt) &&
+			!mxUtils.isAncestorNode(this.editorUi.editor.graph.container, elt) &&
+			elt.matches(':focus-visible'))
+		{
+			result = elt;
+		}
+	}
+	catch (e)
+	{
+		// ignores unsupported :focus-visible
+	}
+
+	// The item of a menu that was activated with the keyboard was removed, so
+	// the focus returns to the control of the menu, eg. the tab of a page
+	// (not the diagram, which gets it anyway)
+	var focus = (typeof mxPopupMenu !== 'undefined') ? mxPopupMenu.activationFocus : null;
+
+	if (result == null && focus != null && (elt == null || elt == document.body) &&
+		typeof this.editorUi.isHelperEnabled === 'function' &&
+		this.editorUi.isHelperEnabled('focusReturn') && focus != document.body &&
+		!this.editorUi.isTextInputElement(focus) &&
+		!mxUtils.isAncestorNode(this.editorUi.editor.graph.container, focus))
+	{
+		result = focus;
+	}
+
+	return result;
 };
 
 /**
@@ -1684,6 +3531,7 @@ Dialog.prototype.getPosition = function(left, top)
 Dialog.prototype.addResizeHandler = function(minSize)
 {
 	var resize = document.createElement('img');
+	resize.setAttribute('alt', '');
 	resize.setAttribute('src', mxWindow.prototype.resizeImage);
 	resize.style.cursor = 'nwse-resize';
 	resize.style.position = 'absolute';
@@ -1963,6 +3811,165 @@ function installMxWindowEdgeResizeHandles(wnd)
 }
 
 /**
+ * Keeps the focus in the dialog when Tab is pressed. Tab on the last control
+ * focuses the first control, Shift+Tab on the first control focuses the last
+ * control and Tab outside of the dialog (eg. in the diagram behind the dialog)
+ * moves the focus into the dialog.
+ */
+Dialog.prototype.installFocusTrap = function()
+{
+	var isTab = function(evt)
+	{
+		return evt.keyCode == 9 /* Tab */ && !mxEvent.isControlDown(evt) &&
+			!mxEvent.isAltDown(evt) && !mxEvent.isMetaDown(evt);
+	};
+
+	// Radio buttons in a group are a single tab stop
+	var isSameTabStop = function(a, b)
+	{
+		return a == b || (a != null && b != null && a.type == 'radio' &&
+			b.type == 'radio' && a.name != '' && a.name == b.name &&
+			a.form == b.form);
+	};
+
+	// Bubbling so that controls in the dialog can handle Tab
+	mxEvent.addListener(this.container, 'keydown', mxUtils.bind(this, function(evt)
+	{
+		if (isTab(evt) && !mxEvent.isConsumed(evt) && !evt.defaultPrevented)
+		{
+			var stops = this.getTabStops();
+			var shift = mxEvent.isShiftDown(evt);
+
+			if (stops.length == 0 || isSameTabStop(document.activeElement,
+				stops[(shift) ? 0 : stops.length - 1]))
+			{
+				this.focusTabStop(stops, !shift);
+				mxEvent.consume(evt);
+			}
+		}
+	}));
+
+	var isOutside = mxUtils.bind(this, function(elt)
+	{
+		return elt != null && elt != document.body &&
+			!mxUtils.isAncestorNode(this.container, elt);
+	});
+
+	// Capturing so that the diagram and the search box behind the
+	// dialog do not handle Tab
+	this.focusTrapHandler = mxUtils.bind(this, function(evt)
+	{
+		if (isTab(evt) && this.editorUi.dialog == this)
+		{
+			var first = !mxEvent.isShiftDown(evt);
+
+			if (isOutside(document.activeElement))
+			{
+				this.focusTabStop(this.getTabStops(), first);
+				mxEvent.consume(evt);
+			}
+			else if (document.activeElement == document.body)
+			{
+				// Tab continues after the last click, so checks where it went
+				window.setTimeout(mxUtils.bind(this, function()
+				{
+					if (this.editorUi.dialog == this &&
+						isOutside(document.activeElement))
+					{
+						this.focusTabStop(this.getTabStops(), first);
+					}
+				}), 0);
+			}
+		}
+	});
+
+	document.addEventListener('keydown', this.focusTrapHandler, true);
+};
+
+/**
+ * Returns the controls in the dialog that can be focused with Tab in
+ * document order.
+ */
+Dialog.prototype.getTabStops = function()
+{
+	return Dialog.getTabStops(this.container);
+};
+
+/**
+ * Returns the controls in the given container that can be focused with Tab
+ * in document order.
+ */
+Dialog.getTabStops = function(container)
+{
+	var elts = container.querySelectorAll('a[href], button, input, ' +
+		'select, textarea, iframe, summary, [tabindex], [contenteditable]');
+	var stops = [];
+
+	for (var i = 0; i < elts.length; i++)
+	{
+		var elt = elts[i];
+
+		// Disabled buttons, eg. Undo in the toolbar, are skipped like disabled fields
+		if (elt.tabIndex >= 0 && !elt.disabled && elt.type != 'hidden' &&
+			!elt.hasAttribute('disabled') && !elt.classList.contains('mxDisabled') &&
+			(elt.parentNode == null || !elt.parentNode.isContentEditable) &&
+			elt.getClientRects().length > 0 &&
+			mxUtils.getCurrentStyle(elt).visibility != 'hidden')
+		{
+			stops.push(elt);
+		}
+	}
+
+	return stops;
+};
+
+/**
+ * Checks the given radio button if the given field is clicked or changed and
+ * removes the checked attribute of the optional other radio button. Not on
+ * focus, which comes back to the focused field if the window gets the focus
+ * again, eg. after a click into another app in Firefox, and changed the option
+ * although the field was not used (Kym, 2026-10-22). Returns the function that
+ * checks the radio button for values that are set by the dialog. This is here
+ * as the print dialog of the viewer uses it (see PrintDialog.create).
+ */
+Dialog.checkRadioOnInput = function(field, radio, other)
+{
+	var check = function()
+	{
+		if (other != null)
+		{
+			other.removeAttribute('checked');
+		}
+
+		radio.setAttribute('checked', 'checked');
+		radio.checked = true;
+	};
+
+	mxEvent.addGestureListeners(field, check);
+	mxEvent.addListener(field, 'input', check);
+
+	return check;
+};
+
+/**
+ * Focuses the first or last of the given tab stops.
+ */
+Dialog.prototype.focusTabStop = function(stops, first)
+{
+	if (stops.length > 0)
+	{
+		var elt = stops[(first) ? 0 : stops.length - 1];
+		elt.focus();
+
+		// Selects the text like Tab does
+		if (elt.nodeName == 'INPUT')
+		{
+			elt.select();
+		}
+	}
+};
+
+/**
  * Removes the dialog from the DOM.
  */
 Dialog.prototype.close = function(cancel, isEsc)
@@ -1976,7 +3983,13 @@ Dialog.prototype.close = function(cancel, isEsc)
 		
 		this.onDialogClose = null;
 	}
-	
+
+	if (this.focusTrapHandler != null)
+	{
+		document.removeEventListener('keydown', this.focusTrapHandler, true);
+		this.focusTrapHandler = null;
+	}
+
 	if (this.dialogImg != null && this.dialogImg.parentNode != null)
 	{
 		this.dialogImg.parentNode.removeChild(this.dialogImg);
@@ -1995,6 +4008,46 @@ Dialog.prototype.close = function(cancel, isEsc)
 	else
 	{
 		mxEvent.removeListener(window, 'resize', this.resizeListener);
+	}
+
+	// A frame that kept its top is centered again at the next change of the
+	// window (Dialog.setFrameHeight), which a closed dialog no longer needs,
+	// nor the area that it keeps during a zoom (installFrameFit)
+	this.container.frameResizeListener = null;
+	this.container.frameScale = null;
+	this.container.frameArea = null;
+	this.container.frameLayout = null;
+	this.container.frameStartArea = null;
+	this.container.frameStartLayout = null;
+
+	// The frame no longer stays in the visible area (installFrameFit)
+	if (this.frameFitListener != null)
+	{
+		mxEvent.removeListener(window, 'resize', this.frameViewportListener);
+		mxEvent.removeListener(window, 'scroll', this.frameScrollListener);
+
+		if (this.frameViewport != null)
+		{
+			this.frameViewport.removeEventListener('resize', this.frameViewportListener);
+			this.frameViewport.removeEventListener('scroll', this.frameViewportListener);
+			this.frameViewport = null;
+		}
+
+		this.frameViewportListener = null;
+		this.frameScrollListener = null;
+
+		if (typeof this.editorUi.removeListener === 'function')
+		{
+			this.editorUi.removeListener(this.frameFitListener);
+		}
+
+		this.frameFitListener = null;
+	}
+
+	if (this.frameObserver != null)
+	{
+		this.frameObserver.disconnect();
+		this.frameObserver = null;
 	}
 
 	if (this.container.parentNode != null)
@@ -2283,10 +4336,11 @@ PrintDialog.prototype.create = function(editorUi)
 		var x0 = 0;
 		var y0 = 0;
 
-		// Applies print scale
+		// Applies print scale without rounding so the printed page grid
+		// stays aligned with the page breaks on the canvas
 		pf = mxRectangle.fromRectangle(pf);
-		pf.width = Math.ceil(pf.width * printScale);
-		pf.height = Math.ceil(pf.height * printScale);
+		pf.width = pf.width * printScale;
+		pf.height = pf.height * printScale;
 		scale *= printScale;
 		
 		// Starts at first visible page
@@ -2357,7 +4411,14 @@ PrintDialog.prototype.create = function(editorUi)
 };
 
 /**
- * Constructs a new print dialog.
+ * Maximum time in milliseconds to wait for the resources of the print
+ * preview to load before printing. Default is 10000.
+ */
+PrintDialog.printTimeout = 10000;
+
+/**
+ * Prints the given preview after its document, fonts and images have
+ * finished loading (see <PrintDialog.waitForResources>).
  */
 PrintDialog.printPreview = function(preview)
 {
@@ -2365,21 +4426,127 @@ PrintDialog.printPreview = function(preview)
 	{
 		if (preview.wnd != null)
 		{
+			var wnd = preview.wnd;
+
 			var printFn = function()
 			{
-				preview.wnd.focus();
-				preview.wnd.print();
-				preview.wnd.close();
+				wnd.focus();
+				wnd.print();
+				wnd.close();
 			};
-			
-			// Workaround for rendering SVG output and
-			// make window available for printing
-			window.setTimeout(printFn, 500);
+
+			PrintDialog.waitForResources(wnd, printFn, PrintDialog.printTimeout);
 		}
 	}
 	catch (e)
 	{
 		// ignores possible Access Denied
+	}
+};
+
+/**
+ * Invokes the given function when the document in the given window and its
+ * stylesheets, images and fonts have finished loading, or after the given
+ * timeout in milliseconds, whichever comes first. The images are awaited
+ * explicitly as in the export pipeline (see export.js) because a document
+ * created via document.write reports a complete ready state before its
+ * images have loaded, and fonts are only fetched once they are used, so
+ * document.fonts.ready is awaited after the stylesheets have loaded and
+ * the font faces are known.
+ */
+PrintDialog.waitForResources = function(wnd, fn, timeout)
+{
+	var done = false;
+	var timer = null;
+	var pending = 1;
+	var cache = {};
+
+	var finish = function()
+	{
+		if (!done)
+		{
+			done = true;
+			window.clearTimeout(timer);
+			fn();
+		}
+	};
+
+	var decrement = function()
+	{
+		if (--pending == 0)
+		{
+			finish();
+		}
+	};
+
+	// Loads the given URL into a new image to wait for the
+	// resource, which is served from the cache when loaded
+	var waitForImage = function(src)
+	{
+		if (src != null && src.length > 0 && cache[src] == null)
+		{
+			pending++;
+			cache[src] = new Image();
+			cache[src].onload = decrement;
+			cache[src].onerror = decrement;
+			cache[src].src = src;
+		}
+	};
+
+	var waitForImagesAndFonts = function()
+	{
+		try
+		{
+			var doc = wnd.document;
+			var imgs = doc.getElementsByTagName('img');
+
+			for (var i = 0; i < imgs.length; i++)
+			{
+				if (!imgs[i].complete)
+				{
+					waitForImage(imgs[i].getAttribute('src'));
+				}
+			}
+
+			var svgImgs = doc.getElementsByTagName('image');
+
+			for (var i = 0; i < svgImgs.length; i++)
+			{
+				waitForImage(svgImgs[i].getAttribute('href') ||
+					svgImgs[i].getAttribute('xlink:href'));
+			}
+
+			if (doc.fonts != null && doc.fonts.ready != null)
+			{
+				pending++;
+				doc.fonts.ready.then(decrement, decrement);
+			}
+		}
+		catch (e)
+		{
+			// ignores errors and prints when the
+			// remaining resources have loaded
+		}
+
+		decrement();
+	};
+
+	try
+	{
+		timer = window.setTimeout(finish, timeout);
+
+		if (wnd.document.readyState == 'complete')
+		{
+			waitForImagesAndFonts();
+		}
+		else
+		{
+			mxEvent.addListener(wnd, 'load', waitForImagesAndFonts);
+		}
+	}
+	catch (e)
+	{
+		finish();
 	}
 };
 
@@ -2400,7 +4567,8 @@ PrintDialog.createPrintPreview = function(graph, scale, pf, border, x0, y0, auto
 		bg = '#ffffff';
 	}
 	
-	preview.backgroundColor = bg;
+	// Adds the gradient of the page background (see Graph.getPrintBackground)
+	preview.backgroundColor = graph.getPrintBackground(bg);
 
 	// Excludes hints from being printed as text labels
 	var isTextLabel = preview.isTextLabel;
@@ -2410,12 +4578,27 @@ PrintDialog.createPrintPreview = function(graph, scale, pf, border, x0, y0, auto
 		return !node.className == 'geHint' && isTextLabel.apply(this, arguments);
 	};
 
-	// Makes relative links absolute
+	// Makes relative links absolute, except if the base URL is a file: URL
+	// (see Graph.isFileBaseUrl), where the links are kept as they are and
+	// checked instead, as no base URL is prepended that neuters a scheme
 	var getLinkForCellState = preview.getLinkForCellState;
 
 	preview.getLinkForCellState = function(state)
 	{
-		return graph.getAbsoluteUrl(getLinkForCellState.apply(this, arguments));
+		var link = getLinkForCellState.apply(this, arguments);
+
+		return (graph.isFileBaseUrl()) ? Graph.sanitizeLink(link) :
+			graph.getAbsoluteUrl(link);
+	};
+
+	// The browser resolves the links in the output against the document, which
+	// adds the install path to relative links in printouts saved as PDF
+	var addGraphFragment = preview.addGraphFragment;
+
+	preview.addGraphFragment = function(dx, dy, scale, pageNumber, div, clip)
+	{
+		addGraphFragment.apply(this, arguments);
+		this.graph.updateFileBaseLinks(div, true);
 	};
 
 	return preview;
@@ -2453,7 +4636,6 @@ var PageSetupDialog = function(editorUi)
 
 	var hd = document.createElement('h3');
 	mxUtils.write(hd, mxResources.get('pageSetup'));
-	hd.style.cssText = 'width:100%;text-align:center;margin-top:0px;margin-bottom:10px';
 	div.appendChild(hd);
 
 	// Paper size section
@@ -2461,7 +4643,7 @@ var PageSetupDialog = function(editorUi)
 	paperSection.className = 'geDialogSection';
 
 	var paperRow = document.createElement('div');
-	paperRow.className = 'geDialogFormRow';
+	paperRow.className = 'geDialogFormRow geDialogFormRowTop';
 
 	var paperLabel = document.createElement('span');
 	paperLabel.className = 'geDialogFormLabel';
@@ -2494,15 +4676,33 @@ var PageSetupDialog = function(editorUi)
 	var gridSizeInput = document.createElement('input');
 	gridSizeInput.setAttribute('type', 'number');
 	gridSizeInput.setAttribute('min', '0');
+	gridSizeInput.setAttribute('step', 'any');
 	gridSizeInput.style.width = '60px';
 	gridSizeInput.style.flex = '0 0 auto';
-	gridSizeInput.value = graph.getGridSize();
+	// Grid size is shown in the current unit (as in the format panel)
+	var gridUnit = graph.view.unit;
+	gridSizeInput.value = Editor.toUnit(graph.getGridSize(), gridUnit);
+	var initialGridSizeValue = gridSizeInput.value;
 	gridRow.appendChild(styleContent(gridSizeInput));
+
+	var gridUnitText = (gridUnit == mxConstants.MILLIMETERS) ? 'mm' :
+		((gridUnit == mxConstants.INCHES) ? '"' :
+		((gridUnit == mxConstants.METERS) ? 'm' :
+		((gridUnit == mxConstants.CENTIMETERS) ? 'cm' : null)));
+
+	if (gridUnitText != null)
+	{
+		var gridUnitLabel = document.createElement('span');
+		gridUnitLabel.style.marginLeft = '4px';
+		mxUtils.write(gridUnitLabel, gridUnitText);
+		gridRow.appendChild(gridUnitLabel);
+	}
 
 	mxEvent.addListener(gridSizeInput, 'change', function()
 	{
-		var value = parseInt(gridSizeInput.value);
-		gridSizeInput.value = Math.max(1, (isNaN(value)) ? graph.getGridSize() : value);
+		var value = parseFloat(gridSizeInput.value);
+		gridSizeInput.value = Math.max(Editor.toUnit(1, gridUnit), (isNaN(value)) ?
+			Editor.toUnit(graph.getGridSize(), gridUnit) : value);
 	});
 
 	gridSection.appendChild(gridRow);
@@ -2520,64 +4720,19 @@ var PageSetupDialog = function(editorUi)
 	mxUtils.write(bgLabel, mxResources.get('background') + ':');
 	bgRow.appendChild(styleLabel(bgLabel));
 
-	var bgContent = document.createElement('div');
-	bgContent.style.display = 'flex';
-	bgContent.style.alignItems = 'center';
-	bgContent.style.gap = '8px';
-	bgContent.style.flex = '1';
-	bgContent.style.minWidth = '0';
-	styleContent(bgContent);
-
-	var imgPreview = document.createElement('div');
-	imgPreview.style.display = 'inline-block';
-	imgPreview.style.verticalAlign = 'middle';
-	imgPreview.style.backgroundPosition = 'center center';
-	imgPreview.style.backgroundRepeat = 'no-repeat';
-	imgPreview.style.backgroundSize = 'contain';
-	imgPreview.style.border = '1px solid lightGray';
-	imgPreview.style.borderRadius = '4px';
-	imgPreview.style.height = '32px';
-	imgPreview.style.width = '64px';
-	imgPreview.style.cursor = 'pointer';
-	imgPreview.style.padding = '4px';
-	imgPreview.style.flexShrink = '0';
-
 	var newBackgroundImage = graph.backgroundImage;
 	var newBackgroundColor = graph.background;
-	var newShadowVisible = graph.shadowVisible;
+	var newBackgroundGradient = {color: graph.backgroundGradient,
+		direction: graph.backgroundGradientDirection};
 
-	function updateBackgroundImage()
+	var changeImageLink = document.createElement('button');
+	changeImageLink.className = 'geBtn';
+	changeImageLink.style.margin = '0px';
+	mxUtils.write(changeImageLink, mxResources.get('change') + '...');
+
+	mxEvent.addListener(changeImageLink, 'click', function(evt)
 	{
-		var img = newBackgroundImage;
-
-		if (img != null && img.originalSrc != null)
-		{
-			img = editorUi.createImageForPageLink(img.originalSrc, null);
-		}
-
-		if (img != null && img.src != null)
-		{
-			imgPreview.style.backgroundImage = 'url(' + img.src + ')';
-			imgPreview.style.display = 'inline-block';
-		}
-		else
-		{
-			imgPreview.style.backgroundImage = '';
-			imgPreview.style.display = 'none';
-		}
-
-		imgPreview.style.backgroundColor = '';
-
-		if (newBackgroundColor != null && newBackgroundColor != mxConstants.NONE)
-		{
-			imgPreview.style.backgroundColor = newBackgroundColor;
-			imgPreview.style.display = 'inline-block';
-		}
-	};
-
-	var changeImage = function(evt)
-	{
-		editorUi.showBackgroundImageDialog(function(image, failed, color, shadowVisible)
+		editorUi.showBackgroundImageDialog(function(image, failed, color, gradient)
 		{
 			if (!failed)
 			{
@@ -2587,36 +4742,29 @@ var PageSetupDialog = function(editorUi)
 				}
 
 				newBackgroundImage = image;
-				newShadowVisible = shadowVisible;
 			}
 
 			newBackgroundColor = color;
-			updateBackgroundImage();
-		}, newBackgroundImage, newBackgroundColor, true);
+
+			if (gradient != null)
+			{
+				newBackgroundGradient = gradient;
+			}
+		}, newBackgroundImage, newBackgroundColor, true, newBackgroundGradient);
 
 		mxEvent.consume(evt);
-	};
+	});
 
-	mxEvent.addListener(imgPreview, 'click', changeImage);
-
-	var changeImageLink = document.createElement('button');
-	changeImageLink.className = 'geBtn';
-	changeImageLink.style.margin = '0px';
-	mxUtils.write(changeImageLink, mxResources.get('change') + '...');
-	mxEvent.addListener(changeImageLink, 'click', changeImage);
-
-	updateBackgroundImage();
-	bgContent.appendChild(imgPreview);
-	bgContent.appendChild(changeImageLink);
-	bgRow.appendChild(bgContent);
-
+	bgRow.appendChild(styleContent(changeImageLink));
 	bgSection.appendChild(bgRow);
 	div.appendChild(bgSection);
 
-	// Adaptive colors section
-	var adaptiveSection = document.createElement('div');
-	adaptiveSection.className = 'geDialogSection';
+	// Less common options live in a collapsed Advanced section. Each option
+	// keeps its own geDialogSection card: the helper's content div is the
+	// first card, the other cards are appended to the collapsible wrapper.
+	var advanced = editorUi.addAdvancedSection(div);
 
+	// Adaptive colors section
 	var adaptiveRow = document.createElement('div');
 	adaptiveRow.className = 'geDialogFormRow';
 
@@ -2651,19 +4799,119 @@ var PageSetupDialog = function(editorUi)
 		(!editorUi.isOffline() || mxClient.IS_CHROMEAPP || EditorUi.isElectronApp))
 	{
 		var helpLink = editorUi.menus.createHelpLink(
-			'https://github.com/jgraph/drawio/discussions/4713');
+			'https://www.drawio.com/docs/manual/editor/appearance/adaptive-colours/');
 		helpLink.style.marginLeft = '8px';
 		adaptiveRow.appendChild(helpLink);
 	}
 
-	adaptiveSection.appendChild(adaptiveRow);
-	div.appendChild(adaptiveSection);
+	advanced.content.appendChild(adaptiveRow);
+
+	// Drawing scale of the measure placeholders, eg. 1 : 50 (see
+	// Graph.measureScale)
+	var scaleRow = document.createElement('div');
+	scaleRow.className = 'geDialogFormRow';
+
+	var scaleLabel = document.createElement('span');
+	scaleLabel.className = 'geDialogFormLabel';
+	mxUtils.write(scaleLabel, mxResources.get('drawingScale') + ':');
+	scaleRow.appendChild(styleLabel(scaleLabel));
+
+	var scalePrefix = document.createElement('span');
+	scalePrefix.style.flex = '0 0 auto';
+	mxUtils.write(scalePrefix, '1 :');
+	scaleRow.appendChild(styleContent(scalePrefix));
+
+	var scaleInput = document.createElement('input');
+	scaleInput.setAttribute('type', 'number');
+	scaleInput.setAttribute('min', '0');
+	scaleInput.setAttribute('step', 'any');
+	scaleInput.setAttribute('title', mxResources.get('drawingScale'));
+	scaleInput.value = Graph.parseMeasureScale(graph.measureScale);
+	scaleRow.appendChild(scaleInput);
+
+	mxEvent.addListener(scaleInput, 'change', function()
+	{
+		var value = Number(scaleInput.value);
+
+		if (scaleInput.value == '' || !isFinite(value) || value <= 0)
+		{
+			scaleInput.value = Graph.parseMeasureScale(graph.measureScale);
+		}
+	});
+
+	advanced.content.appendChild(scaleRow);
+
+	// Options of the current page (see EditorUi.addPageSetupOptions)
+	var applyPageOptions = editorUi.addPageSetupOptions(advanced.content,
+		styleLabel, styleContent);
+
+	// The rows of buttons below ({name, section, content}) for layouts that
+	// rearrange them (see controls)
+	var actionRows = [];
+
+	// Rows whose buttons set a value or open another dialog, each in its own
+	// section card: the buttons are in the column of the controls of the other
+	// rows, with the current value or a hint in the same column. The label is
+	// on the baseline of the first line of that column, which is a value or
+	// the buttons. Returns the column.
+	var addButtonRow = function(name)
+	{
+		var section = document.createElement('div');
+		section.className = 'geDialogSection';
+
+		var row = document.createElement('div');
+		row.className = 'geDialogFormRow';
+		row.style.alignItems = 'baseline';
+
+		var label = document.createElement('span');
+		label.className = 'geDialogFormLabel';
+		mxUtils.write(label, mxResources.get(name) + ':');
+		row.appendChild(styleLabel(label));
+
+		var content = document.createElement('div');
+		content.style.cssText = 'flex:1;min-width:0;display:flex;flex-direction:column;' +
+			'align-items:flex-start;gap:6px;';
+		row.appendChild(styleContent(content));
+
+		section.appendChild(row);
+		advanced.wrapper.appendChild(section);
+		actionRows.push({name: name, section: section, content: content});
+
+		return content;
+	};
+
+	// Adds a row of the given buttons to the given column of a button row
+	var addButtons = function(content, buttons)
+	{
+		var div = document.createElement('div');
+		div.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;';
+
+		for (var i = 0; i < buttons.length; i++)
+		{
+			buttons[i].className = 'geBtn';
+			buttons[i].style.margin = '0px';
+			div.appendChild(buttons[i]);
+		}
+
+		content.appendChild(div);
+	};
+
+	// Adds the given hint below the buttons of a button row
+	var addHint = function(content, hint)
+	{
+		var hintElt = document.createElement('div');
+		hintElt.className = 'geDialogHint';
+		mxUtils.write(hintElt, hint);
+		content.appendChild(hintElt);
+
+		return hintElt;
+	};
 
 	// Initial view section — lets the author pin the page's opening viewport
 	// (pan + zoom). Stored on the diagram node via ChangePageView and restored
 	// by EditorUi.fitInitialView on the fitDiagramOnLoad / fitDiagramOnPage
 	// paths. Pages live in the diagramly layer, so the section (and its apply
-	// below) are skipped when there is no current page (e.g. bare grapheditor).
+	// below) is skipped when there is no current page (e.g. bare grapheditor).
 	var pendingViewBox, viewBoxChanged;
 
 	if (editorUi.currentPage != null)
@@ -2671,32 +4919,16 @@ var PageSetupDialog = function(editorUi)
 		pendingViewBox = editorUi.currentPage.getViewBox();
 		viewBoxChanged = false;
 
-		var viewSection = document.createElement('div');
-		viewSection.className = 'geDialogSection';
+		var viewContent = addButtonRow('initialView');
 
-		var viewRow = document.createElement('div');
-		viewRow.className = 'geDialogFormRow';
-
-		var viewLabel = document.createElement('span');
-		viewLabel.className = 'geDialogFormLabel';
-		mxUtils.write(viewLabel,
-			mxResources.get('initialView', null, 'Initial view') + ':');
-		viewRow.appendChild(styleLabel(viewLabel));
-
-		var viewContent = document.createElement('div');
-		viewContent.style.flex = '1';
-		viewContent.style.minWidth = '0';
-		viewContent.style.display = 'flex';
-		viewContent.style.alignItems = 'center';
-
-		var viewStatus = document.createElement('span');
-		viewStatus.style.flex = '1 1 auto';
-		viewStatus.style.minWidth = '0';
-		viewStatus.style.overflow = 'hidden';
-		viewStatus.style.textOverflow = 'ellipsis';
-		viewStatus.style.whiteSpace = 'nowrap';
-		viewStatus.style.fontSize = '12px';
-		viewStatus.style.color = 'light-dark(#6e6e73,#a0a0a0)';
+		// The current value is regular text on the line of the label, which is
+		// as high as the buttons so that the label is where it is in the
+		// sections that start with buttons
+		var viewStatus = document.createElement('div');
+		viewStatus.style.cssText = 'display:flex;align-items:center;min-height:30px;';
+		viewStatus.style.maxWidth = '100%';
+		viewStatus.style.overflowWrap = 'anywhere';
+		viewContent.appendChild(viewStatus);
 
 		var updateViewStatus = function()
 		{
@@ -2720,143 +4952,195 @@ var PageSetupDialog = function(editorUi)
 		};
 
 		updateViewStatus();
-		viewContent.appendChild(viewStatus);
 
-		viewRow.appendChild(styleContent(viewContent));
-		viewSection.appendChild(viewRow);
-
-		// Action buttons sit on their own full-width row. geBtn is display:flex,
-		// so its text-overflow:ellipsis never renders; squeezed into the
-		// label-indented content column the long translations (German "Aktuelle
-		// übernehmen" / "Zurücksetzen") would be hard-clipped on both ends. A
-		// dedicated row gives them the full section width, and flexShrink:0 keeps
-		// each label intact (wrapping only as a last resort for longer locales).
-		var viewButtonRow = document.createElement('div');
-		viewButtonRow.className = 'geDialogFormRow';
-		viewButtonRow.style.justifyContent = 'flex-end';
-		viewButtonRow.style.flexWrap = 'wrap';
-		viewButtonRow.style.gap = '8px';
-
-		var useCurrentViewBtn = mxUtils.button(mxResources.get('useCurrent'), function()
+		// Long translations of the buttons (German "Aktuelle übernehmen" /
+		// "Zurücksetzen") wrap to the next line instead of being clipped
+		addButtons(viewContent, [mxUtils.button(mxResources.get('useCurrent'), function()
 		{
 			pendingViewBox = graph.getCurrentViewBox();
 			viewBoxChanged = true;
 			updateViewStatus();
-		});
-		useCurrentViewBtn.className = 'geBtn';
-		useCurrentViewBtn.style.margin = '0px';
-		useCurrentViewBtn.style.flexShrink = '0';
-		viewButtonRow.appendChild(useCurrentViewBtn);
-
-		var resetViewBtn = mxUtils.button(mxResources.get('reset'), function()
+		}), mxUtils.button(mxResources.get('reset'), function()
 		{
 			pendingViewBox = null;
 			viewBoxChanged = true;
 			updateViewStatus();
-		});
-		resetViewBtn.className = 'geBtn';
-		resetViewBtn.style.margin = '0px';
-		resetViewBtn.style.flexShrink = '0';
-		viewButtonRow.appendChild(resetViewBtn);
-
-		viewSection.appendChild(viewButtonRow);
-		div.appendChild(viewSection);
+		})]);
 	}
 
-	// Lightbox animation section — entry point for the page-level
-	// animation editor. The animation auto-plays when the page is
-	// viewed in chromeless / lightbox mode. AnimationDialog isn't part
-	// of the grapheditor layer, so we guard the section with a
-	// `typeof` check; in builds without the diagramly layer (rare —
-	// only the bare-bones grapheditor demo) the row is skipped.
+	// Animation section — entry point for the page-level animation editor.
+	// The animation auto-plays when the page is viewed in chromeless /
+	// lightbox mode (the hint text explains this). AnimationDialog isn't
+	// part of the grapheditor layer, so we guard the section with a `typeof`
+	// check; in builds without the diagramly layer (rare — only the
+	// bare-bones grapheditor demo) the section is skipped.
 	if (typeof AnimationDialog !== 'undefined')
 	{
-		var animationSection = document.createElement('div');
-		animationSection.className = 'geDialogSection';
+		var animationContent = addButtonRow('animation');
 
-		var animationRow = document.createElement('div');
-		animationRow.className = 'geDialogFormRow';
+		var editAnimBtn = mxUtils.button(mxResources.get('edit'), function()
+		{
+			// Close Page Setup first so the non-modal AnimationDialog
+			// isn't obscured by the modal backdrop. The user can
+			// reopen Page Setup afterwards.
+			editorUi.hideDialog();
 
-		var animationLabel = document.createElement('span');
-		animationLabel.className = 'geDialogFormLabel';
-		mxUtils.write(animationLabel,
-			mxResources.get('lightboxAnimation', null, 'Lightbox animation') + ':');
-		animationRow.appendChild(styleLabel(animationLabel));
+			// Reuse the singleton animation window (also opened via the
+			// 'animation' action) instead of stacking a new dialog. The
+			// action's handler creates it on first use and wires up
+			// window-state persistence.
+			var menus = editorUi.menus;
 
-		var animationContent = document.createElement('div');
-		animationContent.style.flex = '1';
-		animationContent.style.minWidth = '0';
-		animationContent.style.display = 'flex';
-		animationContent.style.alignItems = 'center';
-		animationContent.style.gap = '8px';
-
-		var animationHint = document.createElement('span');
-		animationHint.style.flex = '1 1 auto';
-		animationHint.style.minWidth = '0';
-		animationHint.style.fontSize = '12px';
-		animationHint.style.color = 'light-dark(#6e6e73,#a0a0a0)';
-		mxUtils.write(animationHint,
-			mxResources.get('lightboxAnimationHint', null,
-				'Plays automatically when the page is shown in lightbox mode.'));
-		animationContent.appendChild(animationHint);
-
-		var editAnimBtn = mxUtils.button(
-			mxResources.get('edit', null, 'Edit'),
-			function()
+			if (menus != null && menus.animationWindow != null)
 			{
-				// Close Page Setup first so the non-modal AnimationDialog
-				// isn't obscured by the modal backdrop. The user can
-				// reopen Page Setup afterwards.
-				editorUi.hideDialog();
+				menus.animationWindow.window.setVisible(true);
+				menus.animationWindow.window.activate();
+			}
+			else if (editorUi.actions.get('animation') != null)
+			{
+				editorUi.actions.get('animation').funct();
+			}
+		});
 
-				// Reuse the singleton animation window (also opened via the
-				// 'animation' action) instead of stacking a new dialog. The
-				// action's handler creates it on first use and wires up
-				// window-state persistence.
-				var menus = editorUi.menus;
-
-				if (menus != null && menus.animationWindow != null)
-				{
-					menus.animationWindow.window.setVisible(true);
-					menus.animationWindow.window.activate();
-				}
-				else if (editorUi.actions.get('animation') != null)
-				{
-					editorUi.actions.get('animation').funct();
-				}
-			});
-		editAnimBtn.className = 'geBtn';
 		editAnimBtn.style.minWidth = '90px';
-		animationContent.appendChild(editAnimBtn);
-
-		animationRow.appendChild(styleContent(animationContent));
-		animationSection.appendChild(animationRow);
-		div.appendChild(animationSection);
+		addButtons(animationContent, [editAnimBtn]);
+		addHint(animationContent, mxResources.get('lightboxAnimationHint', null,
+			'Plays automatically when the page is shown in lightbox mode.'));
 	}
+
+	// Style rules and data sources of the page, whose actions open their
+	// dialogs on top of this one (added by the diagramly layer). The optional
+	// other action gets a button with the given label while it is visible, and
+	// its function gets a function(text, error, busy) that shows its status
+	// below the hint of the row.
+	// Removed when the dialog is closed (see destroy)
+	var modelListeners = [];
+
+	var addPageAction = function(name, hint, otherName, otherLabel)
+	{
+		var action = editorUi.actions.get(name);
+
+		if (action != null)
+		{
+			var content = addButtonRow(name);
+
+			var editBtn = mxUtils.button(mxResources.get('edit'), function()
+			{
+				action.funct();
+			});
+
+			editBtn.style.minWidth = '90px';
+			editBtn.disabled = !action.isEnabled();
+			var buttons = [editBtn];
+			var other = (otherName != null) ? editorUi.actions.get(otherName) : null;
+
+			if (other != null)
+			{
+				var statusThread = null;
+				var statusElt = null;
+
+				// The empty status takes no space below the hint
+				var setStatus = function(text)
+				{
+					statusElt.style.marginTop = (text) ? '' : '-6px';
+					statusElt.textContent = text;
+				};
+
+				var otherBtn = mxUtils.button(otherLabel, function()
+				{
+					other.funct(function(text, error, busy)
+					{
+						window.clearTimeout(statusThread);
+						statusElt.style.color = (error) ?
+							'light-dark(var(--error-color), var(--dark-error-color))' : '';
+						setStatus(text);
+						otherBtn.disabled = busy || !other.isEnabled();
+
+						// A result without errors disappears after a while
+						if (!error && !busy)
+						{
+							statusThread = window.setTimeout(function()
+							{
+								setStatus('');
+							}, PageSetupDialog.statusDelay);
+						}
+					});
+				});
+
+				otherBtn.style.minWidth = '90px';
+				otherBtn.disabled = !other.isEnabled();
+				buttons.push(otherBtn);
+
+				// Changes of the dialogs on top of this one, such as the first
+				// data source, show or hide the button
+				var updateOther = function()
+				{
+					otherBtn.style.display = (other.isVisible()) ? '' : 'none';
+				};
+
+				graph.getModel().addListener(mxEvent.CHANGE, updateOther);
+				modelListeners.push(updateOther);
+				updateOther();
+			}
+
+			addButtons(content, buttons);
+			addHint(content, hint);
+
+			if (other != null)
+			{
+				// Screen readers announce the status
+				statusElt = document.createElement('div');
+				statusElt.className = 'geDialogHint';
+				statusElt.setAttribute('aria-live', 'polite');
+				content.appendChild(statusElt);
+				setStatus('');
+			}
+		}
+	};
+
+	addPageAction('styleRules', mxResources.get('pageStyleRulesHint', null,
+		'Changes the style of the shapes whose data matches.'));
+	addPageAction('dataSources', mxResources.get('pageDataSourcesHint', null,
+		'Fills or creates shapes with the rows of Google Sheets or CSV files.'),
+		'refreshDataSources', mxResources.get('refreshAll', null, 'Refresh All'));
 
 	// Apply function
 	var applyFn = function()
 	{
-		var gridSize = parseInt(gridSizeInput.value);
-
-		if (!isNaN(gridSize) && graph.gridSize !== gridSize)
+		// Only applies an edited value so that the rounded display value
+		// does not change the grid size of an unmodified dialog
+		if (gridSizeInput.value != initialGridSizeValue)
 		{
-			graph.setGridSize(gridSize);
+			// Unrounded conversion so that grid sizes in units snap to exact
+			// multiples of the unit (eg. 10 mm = 39.37 px instead of 39.4 px)
+			var gridSize = Editor.fromUnit(parseFloat(gridSizeInput.value), gridUnit, true);
+
+			if (!isNaN(gridSize) && graph.gridSize !== gridSize)
+			{
+				graph.setGridSize(gridSize);
+			}
 		}
 
 		var change = new ChangePageSetup(editorUi, newBackgroundColor,
 			newBackgroundImage, accessor.get());
 		change.ignoreColor = graph.background == newBackgroundColor;
 
+		// Removing the background color also removes its gradient
+		var gradient = (newBackgroundColor != null && newBackgroundColor != mxConstants.NONE) ?
+			Graph.parseBackgroundGradient(newBackgroundGradient.color,
+				newBackgroundGradient.direction) : {color: null, direction: null};
+		var gradientChanged = gradient.color != graph.backgroundGradient ||
+			gradient.direction != graph.backgroundGradientDirection;
+
+		if (gradientChanged)
+		{
+			change.gradient = gradient;
+		}
+
 		var oldSrc = (graph.backgroundImage != null) ? graph.backgroundImage.src : null;
 		var newSrc = (newBackgroundImage != null) ? newBackgroundImage.src : null;
 
 		change.ignoreImage = oldSrc === newSrc;
-
-		if (newShadowVisible != null)
-		{
-			change.shadowVisible = newShadowVisible;
-		}
 
 		var newAdaptive = adaptiveDropdown.value;
 		var currentAdaptive = (graph.adaptiveColors == null) ?
@@ -2868,11 +5152,19 @@ var PageSetupDialog = function(editorUi)
 			change.adaptiveColors = newAdaptive;
 		}
 
+		var newMeasureScale = Graph.parseMeasureScale(scaleInput.value);
+		var measureScaleChanged = newMeasureScale !=
+			Graph.parseMeasureScale(graph.measureScale);
+
+		if (measureScaleChanged)
+		{
+			change.measureScale = newMeasureScale;
+		}
+
 		if (graph.pageFormat.width != change.previousFormat.width ||
 			graph.pageFormat.height != change.previousFormat.height ||
 			!change.ignoreColor || !change.ignoreImage ||
-			change.shadowVisible != graph.shadowVisible ||
-			adaptiveChanged)
+			adaptiveChanged || measureScaleChanged || gradientChanged)
 		{
 			graph.model.execute(change);
 		}
@@ -2884,6 +5176,11 @@ var PageSetupDialog = function(editorUi)
 		{
 			graph.model.execute(new ChangePageView(editorUi,
 				editorUi.currentPage, pendingViewBox));
+		}
+
+		if (applyPageOptions != null)
+		{
+			applyPageOptions();
 		}
 	};
 
@@ -2902,9 +5199,42 @@ var PageSetupDialog = function(editorUi)
 		}
 	}
 
+	// The controls of the dialog for layouts that rearrange them (the Form
+	// template of the app, see installFormLayout)
+	this.controls = {paper: paperContent, gridSize: gridSizeInput, gridUnit: gridUnitLabel,
+		background: changeImageLink, adaptive: adaptiveDropdown, adaptiveHelp: helpLink,
+		scalePrefix: scalePrefix, scale: scaleInput, options: advanced.content, view: viewContent,
+		actions: actionRows};
+
 	var dlg = new CustomDialog(editorUi, div, applyFn, null,
-		mxResources.get('apply'));
+		mxResources.get('apply'), 'https://www.drawio.com/docs/manual/pages/page-setup/');
 	this.container = dlg.container;
+
+	// The dialog is centered again when its Advanced section opens or closes
+	// (the driver, 25 November 2026, as for Print: see Dialog.setFrameHeight);
+	// the forms of Page Setup keep this content and its class
+	this.container.classList.add('geDialogCenterAdvanced');
+
+	/**
+	 * Removes the listeners of the dialog when it is closed. A listener that
+	 * removes itself while the model fires a change makes the model skip the
+	 * next listener of that change (see mxEventSource.fireEvent).
+	 */
+	this.destroy = function()
+	{
+		for (var i = 0; i < modelListeners.length; i++)
+		{
+			graph.getModel().removeListener(modelListeners[i]);
+		}
+
+		modelListeners = [];
+	};
+
+	// Hook for the layout of the dialog in the look of the app
+	if (typeof editorUi.installFormLayout === 'function')
+	{
+		editorUi.installFormLayout(this, 'pageSetup');
+	}
 };
 
 /**
@@ -2981,7 +5311,9 @@ PageSetupDialog.addPageFormatPanel = function(div, namePostfix, pageFormat, page
 	unitSelect.style.boxSizing = 'border-box';
 	var units = [{label: mxResources.get('points'), unit: mxConstants.POINTS},
 		{label: mxResources.get('inches'), unit: mxConstants.INCHES},
-		{label: mxResources.get('millimeters'), unit: mxConstants.MILLIMETERS}];
+		{label: mxResources.get('millimeters'), unit: mxConstants.MILLIMETERS},
+		{label: mxResources.get('centimeters'), unit: mxConstants.CENTIMETERS},
+		{label: mxResources.get('meters'), unit: mxConstants.METERS}];
 
 	for (var i = 0; i < units.length; i++)
 	{
@@ -3058,7 +5390,7 @@ PageSetupDialog.addPageFormatPanel = function(div, namePostfix, pageFormat, page
 					landscapeCheckBox.removeAttribute('checked');
 					landscapeCheckBox.defaultChecked = false;
 					landscapeCheckBox.checked = false;
-					detected = true;
+					var detected = true;
 				}
 				else if (pageFormat.width == f.format.height && pageFormat.height == f.format.width)
 				{
@@ -3132,9 +5464,14 @@ PageSetupDialog.addPageFormatPanel = function(div, namePostfix, pageFormat, page
 			heightInput.value = Editor.toUnit(pageFormat.height, unitSelect.value);
 		}
 		
-		var newPageFormat = new mxRectangle(0, 0,
-			Math.floor(Editor.fromUnit(parseFloat(widthInput.value), unitSelect.value)),
-			Math.floor(Editor.fromUnit(parseFloat(heightInput.value), unitSelect.value)));
+		// Uses the exact preset size so that selecting a standard format never
+		// depends on the display precision of the current unit round-tripping
+		var newPageFormat = (f.format != null) ? new mxRectangle(0, 0,
+			(!landscapeCheckBox.checked) ? f.format.width : f.format.height,
+			(!landscapeCheckBox.checked) ? f.format.height : f.format.width) :
+			new mxRectangle(0, 0,
+				Editor.fromUnit(parseFloat(widthInput.value), unitSelect.value),
+				Editor.fromUnit(parseFloat(heightInput.value), unitSelect.value));
 		
 		// Initial select of custom should not update page format to avoid update of combo
 		if (!quiet && (newPageFormat.width != pageFormat.width ||
@@ -3186,6 +5523,8 @@ PageSetupDialog.addPageFormatPanel = function(div, namePostfix, pageFormat, page
 
 	update(null, true);
 	
+	// update applies the custom width and height, which the fields do only
+	// when they lose the focus or are clicked
 	return {set: function(value)
 	{
 		pageFormat = value;
@@ -3194,8 +5533,15 @@ PageSetupDialog.addPageFormatPanel = function(div, namePostfix, pageFormat, page
 	{
 		return pageFormat;
 	}, widthInput: widthInput,
-		heightInput: heightInput};
+		heightInput: heightInput,
+		update: update};
 };
+
+/**
+ * Milliseconds after which the result of an action in the Advanced section
+ * disappears (errors are kept).
+ */
+PageSetupDialog.statusDelay = 5000;
 
 /**
  * 
@@ -3349,9 +5695,12 @@ var FilenameDialog = function(editorUi, filename, buttonText, fn, label,
 				    	dropElt = null;
 				    }
 	
-				    if (mxUtils.indexOf(evt.dataTransfer.types, 'text/uri-list') >= 0)
+				    // Drop events created by scripts may have no dataTransfer and no data
+				    if (evt.dataTransfer != null && mxUtils.indexOf(evt.dataTransfer.types, 'text/uri-list') >= 0)
 				    {
-				    	nameInput.value = decodeURIComponent(evt.dataTransfer.getData('text/uri-list'));
+				    	// Keeps the raw text of URIs with a % that is not an escape
+				    	nameInput.value = mxUtils.safeDecodeURIComponent(
+				    		evt.dataTransfer.getData('text/uri-list'));
 				    	genericBtn.click();
 				    }
 	
@@ -3402,7 +5751,7 @@ var FilenameDialog = function(editorUi, filename, buttonText, fn, label,
 		table.appendChild(content);
 	}
 	
-	row = document.createElement('div');
+	var row = document.createElement('div');
 	row.style.gridColumn = '1 / span 2';
 	row.style.paddingTop = (hints != null) ? '6px' : '14px';
 	row.style.whiteSpace = 'nowrap';
@@ -3451,6 +5800,12 @@ var FilenameDialog = function(editorUi, filename, buttonText, fn, label,
 	container.appendChild(table);
 	
 	this.container = container;
+
+	// Hook for the layout of the prompt in the look of the app
+	if (editorUi != null && typeof editorUi.installPromptLayout === 'function')
+	{
+		editorUi.installPromptLayout(this, arguments);
+	}
 };
 
 /**
@@ -3464,6 +5819,7 @@ FilenameDialog.filenameHelpLink = null;
 FilenameDialog.createFileTypes = function(editorUi, nameInput, types)
 {
 	var typeSelect = document.createElement('select');
+	typeSelect.setAttribute('aria-label', mxResources.get('format'));
 
 	for (var i = 0; i < types.length; i++)
 	{
@@ -3701,6 +6057,7 @@ var WrapperWindow = function(editorUi, title, x, y, w, h, fn, div)
 			this.gridColor : '#ffffff';
 		var image = 'none';
 		var position = '';
+		var size = '';
 
 		// Uses light custom background with simple adaptive colors
 		if (graph.getAdaptiveColors() == 'simple' &&
@@ -3720,7 +6077,12 @@ var WrapperWindow = function(editorUi, title, x, y, w, h, fn, div)
 				image = unescape(encodeURIComponent(this.createSvgGrid(gridColor, factor)));
 				image = (window.btoa) ? btoa(image) : Base64.encode(image, true);
 				image = 'url(' + 'data:image/svg+xml;base64,' + image + ')'
-				phase = graph.gridSize * this.scale * this.gridSteps * factor;
+				phase = this.getGridPhase(factor);
+
+				// Uses the exact size of the tile as Firefox rounds the
+				// size of SVG images and the error adds up with each tile
+				var tile = this.gridSteps * this.getGridLineDistance(factor);
+				size = tile + 'px ' + tile + 'px';
 			}
 			else
 			{
@@ -3734,9 +6096,12 @@ var WrapperWindow = function(editorUi, title, x, y, w, h, fn, div)
 			var dx = (cx != null) ? cx - this.translate.x * this.scale : 0;
 			var dy = (cy != null) ? cy - this.translate.y * this.scale : 0;
 
-			var p = graph.gridSize * this.scale * this.gridSteps;
-			var ddx = dx % p;
-			var ddy = dy % p;
+			// The offset of the point of the zoom from the origin, zoomed, in the
+			// tile of the preview (getGridPhase of the factor: the tile of the
+			// adaptive grid is doubled when zoomed out, it is not the tile times
+			// factor)
+			var ddx = (dx * factor) % phase;
+			var ddy = (dy * factor) % phase;
 			
 			if (graph.view.backgroundPageShape != null)
 			{
@@ -3747,8 +6112,8 @@ var WrapperWindow = function(editorUi, title, x, y, w, h, fn, div)
 			}
 			
 			// Computes the offset to maintain origin for grid
-			position = -Math.round(phase - mxUtils.mod(this.translate.x * this.scale - x0 + dx, phase) + ddx * factor) + 'px ' +
-				-Math.round(phase - mxUtils.mod(this.translate.y * this.scale - y0 + dy, phase) + ddy * factor) + 'px';
+			position = -Math.round(phase - mxUtils.mod(this.translate.x * this.scale - x0 + dx, phase) + ddx) + 'px ' +
+				-Math.round(phase - mxUtils.mod(this.translate.y * this.scale - y0 + dy, phase) + ddy) + 'px';
 		}
 		
 		var canvas = graph.view.canvas;
@@ -3759,11 +6124,30 @@ var WrapperWindow = function(editorUi, title, x, y, w, h, fn, div)
 		}
 
 		var useDiagramBackground = !Editor.isDarkMode() && graph.enableDiagramBackground;
+
+		// Adds the gradient of the page background as an image below the grid.
+		// The CSS is only created from validated colors and directions (see
+		// Graph.createBackgroundGradientCss), with the dark colors of the page
+		// background unless the custom background is used as it is (above).
+		var gradient = graph.getBackgroundGradient();
+		var gradientCss = (gradient != null) ? Graph.createBackgroundGradientCss(
+			gradient, graph.getAdaptiveColors() != 'simple') : null;
+		var backgroundImage = image;
+		var backgroundPosition = position;
+		var backgroundSize = size;
+
+		if (gradientCss != null)
+		{
+			backgroundImage = (image != 'none') ? image + ', ' + gradientCss : gradientCss;
+			backgroundPosition = (image != 'none') ? position + ', 0px 0px' : '';
+			backgroundSize = (image != 'none' && size != '') ? size + ', auto' : '';
+		}
 		
 		if (graph.view.backgroundPageShape != null)
 		{
-			graph.view.backgroundPageShape.node.style.backgroundPosition = position;
-			graph.view.backgroundPageShape.node.style.backgroundImage = image;
+			graph.view.backgroundPageShape.node.style.backgroundPosition = backgroundPosition;
+			graph.view.backgroundPageShape.node.style.backgroundSize = backgroundSize;
+			graph.view.backgroundPageShape.node.style.backgroundImage = backgroundImage;
 			graph.view.backgroundPageShape.node.style.backgroundColor = color;
 			graph.view.backgroundPageShape.node.style.borderColor = pageBorder;
 			graph.view.backgroundPageShape.node.style.colorScheme =
@@ -3783,6 +6167,7 @@ var WrapperWindow = function(editorUi, title, x, y, w, h, fn, div)
 		else
 		{
 			canvas.style.backgroundPosition = position;
+			canvas.style.backgroundSize = size;
 			canvas.style.backgroundImage = image;
 
 			if (urlParams['transparent'] == '1')
@@ -3797,22 +6182,177 @@ var WrapperWindow = function(editorUi, title, x, y, w, h, fn, div)
 			}
 			else
 			{
+				canvas.style.backgroundPosition = backgroundPosition;
+				canvas.style.backgroundSize = backgroundSize;
+				canvas.style.backgroundImage = backgroundImage;
 				canvas.style.backgroundColor = color;
 			}
 		}
 	};
 	
-	// Returns the SVG required for painting the background grid.
-	mxGraphView.prototype.createSvgGrid = function(color, factor)
+	// Returns true if the background grid is adaptive (see createAdaptiveSvgGrid):
+	// crisp lines of one pixel, at 100 % only the major lines, the lines between
+	// them fading in from 100 to 200 %, and zoomed out the major lines doubled
+	// until they are at least adaptiveGridMajorMin apart; the grid size and
+	// snapping do not change. This returns false, the grid of before; the
+	// application returns the feature adaptiveGrid (diagramly/Editor.js), on by
+	// default in the theme Fusion, which the URL and the configuration turn on
+	// or off in every theme.
+	mxGraphView.prototype.isAdaptiveGrid = function()
 	{
-		factor = (factor != null) ? factor : 1;
-		var tmp = this.graph.gridSize * this.scale * factor;
-		
+		return false;
+	};
+
+	// The least distance of the major lines of the adaptive grid in pixels when
+	// zoomed out.
+	mxGraphView.prototype.adaptiveGridMajorMin = 32;
+
+	// The opacity of the lines between the major lines of the adaptive grid when
+	// they are shown in full, and the distance of the cells in pixels on the
+	// screen where they start to fade in and where they are shown in full.
+	mxGraphView.prototype.adaptiveGridMinorOpacity = 0.45;
+	mxGraphView.prototype.adaptiveGridFadeFrom = 10;
+	mxGraphView.prototype.adaptiveGridFadeTo = 20;
+
+	// Returns the period of the position of the background grid in pixels at the
+	// scale of the view times the given factor: the distance of its major lines
+	// at the grid size, or the size of the tile that the adaptive grid draws,
+	// where the major lines are doubled when zoomed out, so that a major line
+	// stays on the origin of the page.
+	mxGraphView.prototype.getGridPhase = function(factor)
+	{
+		return (this.isAdaptiveGrid()) ? this.gridSteps * this.getGridLineDistance(factor) :
+			this.graph.gridSize * this.scale * this.gridSteps *
+			((factor != null) ? factor : 1);
+	};
+
+	// Returns the distance between the minor lines of the background grid. The
+	// adaptive grid doubles it until its major lines are at least
+	// adaptiveGridMajorMin apart, so the canvas is calmest where it was busiest.
+	// If classic is true it returns the distance of the grid of before, also
+	// where the grid is adaptive (the grid of exports, see createSvgGrid).
+	mxGraphView.prototype.getGridLineDistance = function(factor, classic)
+	{
+		var tmp = this.graph.gridSize * this.scale * ((factor != null) ? factor : 1);
+
+		// Doubling 0, a negative or an invalid size never ends
+		if (!(tmp > 0 && isFinite(tmp)))
+		{
+			tmp = this.minGridSize;
+		}
+
 		while (tmp < this.minGridSize)
 		{
 			tmp *= 2;
 		}
-		
+
+		if (!classic && this.gridSteps > 0 && this.isAdaptiveGrid())
+		{
+			while (tmp * this.gridSteps < this.adaptiveGridMajorMin)
+			{
+				tmp *= 2;
+			}
+		}
+
+		return tmp;
+	};
+
+	// Returns the color of the lines of the background grid for the given color
+	// as an object of mxUtils.getLightDarkColor. The theme Fusion draws the
+	// default colors of the grid in its own colors (SimpleModern.js).
+	mxGraphView.prototype.getGridCssColor = function(color)
+	{
+		return mxUtils.getLightDarkColor(color);
+	};
+
+	// Returns the opacity of the lines between the major lines of the adaptive
+	// grid for the given factor of the scale: none where the cells are doubled,
+	// else fading in from adaptiveGridFadeFrom to adaptiveGridFadeTo pixels a
+	// cell on the screen.
+	mxGraphView.prototype.getAdaptiveGridMinorOpacity = function(factor)
+	{
+		var cell = this.graph.gridSize * this.scale * ((factor != null) ? factor : 1);
+		var d = this.getGridLineDistance(factor);
+
+		if (!(cell > 0) || Math.abs(d - cell) > 1e-9 * d)
+		{
+			return 0;
+		}
+
+		var t = (cell - this.adaptiveGridFadeFrom) /
+			(this.adaptiveGridFadeTo - this.adaptiveGridFadeFrom);
+
+		return this.adaptiveGridMinorOpacity * Math.max(0, Math.min(1, t));
+	};
+
+	// Returns the SVG of the tile of the adaptive grid: every line half a pixel
+	// into the tile, so it covers one pixel (on the pixel of the outlines of
+	// shapes, which are drawn with a translate of 0.5), the major lines on the
+	// left and top edge (the next tile draws the others), the lines between
+	// them only where they are shown. Where these are not a whole number of
+	// pixels apart (12.5 at 125 % and the grid size 10), each is rounded to the
+	// nearest pixel of the tile, at most half a pixel from its place (snapping
+	// does not change), so that it covers one pixel too. A tile that is not a
+	// whole number of pixels itself (at the grid size 10 a zoom off the stops
+	// of 5 %, such as a fit or a pinch) still falls between pixels from tile to
+	// tile, as the grid of before. The color is a light-dark color with the
+	// color-scheme of the tile, as in createSvgGrid.
+	mxGraphView.prototype.createAdaptiveSvgGrid = function(color, factor)
+	{
+		var dist = this.getGridLineDistance(factor);
+		var size = this.gridSteps * dist;
+		var opacity = this.getAdaptiveGridMinorOpacity(factor);
+		var cssColor = this.getGridCssColor(color);
+		var stroke = 'fill="none" style="stroke:' + mxUtils.htmlEntities(cssColor.cssText) +
+			';" stroke="' + mxUtils.htmlEntities(cssColor.light) + '" stroke-width="1"';
+		var minor = [];
+
+		for (var i = 1; i < this.gridSteps && opacity > 0; i++)
+		{
+			var p = Math.round(i * dist) + 0.5;
+			minor.push('M 0 ' + p + ' L ' + size + ' ' + p + ' M ' + p + ' 0 L ' + p + ' ' + size);
+		}
+
+		var scheme = 'color-scheme: light dark;';
+
+		// Workaround for ignored parent scheme in Safari (see createSvgGrid)
+		if (mxClient.IS_SF)
+		{
+			scheme = 'color-scheme: ' + (this.graph.getAdaptiveColors() != 'none' &&
+				Editor.isDarkMode() ? 'dark' : 'light');
+		}
+
+		return '<svg style="' + scheme + '" width="' + size + '" height="' + size +
+			'" viewBox="0 0 ' + size + ' ' + size + '" xmlns="' + mxConstants.NS_SVG + '">' +
+			'<defs><pattern id="grid" width="' + size + '" height="' + size + '" patternUnits="userSpaceOnUse">' +
+			((minor.length > 0) ? '<path d="' + minor.join(' ') + '" ' + stroke +
+				' opacity="' + opacity + '"/>' : '') +
+			'<path d="M 0.5 0 L 0.5 ' + size + ' M 0 0.5 L ' + size + ' 0.5" ' + stroke + '/>' +
+			'</pattern></defs><rect width="100%" height="100%" fill="url(#grid)"/></svg>';
+	};
+
+	// Returns the SVG required for painting the background grid (the adaptive
+	// grid where isAdaptiveGrid is true). If classic is true it returns the grid
+	// of before in the given color as it is (not in the colors of the theme of
+	// getGridCssColor), also where the grid is adaptive: the grid of the PNG
+	// export, which does not depend on the theme, as the grid of the SVG export
+	// (Graph.getSvg) and of print and PDF (mxPrintPreview)
+	// [jgraph/drawio-desktop#2617]. Repeat is the number of tiles of the
+	// pattern in each direction of the grid of before (default 1), for the
+	// PNG export at small scales, which draws fewer images of the tile. Theme
+	// is the color scheme of the PNG export for its grid (dark, else light):
+	// the tile then has the plain color of that side and that color-scheme.
+	// The tile is an image of its own, so its light-dark colors would resolve
+	// in the scheme of the system (Chrome, Electron) or of the editor (the
+	// workaround of Safari below), not in that of the export.
+	mxGraphView.prototype.createSvgGrid = function(color, factor, classic, repeat, theme)
+	{
+		if (!classic && this.isAdaptiveGrid())
+		{
+			return this.createAdaptiveSvgGrid(color, factor);
+		}
+
+		var tmp = this.getGridLineDistance(factor, classic);
 		var tmp2 = this.gridSteps * tmp;
 		
 		// Small grid lines
@@ -3824,27 +6364,41 @@ var WrapperWindow = function(editorUi, title, x, y, w, h, fn, div)
 			d.push('M 0 ' + tmp3 + ' L ' + tmp2 + ' ' + tmp3 + ' M ' + tmp3 + ' 0 L ' + tmp3 + ' ' + tmp2);
 		}
 		
+		// Major grid lines on all four tile edges: the pattern clips the outer half of a
+		// stroke on the tile boundary, so adjacent tiles must supply the two halves
+		var major = 'M ' + tmp2 + ' 0 L 0 0 0 ' + tmp2 +
+			' M ' + tmp2 + ' 0 L ' + tmp2 + ' ' + tmp2 + ' L 0 ' + tmp2;
+
 		// KNOWN: Rounding errors for certain scales (eg. 144%, 121% in Chrome, FF and Safari). Workaround
 		// in Chrome is to use 100% for the svg size, but this results in blurred grid for large diagrams.
-		var size = tmp2;
-		var cssColor = mxUtils.getLightDarkColor(color);
+		var size = tmp2 * ((repeat > 1) ? repeat : 1);
+		var cssColor = (classic) ? mxUtils.getLightDarkColor(color) :
+			this.getGridCssColor(color);
 		var scheme = 'color-scheme: light dark;';
 
+		if (theme != null)
+		{
+			var side = (theme == 'dark') ? cssColor.dark : cssColor.light;
+			cssColor = {light: side, dark: side, cssText: side};
+			scheme = 'color-scheme: ' + ((theme == 'dark') ? 'dark' : 'light') + ';';
+		}
 		// Workaround for ignored parent scheme in Safari
-		if (mxClient.IS_SF)
+		else if (mxClient.IS_SF)
 		{
 			scheme =  'color-scheme: ' +
 				(this.graph.getAdaptiveColors() != 'none' &&
 				Editor.isDarkMode() ? 'dark' : 'light');
 		}
 		
-		var svg = '<svg style="' + scheme + '" width="' + size + '" height="' + size + '" xmlns="' + mxConstants.NS_SVG + '">' +
+		// The viewBox scales the pattern to the background size of the tile
+		var svg = '<svg style="' + scheme + '" width="' + size + '" height="' + size +
+			'" viewBox="0 0 ' + size + ' ' + size + '" xmlns="' + mxConstants.NS_SVG + '">' +
 		    '<defs><pattern id="grid" width="' + tmp2 + '" height="' + tmp2 + '" patternUnits="userSpaceOnUse">' +
 		    '<path d="' + d.join(' ') + '" fill="none" style="stroke:' + mxUtils.htmlEntities(cssColor.cssText) +
-			';" stroke="' + cssColor.light + '" opacity="0.2" stroke-width="1"/>' +
-		    '<path d="M ' + tmp2 + ' 0 L 0 0 0 ' + tmp2 + '" fill="none" style="stroke:' +
+			';" stroke="' + mxUtils.htmlEntities(cssColor.light) + '" opacity="0.2" stroke-width="1"/>' +
+		    '<path d="' + major + '" fill="none" style="stroke:' +
 			mxUtils.htmlEntities(cssColor.cssText) + ';" stroke="' +
-			cssColor.light + '" stroke-width="1"/>' +
+			mxUtils.htmlEntities(cssColor.light) + '" stroke-width="1"/>' +
 		    '</pattern></defs><rect width="100%" height="100%" fill="url(#grid)"/></svg>';
 
 		return svg;
@@ -3865,14 +6419,14 @@ var WrapperWindow = function(editorUi, title, x, y, w, h, fn, div)
 				canvas = canvas.ownerSVGElement;
 			}
 			
-			var phase = this.gridSize * this.view.scale * this.view.gridSteps;
+			var phase = this.view.getGridPhase();
 			var position = -Math.round(phase - mxUtils.mod(this.view.translate.x * this.view.scale + dx, phase)) + 'px ' +
 				-Math.round(phase - mxUtils.mod(this.view.translate.y * this.view.scale + dy, phase)) + 'px';
 			canvas.style.backgroundPosition = position;
 		}
 	};
 	
-	// Draws page breaks only within the page
+	// Draws page breaks only within the visible area
 	mxGraph.prototype.updatePageBreaks = function(visible, width, height)
 	{
 		var scale = this.view.scale;
@@ -3894,6 +6448,36 @@ var WrapperWindow = function(editorUi, title, x, y, w, h, fn, div)
 		var right = bounds2.x + width;
 		var bottom = bounds2.y + height;
 
+		// Restricts the page breaks to the visible area plus one viewport of
+		// margin in each direction so that extreme cell coordinates cannot
+		// block the UI with an excessive number of nodes, and keeps track of
+		// the covered area for updating the clipped page breaks after scrolling
+		var hMin = 0;
+		var hMax = horizontalCount - 1;
+		var vMin = 0;
+		var vMax = verticalCount - 1;
+		this.pageBreakCoverage = null;
+
+		if (visible && this.container != null)
+		{
+			var metrics = this.getContainerMetrics();
+			var cw = metrics.clientWidth;
+			var ch = metrics.clientHeight;
+			var x0 = metrics.scrollLeft - cw - bounds2.x;
+			var y0 = metrics.scrollTop - ch - bounds2.y;
+
+			vMin = Math.max(0, Math.floor(x0 / bounds.width) - 1);
+			vMax = Math.min(verticalCount - 1, Math.ceil((x0 + 3 * cw) / bounds.width));
+			hMin = Math.max(0, Math.floor(y0 / bounds.height) - 1);
+			hMax = Math.min(horizontalCount - 1, Math.ceil((y0 + 3 * ch) / bounds.height));
+
+			if (hMin > 0 || hMax < horizontalCount - 1 || vMin > 0 || vMax < verticalCount - 1)
+			{
+				this.pageBreakCoverage = new mxRectangle(metrics.scrollLeft - cw / 2,
+					metrics.scrollTop - ch / 2, 2 * cw, 2 * ch);
+			}
+		}
+
 		if (this.horizontalPageBreaks == null && horizontalCount > 0)
 		{
 			this.horizontalPageBreaks = [];
@@ -3908,16 +6492,24 @@ var WrapperWindow = function(editorUi, title, x, y, w, h, fn, div)
 		{
 			if (breaks != null)
 			{
-				var count = (breaks == this.horizontalPageBreaks) ? horizontalCount : verticalCount; 
-				
-				for (var i = 0; i <= count; i++)
+				var horizontal = breaks == this.horizontalPageBreaks;
+				var first = (horizontal) ? hMin : vMin;
+				var last = (horizontal) ? hMax : vMax;
+
+				// Bounds the drawing loop as a fallback where the visible
+				// area is unknown (eg. no container)
+				var count = (visible && isFinite(first) && isFinite(last)) ?
+					Math.max(0, Math.min(this.maxPageBreaks, last - first + 1)) : 0;
+
+				for (var i = 0; i < count; i++)
 				{
-					var pts = (breaks == this.horizontalPageBreaks) ?
-						[new mxPoint(Math.round(bounds2.x), Math.round(bounds2.y + (i + 1) * bounds.height)),
-						 new mxPoint(Math.round(right), Math.round(bounds2.y + (i + 1) * bounds.height))] :
-						[new mxPoint(Math.round(bounds2.x + (i + 1) * bounds.width), Math.round(bounds2.y)),
-						 new mxPoint(Math.round(bounds2.x + (i + 1) * bounds.width), Math.round(bottom))];
-					
+					var pos = first + i + 1;
+					var pts = (horizontal) ?
+						[new mxPoint(Math.round(bounds2.x), Math.round(bounds2.y + pos * bounds.height)),
+						 new mxPoint(Math.round(right), Math.round(bounds2.y + pos * bounds.height))] :
+						[new mxPoint(Math.round(bounds2.x + pos * bounds.width), Math.round(bounds2.y)),
+						 new mxPoint(Math.round(bounds2.x + pos * bounds.width), Math.round(bottom))];
+
 					if (breaks[i] != null && breaks[i].node != null)
 					{
 						breaks[i].points = pts;
@@ -4037,20 +6629,6 @@ var WrapperWindow = function(editorUi, title, x, y, w, h, fn, div)
 		return bounds;
 	};
 	
-	// Add panning for background page in VML
-	var graphPanGraph = mxGraph.prototype.panGraph;
-	mxGraph.prototype.panGraph = function(dx, dy)
-	{
-		graphPanGraph.apply(this, arguments);
-		
-		if ((this.dialect != mxConstants.DIALECT_SVG && this.view.backgroundPageShape != null) &&
-			(!this.useScrollbarsForPanning || !mxUtils.hasScrollbars(this.container)))
-		{
-			this.view.backgroundPageShape.node.style.marginLeft = dx + 'px';
-			this.view.backgroundPageShape.node.style.marginTop = dy + 'px';
-		}
-	};
-
 	/**
 	 * Consumes click events for disabled menu items.
 	 */

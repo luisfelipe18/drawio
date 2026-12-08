@@ -50,12 +50,13 @@ EditorUi.initMinimalTheme = function()
 				var x = Math.max(10, ui.diagramContainer.clientWidth - 248);
 				var y = 60;
 				var h = Math.min(600, graph.container.clientHeight - 10);
+				var format = null;
 
 				ui.formatWindow = new WrapperWindow(ui, '', x, y, 240, h,
 					function(container)
 				{
 					container.className = 'geSidebarContainer geFormatContainer';
-					var format = ui.createFormat(container);
+					format = ui.createFormat(container);
 					format.init();
 				});
 
@@ -67,6 +68,12 @@ EditorUi.initMinimalTheme = function()
 				ui.formatWindow.window.addListener(mxEvent.SHOW, mxUtils.bind(this, function()
 				{
 					ui.formatWindow.window.fit();
+
+					// Changes while the window was hidden were not shown (see Format.immediateRefresh)
+					if (format != null)
+					{
+						format.refresh();
+					}
 				}));
 				
 				ui.formatWindow.window.minimumSize = new mxRectangle(0, 0, 240, 80);
@@ -81,27 +88,28 @@ EditorUi.initMinimalTheme = function()
 		{
 			if (ui.formatElt == null)
 			{
+				// Like the format window, in the column of the format panel
+				// of the editor (see .geEditor)
 				ui.formatElt = ui.createSidebarContainer();
+				ui.formatElt.classList.add('geFormatContainer');
 				var format = ui.createFormat(ui.formatElt);
 				format.init();
+
+				// Refreshed where the element is shown again (PanelHost.js)
+				ui.formatEltFormat = format;
 				ui.formatElt.style.border = 'none';
 				ui.formatElt.style.width = '240px';
 				ui.formatElt.style.borderLeftWidth = '1px';
 				ui.formatElt.style.borderLeftStyle = 'solid';
-				ui.formatElt.style.right = '0px';
 			}
-
-			var wrapper = ui.diagramContainer.parentNode;
 
 			if (ui.formatElt.parentNode != null)
 			{
 				ui.formatElt.parentNode.removeChild(ui.formatElt);
-				wrapper.style.right = '0px';
 			}
 			else
 			{
-				wrapper.parentNode.appendChild(ui.formatElt);
-				wrapper.style.right = ui.formatElt.style.width;
+				ui.diagramContainer.parentNode.appendChild(ui.formatElt);
 			}
 		}
 	};
@@ -132,6 +140,7 @@ EditorUi.initMinimalTheme = function()
 				ui.sidebarWindow.window.addListener(mxEvent.SHOW, mxUtils.bind(this, function()
 				{
 					ui.sidebarWindow.window.fit();
+					updateUsedShapes(ui);
 				}));
 	
 				ui.sidebarWindow.window.minimumSize = new mxRectangle(0, 0, 90, 90);
@@ -158,24 +167,42 @@ EditorUi.initMinimalTheme = function()
 			if (ui.sidebarElt == null)
 			{
 				ui.sidebarElt = ui.createSidebarContainer();
-				ui.createShapesPanel(ui.sidebarElt);
+
+				// The shapes panel adds its buttons to the parent of its content
+				// like in the shapes window (see WrapperWindow)
+				var content = document.createElement('div');
+				content.style.width = '100%';
+				content.style.height = '100%';
+				ui.sidebarElt.appendChild(content);
+				ui.createShapesPanel(content);
 				ui.sidebarElt.style.border = 'none';
 				ui.sidebarElt.style.width = '210px';
 				ui.sidebarElt.style.borderRight = '1px solid gray';
 			}
 
-			var wrapper = ui.diagramContainer.parentNode;
-
+			// In the column of the shapes of the editor (see .geEditor)
 			if (ui.sidebarElt.parentNode != null)
 			{
 				ui.sidebarElt.parentNode.removeChild(ui.sidebarElt);
-				wrapper.style.left = '0px';
 			}
 			else
 			{
-				wrapper.parentNode.appendChild(ui.sidebarElt);
-				wrapper.style.left = ui.sidebarElt.style.width;
+				ui.diagramContainer.parentNode.appendChild(ui.sidebarElt);
+				updateUsedShapes(ui);
 			}
+		}
+	};
+
+	/**
+	 * Fills the library In This Diagram (UsedShapes.js) when the shapes are
+	 * shown, if it changed while they were hidden, as the theme has no split
+	 * of the editor whose changes update it.
+	 */
+	function updateUsedShapes(ui)
+	{
+		if (ui.usedShapesDirty && typeof ui.updateUsedShapes === 'function')
+		{
+			ui.updateUsedShapes();
 		}
 	};
 	
@@ -253,6 +280,20 @@ EditorUi.initMinimalTheme = function()
     // Overridden to toggle window instead
     EditorUi.prototype.toggleFormatPanel = function(visible)
     {
+        // A panel in the place of the Format window (Generate in the free
+        // column, see PanelHost.js) closes, which shows the window again if
+        // the panel hid it; the toggle shows the window if it was closed
+        if (visible == null && typeof this.isSidePanelInColumn === 'function' &&
+            this.isSidePanelInColumn())
+        {
+            this.hideSidePanel();
+
+            if (this.isFormatPanelVisible())
+            {
+                return;
+            }
+        }
+
         if (this.formatWindow != null)
         {
         	this.formatWindow.window.setVisible((visible != null) ?
@@ -267,7 +308,8 @@ EditorUi.initMinimalTheme = function()
     EditorUi.prototype.isFormatPanelVisible = function()
     {
 		return (this.formatWindow != null && this.formatWindow.window.isVisible()) ||
-			(this.formatWindow == null && this.formatWidth > 0);
+			(this.formatWindow == null && this.formatElt != null &&
+			this.formatElt.parentNode != null);
     };
 	
 	// Initializes the user interface
@@ -340,6 +382,26 @@ EditorUi.initMinimalTheme = function()
 		}));
 	};
 
+	/**
+	 * Tab order: the toolbar at the top, the shapes, the diagram, the format
+	 * window and the page tabs with the zoom (see EditorUi.getTabStops). The
+	 * shapes and the format are panels without windows (see toggleShapes).
+	 */
+	EditorUi.prototype.getTabRegions = function()
+	{
+		return [this.minimalMenubarElt, (this.sidebarWindow != null) ?
+			this.sidebarWindow.window.div : this.sidebarElt, this.editor.graph.container,
+			this.getFormatRegion(), this.tabContainer];
+	};
+
+	/**
+	 * The format panel is the format window, or the panel without windows.
+	 */
+	EditorUi.prototype.getFormatRegion = function()
+	{
+		return (this.formatWindow != null) ? this.formatWindow.window.div : this.formatElt;
+	};
+
 	var formatWindowInitialized = false;
 
 	EditorUi.prototype.initFormatWindow = function()
@@ -400,6 +462,13 @@ EditorUi.initMinimalTheme = function()
 		}
 		
 		this.sidebar = this.createSidebar(this.sidebarContainer);
+
+		// The library In This Diagram goes into the sidebar of the theme,
+		// which replaces the one of the editor (UsedShapes.js)
+		if (typeof this.syncUsedShapes === 'function')
+		{
+			this.syncUsedShapes();
+		}
 		
 		if (urlParams['sidebar'] != '0' && (iw >= 1000 || urlParams['clibs'] != null || urlParams['libs'] != null ||
 			urlParams['search-shapes'] != null))
@@ -425,15 +494,17 @@ EditorUi.initMinimalTheme = function()
 		ui.toolbar = this.createToolbar(ui.createDiv('geToolbar'));
 		var menubar = document.createElement('div');
 		menubar.className = 'geMenubarContainer';
+		ui.minimalMenubarElt = menubar;
 		var menuObj = new Menubar(ui, menubar);
 
 		function addMenu(id, small, img)
 		{
 			var menu = ui.menus.get(id);
 
-			var elt = menuObj.addMenu(mxResources.get(id), mxUtils.bind(this, function()
+			var elt = menuObj.addMenu(mxResources.get(id), mxUtils.bind(this, function(popupMenu, parent)
 			{
 				menu.funct.apply(this, arguments);
+				ui.menus.appendPluginMenuItems(id, popupMenu, parent);
 			}));
             
 			elt.className = 'geButton';
@@ -474,8 +545,8 @@ EditorUi.initMinimalTheme = function()
                 mxEvent.consume(evt);
             });
 
-			mxEvent.preventDefault(btn);
-            
+			ui.initKeyboardButton(btn);
+
             if (tooltip != null)
             {
                 btn.setAttribute('title', tooltip);
@@ -596,6 +667,17 @@ EditorUi.initMinimalTheme = function()
 		{
 			updateTabContainer.apply(this, arguments);
 			ui.tabContainer.appendChild(zoomElt);
+
+			// The zoom takes room from the tabs: the arrows and the tab of
+			// the current page entirely in view follow it (see Pages.js),
+			// and the tab that the focus went back to stays in view
+			ui.checkTabScrollerOverflow();
+
+			if (ui.currentPage != null)
+			{
+				ui.scrollToPage(ui.currentPage, true);
+				ui.scrollFocusedTabIntoView();
+			}
 		};
 
 		var insertImage = Editor.addBoxImage;
@@ -770,14 +852,14 @@ EditorUi.initMinimalTheme = function()
             	ui.menus.tagsWindow.window.fit();
             }
 
-            if (ui.menus.findWindow != null)
+            if (ui.findWindow != null)
             {
-            	ui.menus.findWindow.window.fit();
+            	ui.findWindow.window.fit();
             }
 
-            if (ui.menus.findReplaceWindow != null)
+            if (ui.findReplaceWindow != null)
             {
-            	ui.menus.findReplaceWindow.window.fit();
+            	ui.findReplaceWindow.window.fit();
             }
 		});
 	};

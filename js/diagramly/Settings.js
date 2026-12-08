@@ -65,13 +65,79 @@ var mxSettings =
 			localStorage.setItem('.drawio-config', JSON.stringify(value));
 		}
 	},
-	getShowStartScreen: function()
+	getCurrentEdgeStyle: function()
 	{
-		return mxSettings.settings.showStartScreen;
+		return (mxSettings.settings != null) ? mxSettings.settings.currentEdgeStyle : null;
 	},
-	setShowStartScreen: function(showStartScreen)
+	setCurrentEdgeStyle: function(value)
 	{
-		mxSettings.settings.showStartScreen = showStartScreen;
+		mxSettings.settings.currentEdgeStyle = value;
+		mxSettings.save();
+	},
+	/**
+	 * Returns the stored array of export presets for the given format or an
+	 * empty array. The entries are unvalidated and must be sanitized by the
+	 * caller (see EditorUi.sanitizeExportPreset).
+	 */
+	getExportPresets: function(format)
+	{
+		var presets = (mxSettings.settings != null) ?
+			mxSettings.settings.exportPresets : null;
+
+		if (presets != null && typeof presets === 'object' &&
+			!Array.isArray(presets) && typeof format === 'string' &&
+			Object.prototype.hasOwnProperty.call(presets, format) &&
+			Array.isArray(presets[format]))
+		{
+			return presets[format];
+		}
+
+		return [];
+	},
+	/**
+	 * Stores the given array of export presets for the given format.
+	 */
+	setExportPresets: function(format, value)
+	{
+		if (typeof format === 'string' && /^[a-z]+$/.test(format) &&
+			Array.isArray(value))
+		{
+			var presets = mxSettings.settings.exportPresets;
+
+			if (presets == null || typeof presets !== 'object' || Array.isArray(presets))
+			{
+				presets = {};
+			}
+
+			presets[format] = value;
+			mxSettings.settings.exportPresets = presets;
+			mxSettings.save();
+		}
+	},
+	/**
+	 * Returns the stored format and settings of the last export
+	 * ({format, values}) or null. The value is unvalidated and must be
+	 * sanitized by the caller (see EditorUi.sanitizeLastExport).
+	 */
+	getLastExport: function()
+	{
+		var value = (mxSettings.settings != null) ?
+			mxSettings.settings.lastExport : null;
+
+		return (value != null && typeof value === 'object' &&
+			!Array.isArray(value)) ? value : null;
+	},
+	/**
+	 * Stores the given format and settings of the last export
+	 * (see EditorUi.storeLastExport).
+	 */
+	setLastExport: function(value)
+	{
+		if (mxSettings.settings != null)
+		{
+			mxSettings.settings.lastExport = value;
+			mxSettings.save();
+		}
 	},
 	getGridColor: function(darkMode)
 	{
@@ -201,6 +267,14 @@ var mxSettings =
 	{
 		mxSettings.settings.recentColors = recentColors;
 	},
+	getRecentShapes: function()
+	{
+		return mxSettings.settings.recentShapes;
+	},
+	setRecentShapes: function(recentShapes)
+	{
+		mxSettings.settings.recentShapes = recentShapes;
+	},
 	getFormatWidth: function()
 	{
 		return parseInt(mxSettings.settings.formatWidth);
@@ -208,6 +282,25 @@ var mxSettings =
 	setFormatWidth: function(formatWidth)
 	{
 		mxSettings.settings.formatWidth = formatWidth;
+	},
+	// The width of the right panel in px that the user dragged (panelResize,
+	// see EditorUi.updatePanelResizer in PanelHost.js) or null for the default
+	getPanelWidth: function()
+	{
+		var value = parseInt(mxSettings.settings.panelWidth);
+
+		return (isNaN(value) || value <= 0) ? null : value;
+	},
+	setPanelWidth: function(value)
+	{
+		if (value == null)
+		{
+			delete mxSettings.settings.panelWidth;
+		}
+		else
+		{
+			mxSettings.settings.panelWidth = value;
+		}
 	},
 	getSidebarWidth: function()
 	{
@@ -256,14 +349,6 @@ var mxSettings =
 
 		mxSettings.settings.windowStates[name] = state;
 	},
-	isCreateTarget: function()
-	{
-		return mxSettings.settings.createTarget;
-	},
-	setCreateTarget: function(value)
-	{
-		mxSettings.settings.createTarget = value;
-	},
 	getPageFormat: function()
 	{
 		return mxSettings.settings.pageFormat;
@@ -288,6 +373,18 @@ var mxSettings =
 	{
 		mxSettings.settings.isRulerOn = value;
 	},
+	// The view of the page overview (PageOverview.js): tiles, list or null
+	// for the default of the theme
+	getPageOverviewView: function()
+	{
+		var value = mxSettings.settings.pageOverviewView;
+
+		return (value == 'tiles' || value == 'list') ? value : null;
+	},
+	setPageOverviewView: function(value)
+	{
+		mxSettings.settings.pageOverviewView = value;
+	},
 	getDraftSaveDelay: function()
 	{
 		return mxSettings.settings.draftSaveDelay;
@@ -306,14 +403,13 @@ var mxSettings =
 			customLibraries: Editor.defaultCustomLibraries,
 			plugins: [],
 			recentColors: [],
+			recentShapes: [],
 			formatWidth: mxSettings.defaultFormatWidth,
 			sidebarWidth: null,
 			collapsedSections: {},
 			collapsedLibraries: {},
-			createTarget: urlParams['sketch'] == '1',
 			pageFormat: mxGraph.prototype.pageFormat,
 			search: true,
-			showStartScreen: false,
 			gridColor: mxGraphView.prototype.defaultGridColor,
 			darkGridColor: mxGraphView.prototype.defaultDarkGridColor,
 			darkMode: 'auto',
@@ -325,7 +421,10 @@ var mxSettings =
 			isNew: true,
 			unit: mxConstants.POINTS,
 			isRulerOn: false,
-			windowStates: {}
+			windowStates: {},
+			// Persisted global current edge style (the toolbar dropdown's choice for
+			// new edges when nothing is selected). null => use the theme default.
+			currentEdgeStyle: null
 		};
 	},
 	init: function()
@@ -374,7 +473,10 @@ var mxSettings =
 	{
 		var config = (value != null) ? JSON.parse(value) : null;
 
-		if (config == null || (config.configVersion != Editor.configVersion) ||
+		// A stored value that is not an object, eg. 1, would silently drop all
+		// defaults below, including the page format
+		if (config == null || typeof config !== 'object' ||
+			(config.configVersion != Editor.configVersion) ||
 			(Editor.config != null && Editor.config.override))
 		{
 			mxSettings.settings = null;
@@ -392,6 +494,12 @@ var mxSettings =
 			if (mxSettings.settings.recentColors == null)
 			{
 				mxSettings.settings.recentColors = [];
+			}
+
+			// Recent shapes of the sidebar (see Sidebar.addRecentShapes)
+			if (!Array.isArray(mxSettings.settings.recentShapes))
+			{
+				mxSettings.settings.recentShapes = [];
 			}
 
 			if (mxSettings.settings.customFonts == null)
@@ -424,11 +532,6 @@ var mxSettings =
 				delete mxSettings.settings.lastAlert;
 			}
 			
-			if (mxSettings.settings.createTarget == null)
-			{
-				mxSettings.settings.createTarget = false;
-			}
-			
 			if (mxSettings.settings.pageFormat == null)
 			{
 				mxSettings.settings.pageFormat = mxGraph.prototype.pageFormat;
@@ -437,11 +540,6 @@ var mxSettings =
 			if (mxSettings.settings.search == null)
 			{
 				mxSettings.settings.search = true;
-			}
-			
-			if (mxSettings.settings.showStartScreen == null)
-			{
-				mxSettings.settings.showStartScreen = false;
 			}
 			
 			if (mxSettings.settings.gridColor == null)

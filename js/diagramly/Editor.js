@@ -32,24 +32,40 @@
 	 */
 	Editor.thinFormatImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0ibTM2LjUgMTguMzUtNi44NS02Ljg1IDMuMjUtMy4ycS44NS0uODUgMi4wMjUtLjg1IDEuMTc1IDAgMi4wMjUuODVsMi43NSAyLjhxLjg1LjguODUgMnQtLjg1IDJaTTYuODUgNDEuMXYtNi45bDkuNTUtOS41NUw1LjUgMTMuN2w3LjgtNy44NSAxMSAxMSA1LjM1LTUuMzUgNi44NSA2Ljg1LTUuMzUgNS4zNSAxMSAxMS03Ljg1IDcuNzUtMTAuOTUtMTAuOS05LjYgOS41NVptMTEuMi0xOC4wNSA0LjY1LTQuNi00LjA1LTQuMDUtMi4zNSAyLjQtMS42LTEuNiAyLjM1LTIuNC0zLjc1LTMuNzUtNC42IDQuNjVabTE2LjIgMTYuMjUgNC42NS00LjY1LTMuNzUtMy43NS0yLjQgMi40LTEuNi0xLjYgMi40LTIuNC00LjA1LTQtNC42IDQuNjVabS0yNS4xLS40NWgzLjZsMjAuNS0yMC40NS0zLjY1LTMuNjVMOS4xNSAzNS4yWiIvPjwvc3ZnPg==';
 	Editor.thinGestureImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTI4IDQxLjZxLTIuNSAwLTQuMDc1LTEuNjUtMS41NzUtMS42NS0xLjU3NS00LjM1IDAtMi4zNSAxLjEtNC4xIDEuMS0xLjc1IDIuODI1LTIuOTUgMS43MjUtMS4yIDMuNy0xLjgyNVQzMy42NSAyNnEtLjE1LTMuMDUtMS4yNS00LjQyNVQyOS4yNSAyMC4ycS0yLjMgMC00LjE3NSAxLjV0LTQuNDI1IDQuOTVxLTIuNjUgMy40NS00LjYgNS4xLTEuOTUgMS42NS00LjM1IDEuNjUtMi4xIDAtMy42NS0xLjM3NVE2LjUgMzAuNjUgNi41IDI3LjQ1cTAtMiAxLjItNC41MjUgMS4yLTIuNTI1IDMuNS02LjE3NSAxLjMtMS44NSAxLjk3NS0zLjIyNXQuNjc1LTIuMzc1cTAtLjctLjM1LTEuMDUtLjM1LS4zNS0xLjA1LS4zNS0uNzUgMC0xLjYuNDc1UTEwIDEwLjcgOSAxMS45TDcgOS44cTEuMzUtMS41NSAyLjcyNS0yLjI3NVExMS4xIDYuOCAxMi41IDYuOHExLjkgMCAzLjEgMS4yNSAxLjIgMS4yNSAxLjIgMy4yIDAgMS44LS45NzUgMy41NzVRMTQuODUgMTYuNiAxMy4wNSAxOS4zcS0xLjk1IDIuOTUtMi43NzUgNC43dC0uODI1IDMuNjVxMCAxLjYuNzUgMi4yLjc1LjYgMS43NS42IDEuNDUgMCAyLjgyNS0xLjMgMS4zNzUtMS4zIDMuNTc1LTQuMTUgMi45NS0zLjggNS41MjUtNS43NzUgMi41NzUtMS45NzUgNS42NzUtMS45NzUgMy4xNSAwIDUgMi4zMjVUMzYuNiAyNS45aDQuOXYyLjk1aC00LjlxLS40NSA3LjM1LTMuMiAxMC4wNS0yLjc1IDIuNy01LjQgMi43Wm0uMS0yLjk1cTEuODUgMCAzLjY1LTIuMjUgMS44LTIuMjUgMi03LjUtMi44LjE1LTUuNjI1IDIuMDI1VDI1LjMgMzUuOXEwIDEuMy43NSAyLjAyNS43NS43MjUgMi4wNS43MjVaIi8+PC9zdmc+';
+	// The arrow of Select and the hand of the Hand tool of Fusion
+	// (SimpleUi.icons.cursor and hand) in the thin line of these icons, for
+	// Select and the Hand tool in the top bar of the simple theme
+	Editor.thinCursorImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS4xNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNNSAzLjVsMTMgNy4yLTUuNiAxLjQtMi42IDUuNHoiLz48L3N2Zz4=';
+	Editor.thinHandImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS4xNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNOCAxMlY2LjVhMS41IDEuNSAwIDAgMSAzIDBWMTFNMTEgMTBWNWExLjUgMS41IDAgMCAxIDMgMHY2TTE0IDEwVjYuNWExLjUgMS41IDAgMCAxIDMgMFYxNGMwIDMuNi0yLjQgNi41LTYgNi41LTIuMyAwLTMuNy0xLTUtM2wtMi4zLTMuN2ExLjUgMS41IDAgMCAxIDIuNS0xLjZMOCAxMy41Ii8+PC9zdmc+';
 	Editor.thinShapesImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTI5Ljc1IDI5Ljc1Wm0tMTMgNS40NXEuNC4wNS43NS4wNUgxOS4wNXY0LjY1cTAgLjI1LjE3NS40MjV0LjQyNS4xNzVIMzkuOXEuMjUgMCAuNDI1LS4xNzV0LjE3NS0uNDI1VjE5LjY1cTAtLjI1LS4xNzUtLjQyNXQtLjQyNS0uMTc1aC00LjY1VjE3LjVxMC0uMzUtLjA1LS43NWg0LjdxMS4xNSAwIDIgLjg3NS44NS44NzUuODUgMi4wMjVWMzkuOXEwIDEuMTUtLjg1IDItLjg1Ljg1LTIgLjg1SDE5LjY1cS0xLjE1IDAtMi4wMjUtLjg1dC0uODc1LTJabTEuNS0zLjk1cS01LjQ1IDAtOS4yMjUtMy44LTMuNzc1LTMuOC0zLjc3NS05LjIgMC01LjQ1IDMuNzc1LTkuMjI1UTEyLjggNS4yNSAxOC4yNSA1LjI1cTUuNCAwIDkuMiAzLjc3NSAzLjggMy43NzUgMy44IDkuMjI1IDAgNS40LTMuOCA5LjItMy44IDMuOC05LjIgMy44Wm0tLjA1LTIuM3E0LjQ1IDAgNy42LTMuMTI1IDMuMTUtMy4xMjUgMy4xNS03LjU3NXQtMy4xMjUtNy42UTIyLjcgNy41IDE4LjI1IDcuNXQtNy42IDMuMTI1UTcuNSAxMy43NSA3LjUgMTguMnQzLjEyNSA3LjZxMy4xMjUgMy4xNSA3LjU3NSAzLjE1Wm0uMDUtMTAuN1oiLz48L3N2Zz4=';
 	Editor.thinUndoImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTE0LjQgMzcuNXYtMi4yNWgxMy45cTMuNiAwIDYuMjI1LTIuMzc1UTM3LjE1IDMwLjUgMzcuMTUgMjYuOXEwLTMuNTUtMi42MjUtNS45LTIuNjI1LTIuMzUtNi4yMjUtMi4zNUgxMi45NUwxOSAyNC43bC0xLjYgMS42LTguOC04LjggOC44LTguOCAxLjYgMS42LTYuMDUgNi4wNWgxNS4zcTQuNTUgMCA3Ljg1IDMuMDV0My4zIDcuNXEwIDQuNS0zLjMgNy41NXQtNy44NSAzLjA1WiIvPjwvc3ZnPg==';
 	Editor.thinRedoImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTE5Ljc1IDM3LjVxLTQuNTUgMC03Ljg1LTMuMDVUOC42IDI2LjlxMC00LjQ1IDMuMy03LjV0Ny44NS0zLjA1aDE1LjNMMjkgMTAuM2wxLjYtMS42IDguOCA4LjgtOC44IDguOC0xLjYtMS42IDYuMDUtNi4wNUgxOS43cS0zLjYgMC02LjIyNSAyLjM1LTIuNjI1IDIuMzUtMi42MjUgNS45IDAgMy42IDIuNjI1IDUuOTc1UTE2LjEgMzUuMjUgMTkuNyAzNS4yNWgxMy45djIuMjVaIi8+PC9zdmc+';
 	Editor.thinDoubleArrowRightImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0ibTEzIDM1LjMtMS42LTEuNiA5Ljc1LTkuNzUtOS43NS05LjcgMS42LTEuNiAxMS4zNSAxMS4zWm0xMi4zIDAtMS42LTEuNiA5Ljc1LTkuNzUtOS43NS05LjcgMS42LTEuNiAxMS4zIDExLjNaIi8+PC9zdmc+';
 	Editor.thinNoteImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHZpZXdCb3g9IjAgOTYgOTYwIDk2MCIgd2lkdGg9IjQ4Ij48cGF0aCBkPSJNMjM3LjY5NCA5NTUuOTk5cS0yMy41MjkgMC00MC42MTEtMTcuMDgyLTE3LjA4Mi0xNy4wODItMTcuMDgyLTQwLjYxMVYyNTMuNjk0cTAtMjMuNTI5IDE3LjA4Mi00MC42MTEgMTcuMDgyLTE3LjA4MiA0MC42MTEtMTcuMDgyaDM0Ny41MzdsMTk0Ljc2OCAxOTQuNzY4djUwNy41MzdxMCAyMy41MjktMTcuMDgyIDQwLjYxMS0xNy4wODIgMTcuMDgyLTQwLjYxMSAxNy4wODJIMjM3LjY5NFpNNTYyLjUzOSA0MTEuMjNWMjQxLjM4NUgyMzcuNjk0cS00LjYxNiAwLTguNDYzIDMuODQ2LTMuODQ2IDMuODQ3LTMuODQ2IDguNDYzdjY0NC42MTJxMCA0LjYxNiAzLjg0NiA4LjQ2MyAzLjg0NyAzLjg0NiA4LjQ2MyAzLjg0Nmg0ODQuNjEycTQuNjE2IDAgOC40NjMtMy44NDYgMy44NDYtMy44NDcgMy44NDYtOC40NjNWNDExLjIzSDU2Mi41MzlaTTIyNS4zODUgMjQxLjM4NVY0MTEuMjMgMjQxLjM4NXY2NjkuMjNWMjQxLjM4NVoiLz48L3N2Zz4=';
-	Editor.thinTableImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTcgNDFWN2gzNHYzNFptMi4yNS0yMy42aDI5LjVWOS4yNUg5LjI1Wm0xMC42IDEwLjdoOC4zdi04LjRoLTguM1ptMCAxMC42NWg4LjN2LTguNGgtOC4zWk05LjI1IDI4LjFoOC4zNXYtOC40SDkuMjVabTIxLjE1IDBoOC4zNXYtOC40SDMwLjRaTTkuMjUgMzguNzVoOC4zNXYtOC40SDkuMjVabTIxLjE1IDBoOC4zNXYtOC40SDMwLjRaIi8+PC9zdmc+';
+	// The note icon with two lines of text: File in the toolbar of the simple theme
+	Editor.thinFileImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHZpZXdCb3g9IjAgOTYgOTYwIDk2MCIgd2lkdGg9IjQ4Ij48cGF0aCBkPSJNMjM3LjY5NCA5NTUuOTk5cS0yMy41MjkgMC00MC42MTEtMTcuMDgyLTE3LjA4Mi0xNy4wODItMTcuMDgyLTQwLjYxMVYyNTMuNjk0cTAtMjMuNTI5IDE3LjA4Mi00MC42MTEgMTcuMDgyLTE3LjA4MiA0MC42MTEtMTcuMDgyaDM0Ny41MzdsMTk0Ljc2OCAxOTQuNzY4djUwNy41MzdxMCAyMy41MjktMTcuMDgyIDQwLjYxMS0xNy4wODIgMTcuMDgyLTQwLjYxMSAxNy4wODJIMjM3LjY5NFpNNTYyLjUzOSA0MTEuMjNWMjQxLjM4NUgyMzcuNjk0cS00LjYxNiAwLTguNDYzIDMuODQ2LTMuODQ2IDMuODQ3LTMuODQ2IDguNDYzdjY0NC42MTJxMCA0LjYxNiAzLjg0NiA4LjQ2MyAzLjg0NyAzLjg0NiA4LjQ2MyAzLjg0Nmg0ODQuNjEycTQuNjE2IDAgOC40NjMtMy44NDYgMy44NDYtMy44NDcgMy44NDYtOC40NjNWNDExLjIzSDU2Mi41MzlaTTIyNS4zODUgMjQxLjM4NVY0MTEuMjMgMjQxLjM4NXY2NjkuMjNWMjQxLjM4NVpNMzI3LjY5MyA3OTguMzA3aDMwNC42MTR2LTQ1LjM4NEgzMjcuNjkzdjQ1LjM4NFptMC0xNjBoMzA0LjYxNHYtNDUuMzg0SDMyNy42OTN2NDUuMzg0WiIvPjwvc3ZnPg==';
 	Editor.thinAddCircleImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTIzIDMzLjVoMi4yNXYtOC4yaDguMjVWMjNoLTguMjV2LTguNUgyM1YyM2gtOC41djIuM0gyM1ptMSA5LjVxLTMuOTUgMC03LjQtMS41dC02LjAyNS00LjA3NVE4IDM0Ljg1IDYuNSAzMS40VDUgMjRxMC0zLjk1IDEuNS03LjQyNVE4IDEzLjEgMTAuNTc1IDEwLjU1IDEzLjE1IDggMTYuNiA2LjVUMjQgNXEzLjk1IDAgNy40MjUgMS41UTM0LjkgOCAzNy40NSAxMC41NSA0MCAxMy4xIDQxLjUgMTYuNTc1IDQzIDIwLjA1IDQzIDI0cTAgMy45NS0xLjUgNy40dC00LjA1IDYuMDI1UTM0LjkgNDAgMzEuNDI1IDQxLjUgMjcuOTUgNDMgMjQgNDNabS4wNS0yLjI1cTYuOTUgMCAxMS44MjUtNC45IDQuODc1LTQuOSA0Ljg3NS0xMS45IDAtNi45NS00Ljg3NS0xMS44MjVRMzEgNy4yNSAyNCA3LjI1cS02Ljk1IDAtMTEuODUgNC44NzVRNy4yNSAxNyA3LjI1IDI0cTAgNi45NSA0LjkgMTEuODUgNC45IDQuOSAxMS45IDQuOVpNMjQgMjRaIi8+PC9zdmc+';
 	Editor.thinDeleteImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTEzLjkgNDFxLTEuMTUgMC0yLS44NS0uODUtLjg1LS44NS0yLjA1VjEwLjlIOVY4LjY1aDguNTV2LTEuNGgxMi45djEuNEgzOXYyLjI1aC0yLjA1djI3LjJxMCAxLjItLjg1IDIuMDUtLjg1Ljg1LTIgLjg1Wm0yMC44LTMwLjFIMTMuM3YyNy4ycTAgLjMuMTc1LjQ3NXQuNDI1LjE3NWgyMC4ycS4yIDAgLjQtLjJ0LjItLjQ1Wk0xOS4wNSAzNC41aDIuM1YxNS4xaC0yLjNabTcuNiAwaDIuM1YxNS4xaC0yLjNaTTEzLjMgMTAuOXYyNy44NVYzOC4xWiIvPjwvc3ZnPg==';
 	Editor.thinLightImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTI0IDMwLjc1cTIuOCAwIDQuNzc1LTEuOTc1UTMwLjc1IDI2LjggMzAuNzUgMjRxMC0yLjgtMS45NzUtNC43NzVRMjYuOCAxNy4yNSAyNCAxNy4yNXEtMi44IDAtNC43NzUgMS45NzVRMTcuMjUgMjEuMiAxNy4yNSAyNHEwIDIuOCAxLjk3NSA0Ljc3NVEyMS4yIDMwLjc1IDI0IDMwLjc1Wk0yNCAzM3EtMy43NSAwLTYuMzc1LTIuNjI1VDE1IDI0cTAtMy43NSAyLjYyNS02LjM3NVQyNCAxNXEzLjc1IDAgNi4zNzUgMi42MjVUMzMgMjRxMCAzLjc1LTIuNjI1IDYuMzc1VDI0IDMzWk0zLjY1IDI1LjE1cS0uNSAwLS44MjUtLjMyNVEyLjUgMjQuNSAyLjUgMjRxMC0uNS4zMjUtLjgyNS4zMjUtLjMyNS44MjUtLjMyNWg1LjJxLjUgMCAuODI1LjMyNVExMCAyMy41IDEwIDI0cTAgLjUtLjMyNS44MjUtLjMyNS4zMjUtLjgyNS4zMjVabTM1LjUgMHEtLjUgMC0uODI1LS4zMjVRMzggMjQuNSAzOCAyNHEwLS41LjMyNS0uODI1LjMyNS0uMzI1LjgyNS0uMzI1aDUuMnEuNSAwIC44MjUuMzI1LjMyNS4zMjUuMzI1LjgyNSAwIC41LS4zMjUuODI1LS4zMjUuMzI1LS44MjUuMzI1Wk0yNCAxMHEtLjUgMC0uODI1LS4zMjUtLjMyNS0uMzI1LS4zMjUtLjgyNXYtNS4ycTAtLjUuMzI1LS44MjVRMjMuNSAyLjUgMjQgMi41cS41IDAgLjgyNS4zMjUuMzI1LjMyNS4zMjUuODI1djUuMnEwIC41LS4zMjUuODI1UTI0LjUgMTAgMjQgMTBabTAgMzUuNXEtLjUgMC0uODI1LS4zMjUtLjMyNS0uMzI1LS4zMjUtLjgyNXYtNS4ycTAtLjUuMzI1LS44MjVRMjMuNSAzOCAyNCAzOHEuNSAwIC44MjUuMzI1LjMyNS4zMjUuMzI1LjgyNXY1LjJxMCAuNS0uMzI1LjgyNS0uMzI1LjMyNS0uODI1LjMyNVpNMTIuNSAxNC4xbC0zLTIuOTVxLS4zNS0uMzUtLjMyNS0uODI1UTkuMiA5Ljg1IDkuNSA5LjVxLjM1LS4zNS44LS4zNS40NSAwIC44NS4zNWwyLjk1IDNxLjMuMzUuMy44IDAgLjQ1LS4zLjgtLjMuMy0uNzc1LjMtLjQ3NSAwLS44MjUtLjNabTI0LjM1IDI0LjQtMi45NS0zcS0uMy0uMzUtLjMtLjggMC0uNDUuMzUtLjguMjUtLjM1LjcyNS0uMzV0LjgyNS4zNWwzIDIuOTVxLjM1LjM1LjMyNS44MjUtLjAyNS40NzUtLjMyNS44MjUtLjM1LjM1LS44LjM1LS40NSAwLS44NS0uMzVaTTMzLjkgMTQuMXEtLjM1LS4zNS0uMzUtLjggMC0uNDUuMzUtLjhsMi45NS0zcS4zNS0uMzUuODI1LS4zMjUuNDc1LjAyNS44MjUuMzI1LjM1LjM1LjM1LjggMCAuNDUtLjM1Ljg1bC0zIDIuOTVxLS4zLjMtLjc3NS4zLS40NzUgMC0uODI1LS4zWk05LjUgMzguNXEtLjM1LS4zNS0uMzUtLjggMC0uNDUuMzUtLjg1bDMtMi45NXEuMzUtLjM1LjgtLjM1LjQ1IDAgLjguMzUuMzUuMy4zMjUuNzc1LS4wMjUuNDc1LS4zMjUuODI1bC0yLjk1IDNxLS40LjM1LS44NS4zNS0uNDUgMC0uOC0uMzVaTTI0IDI0WiIvPjwvc3ZnPg==';
 	Editor.thinDarkImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTI0LjA1IDQxcS03LjEgMC0xMi4wNS00Ljk1UTcuMDUgMzEuMSA3LjA1IDI0cTAtNi44IDQuNi0xMS42NSA0LjYtNC44NSAxMS4zLTUuMjUuMiAwIC40NS4wMjV0LjcuMDI1UTIyLjc1IDguNyAyMiAxMC43MjVxLS43NSAyLjAyNS0uNzUgNC4yNzUgMCA0LjkgMy40NSA4LjM1IDMuNDUgMy40NSA4LjM1IDMuNDUgMi4yIDAgNC4yNzUtLjY3NVQ0MC45IDI0LjJxMCAuMzUuMDI1LjU1LjAyNS4yLjAyNS4zNS0uNCA2LjctNS4yNSAxMS4zUTMwLjg1IDQxIDI0LjA1IDQxWm0wLTIuMjVxNS4xNSAwIDkuMDc1LTMuMTI1UTM3LjA1IDMyLjUgMzguMiAyOC4xcS0xLjIuNS0yLjUuNzI1LTEuMy4yMjUtMi42NS4yMjUtNS44NSAwLTkuOTUtNC4xVDE5IDE1cTAtMS4xNS4yMjUtMi40MjVUMjAgOS43NXEtNC42NSAxLjQtNy42NSA1LjM3NVQ5LjM1IDI0cTAgNi4xNSA0LjI3NSAxMC40NSA0LjI3NSA0LjMgMTAuNDI1IDQuM1ptLS4yNS0xNC41WiIvPjwvc3ZnPg==';
 	Editor.thinCommentImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTEyLjUgMjcuNWgyM3YtMi4yNWgtMjNabTAtNi4zNWgyM3YtMi4zaC0yM1ptMC02LjRoMjNWMTIuNWgtMjNaTTQzIDQyLjEgMzUuOSAzNWgtMjhxLTEuMTUgMC0yLjAyNS0uODc1VDUgMzIuMVY3LjlxMC0xLjE1Ljg3NS0yLjAyNVQ3LjkgNWgzMi4ycTEuMiAwIDIuMDUuODc1UTQzIDYuNzUgNDMgNy45Wk03LjI1IDcuOXYyNC44NUgzNi45bDMuODUgMy44NVY3LjlxMC0uMy0uMTc1LS40NzVUNDAuMSA3LjI1SDcuOXEtLjMgMC0uNDc1LjE3NVQ3LjI1IDcuOVptMCAwdjI4LjdWNy4yNSA3LjlaIi8+PC9zdmc+';
+	Editor.lightDarkCommentImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjRweCIgdmlld0JveD0iMCAtOTYwIDk2MCA5NjAiIHdpZHRoPSIyNHB4IiBzdHlsZT0iY29sb3Itc2NoZW1lOmxpZ2h0IGRhcms7IiBmaWxsPSJsaWdodC1kYXJrKCMwMDAwMDAsI2ZmZmZmZikiPjxwYXRoIGQ9Ik0yNDAtNDAwaDQ4MHYtODBIMjQwdjgwWm0wLTEyMGg0ODB2LTgwSDI0MHY4MFptMC0xMjBoNDgwdi04MEgyNDB2ODBaTTgwLTgwdi03MjBxMC0zMyAyMy41LTU2LjVUMTYwLTg4MGg2NDBxMzMgMCA1Ni41IDIzLjVUODgwLTgwMHY0ODBxMCAzMy0yMy41IDU2LjVUODAwLTI0MEgyNDBMODAtODBabTEyNi0yNDBoNTk0di00ODBIMTYwdjUyNWw0Ni00NVptLTQ2IDB2LTQ4MCA0ODBaIi8+PC9zdmc+';
 	Editor.thinMenuImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTEzLjUgMjYuMTVxLjkgMCAxLjUyNS0uNjI1LjYyNS0uNjI1LjYyNS0xLjUyNSAwLS45LS42MjUtMS41MjUtLjYyNS0uNjI1LTEuNTI1LS42MjUtLjkgMC0xLjUyNS42MjUtLjYyNS42MjUtLjYyNSAxLjUyNSAwIC45LjYyNSAxLjUyNS42MjUuNjI1IDEuNTI1LjYyNVptMTAuNSAwcS45IDAgMS41MjUtLjYyNS42MjUtLjYyNS42MjUtMS41MjUgMC0uOS0uNjI1LTEuNTI1UTI0LjkgMjEuODUgMjQgMjEuODVxLS45IDAtMS41MjUuNjI1LS42MjUuNjI1LS42MjUgMS41MjUgMCAuOS42MjUgMS41MjUuNjI1LjYyNSAxLjUyNS42MjVabTEwLjUgMHEuODUgMCAxLjQ3NS0uNjI1UTM2LjYgMjQuOSAzNi42IDI0cTAtLjktLjYyNS0xLjUyNS0uNjI1LS42MjUtMS41MjUtLjYyNS0uODUgMC0xLjQ3NS42MjUtLjYyNS42MjUtLjYyNSAxLjUyNSAwIC45LjYyNSAxLjUyNS42MjUuNjI1IDEuNTI1LjYyNVpNMjQgNDNxLTMuOTUgMC03LjQtMS41dC02LjAyNS00LjA3NVE4IDM0Ljg1IDYuNSAzMS40VDUgMjRxMC0zLjk1IDEuNS03LjQyNVE4IDEzLjEgMTAuNTc1IDEwLjU1IDEzLjE1IDggMTYuNiA2LjVUMjQgNXEzLjk1IDAgNy40MjUgMS41UTM0LjkgOCAzNy40NSAxMC41NSA0MCAxMy4xIDQxLjUgMTYuNTc1IDQzIDIwLjA1IDQzIDI0cTAgMy45NS0xLjUgNy40dC00LjA1IDYuMDI1UTM0LjkgNDAgMzEuNDI1IDQxLjUgMjcuOTUgNDMgMjQgNDNabTAtMi4yNXE3IDAgMTEuODc1LTQuOVQ0MC43NSAyNHEwLTctNC44NzUtMTEuODc1VDI0IDcuMjVxLTYuOTUgMC0xMS44NSA0Ljg3NVE3LjI1IDE3IDcuMjUgMjRxMCA2Ljk1IDQuOSAxMS44NSA0LjkgNC45IDExLjg1IDQuOVpNMjQgMjRaIi8+PC9zdmc+';
+	// The host's Save, Save & Exit and Exit folded into one menu in narrow
+	// embeds of the simple theme (updateSimpleEmbedMenu in SimpleClassic.js)
+	Editor.thinSaveImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCIgdmlld0JveD0iMCAwIDQ4IDQ4Ij48ZyBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMi4yNSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTEwLjUgNy42aDIyLjZsNy4zIDcuM3YyMi42cTAgMi45LTIuOSAyLjloLTI3cS0yLjkgMC0yLjktMi45di0yN3EwLTIuOSAyLjktMi45WiIvPjxwYXRoIGQ9Ik0xNS4yIDcuNnY4LjZoMTQuNlY3LjYiLz48Y2lyY2xlIGN4PSIyNCIgY3k9IjI5LjgiIHI9IjQuOCIvPjwvZz48L3N2Zz4=';
 	Editor.thinViewImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTUgMzlWOWgzOHYzMFptMjguNTUtMjAuNmg3LjJ2LTcuMTVoLTcuMlptMCA4Ljk1aDcuMnYtNi43aC03LjJabS0yNi4zIDkuNEgzMS4zdi0yNS41SDcuMjVabTI2LjMgMGg3LjJWMjkuNmgtNy4yWiIvPjwvc3ZnPg==';
 	Editor.thinUserAddImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTM2LjYgMjcuNXYtNi4zNWgtNi4zNXYtMi4zaDYuMzVWMTIuNWgyLjN2Ni4zNWg2LjM1djIuM0gzOC45djYuMzVaTTE4IDIzLjM1cS0yLjkgMC00Ljc3NS0xLjg3NVExMS4zNSAxOS42IDExLjM1IDE2LjdxMC0yLjkgMS44NzUtNC43NVQxOCAxMC4xcTIuOSAwIDQuNzc1IDEuODUgMS44NzUgMS44NSAxLjg3NSA0Ljc1dC0xLjg3NSA0Ljc3NVEyMC45IDIzLjM1IDE4IDIzLjM1Wk0zIDM4LjZ2LTMuOHEwLTEuNS44LTIuNzV0Mi4yNS0xLjlxMy40NS0xLjUgNi4yNzUtMi4xNSAyLjgyNS0uNjUgNS42NzUtLjY1IDIuODUgMCA1LjY1LjY1IDIuOC42NSA2LjI1IDIuMTUgMS40NS43IDIuMjc1IDEuOTI1VDMzIDM0Ljh2My44Wm0yLjI1LTIuMjVoMjUuNVYzNC44cTAtLjc1LS41LTEuNDc1LS41LS43MjUtMS4zLTEuMTI1LTMuMi0xLjUtNS42NzUtMi4wNVEyMC44IDI5LjYgMTggMjkuNnEtMi44IDAtNS4zLjU1VDcgMzIuMnEtLjguNC0xLjI3NSAxLjEyNS0uNDc1LjcyNS0uNDc1IDEuNDc1Wk0xOCAyMS4xcTEuODUgMCAzLjEtMS4yNXQxLjI1LTMuMTVxMC0xLjg1LTEuMjUtMy4xVDE4IDEyLjM1cS0xLjg1IDAtMy4xIDEuMjV0LTEuMjUgMy4xcTAgMS45IDEuMjUgMy4xNVQxOCAyMS4xWm0wLTQuNFptMCAxOS42NVoiLz48L3N2Zz4=';
+	Editor.thinSearchImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCIgdmlld0JveD0iMCAwIDQ4IDQ4Ij48Y2lyY2xlIGN4PSIyMCIgY3k9IjIwIiByPSIxMi41IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMi4zIi8+PHBhdGggZD0iTTI5LjIgMjkuMkw0MS41IDQxLjUiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLXdpZHRoPSIyLjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPg==';
 	Editor.thinUserFlashImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTkgMzguNnYtMy44cTAtMS42Ljg1LTIuOC44NS0xLjIgMi4yLTEuODUgMy4yLTEuNCA2LjEyNS0yLjEgMi45MjUtLjcgNS44MjUtLjcgMS40NSAwIDIuOS4xNzV0Mi45LjUyNXYyLjJxLTEuNDUtLjM1LTIuODc1LS41UTI1LjUgMjkuNiAyNCAyOS42cS0yLjc1IDAtNS40LjYtMi42NS42LTUuNiAyLS43NS40LTEuMjUgMS4xMjV0LS41IDEuNDc1djEuNTVIMjkuOHYyLjI1Wm0yLjI1LTIuMjVIMjkuOFptMTIuNzUtMTNxLTIuOSAwLTQuNzc1LTEuODc1UTE3LjM1IDE5LjYgMTcuMzUgMTYuN3EwLTIuOSAxLjg3NS00Ljc1VDI0IDEwLjFxMi45IDAgNC43NzUgMS44NSAxLjg3NSAxLjg1IDEuODc1IDQuNzV0LTEuODc1IDQuNzc1UTI2LjkgMjMuMzUgMjQgMjMuMzVabTAtMi4yNXExLjg1IDAgMy4xLTEuMjV0MS4yNS0zLjE1cTAtMS44NS0xLjI1LTMuMVQyNCAxMi4zNXEtMS44NSAwLTMuMSAxLjI1dC0xLjI1IDMuMXEwIDEuOSAxLjI1IDMuMTVUMjQgMjEuMVptMC00LjRabTEyLjg1IDI4LjA1di03LjhoLTMuNHYtMTAuMWg5LjE1bC0zLjggNy42NWgzLjdaIi8+PC9zdmc+';
 	Editor.thinShareImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTExLjkgNDVxLTEuMiAwLTIuMDUtLjg1UTkgNDMuMyA5IDQyLjFWMTguOHEwLTEuMTUuODUtMiAuODUtLjg1IDIuMDUtLjg1aDYuOXYyLjI1aC02LjlxLS4yNSAwLS40NS4ydC0uMi40djIzLjNxMCAuMjUuMi40NXQuNDUuMmgyNC4ycS4yNSAwIC40NS0uMnQuMi0uNDVWMTguOHEwLS4yLS4yLS40dC0uNDUtLjJoLTYuOTV2LTIuMjVoNi45NXExLjIgMCAyLjA1Ljg1Ljg1Ljg1Ljg1IDJ2MjMuM3EwIDEuMi0uODUgMi4wNS0uODUuODUtMi4wNS44NVptMTAuOTUtMTQuNVY4LjFsLTQuNiA0LjU1LTEuNjUtMS42IDcuMzUtNy4zNSA3LjM1IDcuMzUtMS42IDEuNi00LjYtNC41NXYyMi40WiIvPjwvc3ZnPg==';
 	Editor.thinTextImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTMuNCA0NC42di05LjI1aDMuNTV2LTIyLjdIMy40VjMuNGg5LjI1djMuNTVoMjIuN1YzLjRoOS4yNXY5LjI1aC0zLjU1djIyLjdoMy41NXY5LjI1aC05LjI1di0zLjU1aC0yMi43djMuNTVabTkuMjUtNS44NWgyMi43di0zLjRoMy40di0yMi43aC0zLjR2LTMuNGgtMjIuN3YzLjRoLTMuNHYyMi43aDMuNFptMy4xNS02LjI1IDcuMzUtMTkuMTVoMS42NWw3LjQ1IDE5LjE1aC0yLjFMMjggMjdoLTcuODVsLTIuMSA1LjVabTQuOTUtNy4zNWg2LjVMMjQuMSAxNi44aC0uM1ptLTE1LjEtMTQuOGg0Ljd2LTQuN2gtNC43Wm0zMiAwaDQuN3YtNC43aC00LjdabTAgMzJoNC43di00LjdoLTQuN1ptLTMyIDBoNC43di00LjdoLTQuN1ptMzItMzJabTAgMjcuM1ptLTI3LjMgMFptMC0yNy4zWiIvPjwvc3ZnPg==';
 	Editor.thinRectangleImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTUgMzlWOWgzOHYzMFptMi4yNS0yLjI1aDMzLjV2LTI1LjVINy4yNVptMCAwdi0yNS41IDI1LjVaIi8+PC9zdmc+';
+	// The icon of the Layout menu of Classic (Editor.layoutImage of grapheditor),
+	// its three boxes and their connectors, in the box and the weight of the thin
+	// icons (lines of 1.125 px from 2.5 to 21.5 px of the 24 px button): the Layout
+	// menu of the top bar of Simple (simpleLayoutElt in SimpleClassic.js)
+	Editor.thinLayoutImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS4xMjUiPjxyZWN0IHg9IjMuMDUiIHk9IjkuNyIgd2lkdGg9IjUuNTUiIGhlaWdodD0iNC42Ii8+PHJlY3QgeD0iMTUuNCIgeT0iNC45NSIgd2lkdGg9IjUuNTUiIGhlaWdodD0iNC42Ii8+PHJlY3QgeD0iMTUuNCIgeT0iMTQuNDUiIHdpZHRoPSI1LjU1IiBoZWlnaHQ9IjQuNiIvPjxwYXRoIGQ9Ik04LjYgMTJIMTJNMTUuNCA3LjI1SDEyVjE2Ljc1SDE1LjQiLz48L3N2Zz4=';
 	Editor.thinDataImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTI4Ljg1IDM5LjF2LTIuMjVIMzRxMS4yIDAgMi4wMjUtLjgyNVQzNi44NSAzNHYtNC45cTAtMS43NSAxLjA3NS0zLjEyNXQyLjcyNS0xLjgyNXYtLjNxLTEuNjUtLjQ1LTIuNzI1LTEuODI1UTM2Ljg1IDIwLjY1IDM2Ljg1IDE4LjlWMTRxMC0xLjItLjgyNS0yLjAyNVQzNCAxMS4xNWgtNS4xNVY4LjlIMzRxMi4xNSAwIDMuNjI1IDEuNVQzOS4xIDE0djQuOXEwIDEuMjUuODUgMi4wNzUuODUuODI1IDIuMS44MjVoLjg1djQuNGgtLjg1cS0xLjI1IDAtMi4xLjgyNS0uODUuODI1LS44NSAyLjA3NVYzNHEwIDIuMS0xLjUgMy42VDM0IDM5LjFaTTE0IDM5LjFxLTIuMTUgMC0zLjYyNS0xLjVUOC45IDM0di00LjlxMC0xLjI1LS44NS0yLjA3NS0uODUtLjgyNS0yLjEtLjgyNUg1LjF2LTQuNGguODVxMS4yNSAwIDIuMS0uODI1Ljg1LS44MjUuODUtMi4wNzVWMTRxMC0yLjEgMS41LTMuNlQxNCA4LjloNS4xNXYyLjI1SDE0cS0xLjIgMC0yLjAyNS44MjVUMTEuMTUgMTR2NC45cTAgMS43NS0xLjA3NSAzLjEyNVQ3LjM1IDIzLjg1di4zcTEuNjUuNDUgMi43MjUgMS44MjVRMTEuMTUgMjcuMzUgMTEuMTUgMjkuMVYzNHEwIDEuMi44MjUgMi4wMjVUMTQgMzYuODVoNS4xNXYyLjI1WiIvPjwvc3ZnPg==';
 	Editor.thinExpandImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHdpZHRoPSI0OCI+PHBhdGggZD0iTTI0IDMwLjEgMTIuNyAxOC43NWwxLjYtMS42IDkuNyA5LjcgOS43LTkuNyAxLjYgMS42NVoiLz48L3N2Zz4=';
 	Editor.thinGridImage = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iNDgiIHZpZXdCb3g9IjAgLTk2MCA5NjAgOTYwIiB3aWR0aD0iNDgiPjxwYXRoIGQ9Ik0yMjMuMjkxLTE1NC41cS0yOS4xMTcgMC00OC45NTQtMTkuODM3VDE1NC41LTIyMy4yOTFxMC0yOS4xMTggMTkuODM3LTQ4LjkxM1ExOTQuMTc0LTI5MiAyMjMuMjkxLTI5MnEyOS4xMTggMCA0OC45MTMgMTkuNzk2UTI5Mi0yNTIuNDA5IDI5Mi0yMjMuMjkxcTAgMjkuMTE3LTE5Ljc5NiA0OC45NTQtMTkuNzk1IDE5LjgzNy00OC45MTMgMTkuODM3Wm0yNTYuOCAwcS0yOS4wNDggMC00OC44ODUtMTkuODM3LTE5LjgzNi0xOS44MzctMTkuODM2LTQ4Ljk1NCAwLTI5LjExOCAxOS43NDUtNDguOTEzUTQ1MC44NjEtMjkyIDQ3OS45MDktMjkydDQ4Ljg4NSAxOS43OTZxMTkuODM2IDE5Ljc5NSAxOS44MzYgNDguOTEzIDAgMjkuMTE3LTE5Ljc0NSA0OC45NTQtMTkuNzQ2IDE5LjgzNy00OC43OTQgMTkuODM3Wm0yNTYuNjE4IDBxLTI5LjExOCAwLTQ4LjkxMy0xOS44MzdRNjY4LTE5NC4xNzQgNjY4LTIyMy4yOTFxMC0yOS4xMTggMTkuNzk2LTQ4LjkxM1E3MDcuNTkxLTI5MiA3MzYuNzA5LTI5MnEyOS4xMTcgMCA0OC45NTQgMTkuNzk2IDE5LjgzNyAxOS43OTUgMTkuODM3IDQ4LjkxMyAwIDI5LjExNy0xOS44MzcgNDguOTU0VDczNi43MDktMTU0LjVaTTIyMy4yOTEtNDExLjM3cS0yOS4xMTcgMC00OC45NTQtMTkuNzQ1LTE5LjgzNy0xOS43NDYtMTkuODM3LTQ4Ljc5NHQxOS44MzctNDguODg1cTE5LjgzNy0xOS44MzYgNDguOTU0LTE5LjgzNiAyOS4xMTggMCA0OC45MTMgMTkuNzQ1UTI5Mi01MDkuMTM5IDI5Mi00ODAuMDkxdC0xOS43OTYgNDguODg1cS0xOS43OTUgMTkuODM2LTQ4LjkxMyAxOS44MzZabTI1Ni44IDBxLTI5LjA0OCAwLTQ4Ljg4NS0xOS43NDUtMTkuODM2LTE5Ljc0Ni0xOS44MzYtNDguNzk0dDE5Ljc0NS00OC44ODVxMTkuNzQ2LTE5LjgzNiA0OC43OTQtMTkuODM2dDQ4Ljg4NSAxOS43NDVxMTkuODM2IDE5Ljc0NiAxOS44MzYgNDguNzk0dC0xOS43NDUgNDguODg1cS0xOS43NDYgMTkuODM2LTQ4Ljc5NCAxOS44MzZabTI1Ni42MTggMHEtMjkuMTE4IDAtNDguOTEzLTE5Ljc0NVE2NjgtNDUwLjg2MSA2NjgtNDc5LjkwOXQxOS43OTYtNDguODg1cTE5Ljc5NS0xOS44MzYgNDguOTEzLTE5LjgzNiAyOS4xMTcgMCA0OC45NTQgMTkuNzQ1IDE5LjgzNyAxOS43NDYgMTkuODM3IDQ4Ljc5NHQtMTkuODM3IDQ4Ljg4NXEtMTkuODM3IDE5LjgzNi00OC45NTQgMTkuODM2Wk0yMjMuMjkxLTY2OHEtMjkuMTE3IDAtNDguOTU0LTE5Ljc5Ni0xOS44MzctMTkuNzk1LTE5LjgzNy00OC45MTMgMC0yOS4xMTcgMTkuODM3LTQ4Ljk1NHQ0OC45NTQtMTkuODM3cTI5LjExOCAwIDQ4LjkxMyAxOS44MzdRMjkyLTc2NS44MjYgMjkyLTczNi43MDlxMCAyOS4xMTgtMTkuNzk2IDQ4LjkxM1EyNTIuNDA5LTY2OCAyMjMuMjkxLTY2OFptMjU2LjggMHEtMjkuMDQ4IDAtNDguODg1LTE5Ljc5Ni0xOS44MzYtMTkuNzk1LTE5LjgzNi00OC45MTMgMC0yOS4xMTcgMTkuNzQ1LTQ4Ljk1NCAxOS43NDYtMTkuODM3IDQ4Ljc5NC0xOS44Mzd0NDguODg1IDE5LjgzN3ExOS44MzYgMTkuODM3IDE5LjgzNiA0OC45NTQgMCAyOS4xMTgtMTkuNzQ1IDQ4LjkxM1E1MDkuMTM5LTY2OCA0ODAuMDkxLTY2OFptMjU2LjYxOCAwcS0yOS4xMTggMC00OC45MTMtMTkuNzk2UTY2OC03MDcuNTkxIDY2OC03MzYuNzA5cTAtMjkuMTE3IDE5Ljc5Ni00OC45NTQgMTkuNzk1LTE5LjgzNyA0OC45MTMtMTkuODM3IDI5LjExNyAwIDQ4Ljk1NCAxOS44Mzd0MTkuODM3IDQ4Ljk1NHEwIDI5LjExOC0xOS44MzcgNDguOTEzUTc2NS44MjYtNjY4IDczNi43MDktNjY4WiIvPjwvc3ZnPg==';
@@ -108,6 +124,165 @@
 			graph: {background: '#182E3E', gridColor: '#4D94C7'}}];
 	
 	/**
+	 * Returns the given entries of the configuration key styles for the themes
+	 * of Format.js: the same array if no entry has styles by kind, else a
+	 * copy in which each entry with styles by kind and without commonStyle,
+	 * vertexStyle and edgeStyle also has the fill, line and font colors of its
+	 * process (over vertex) as vertexStyle and the line and font colors of its
+	 * connectors as edgeStyle (name, background, adaptiveColors and arcSize
+	 * are only for the Diagram tab of Fusion, see Editor.getConfigStyleTheme).
+	 */
+	Editor.getClassicStyleEntries = function(styles)
+	{
+		var result = styles;
+
+		var color = function(value)
+		{
+			return (typeof value === 'string' && /^[#a-zA-Z0-9(), .%-]{1,100}$/.test(value)) ? value : null;
+		};
+
+		var pick = function(keys, names)
+		{
+			var picked = null;
+
+			for (var i = 0; i < names.length; i++)
+			{
+				for (var j = 0; j < keys.length; j++)
+				{
+					var value = (keys[j] != null && typeof keys[j] === 'object' &&
+						Object.prototype.hasOwnProperty.call(keys[j], names[i])) ?
+						color(keys[j][names[i]]) : null;
+
+					if (value != null)
+					{
+						picked = picked || {};
+						picked[names[i]] = value;
+					}
+				}
+			}
+
+			return picked;
+		};
+
+		for (var i = 0; i < styles.length; i++)
+		{
+			var entry = styles[i];
+
+			if (entry != null && typeof entry === 'object' && entry.styles != null &&
+				typeof entry.styles === 'object' && entry.commonStyle == null &&
+				entry.vertexStyle == null && entry.edgeStyle == null)
+			{
+				if (result === styles)
+				{
+					result = styles.slice();
+				}
+
+				var copy = {};
+				var keys = Object.keys(entry);
+
+				for (var j = 0; j < keys.length; j++)
+				{
+					if (keys[j] != '__proto__' && keys[j] != 'constructor' && keys[j] != 'prototype')
+					{
+						copy[keys[j]] = entry[keys[j]];
+					}
+				}
+
+				var s = entry.styles;
+				var vertex = pick([s.vertex, s.process], ['fillColor', 'strokeColor', 'fontColor']);
+				var edge = pick([s.edge], ['strokeColor', 'fontColor']);
+
+				if (vertex != null)
+				{
+					copy.vertexStyle = vertex;
+				}
+
+				if (edge != null)
+				{
+					copy.edgeStyle = edge;
+				}
+
+				result[i] = copy;
+			}
+		}
+
+		return result;
+	};
+
+	/**
+	 * The Classic colors of the Diagram tab: the entries of Editor.styles by
+	 * their index that Fusion shows with a name, some adjusted (entry, which
+	 * replaces the entry of Editor.styles, so Classic keeps its themes; with
+	 * textDefault text gets the default font color). The other entries are
+	 * only in Classic (Slate is in Mono and Indigo in Navy). The named themes
+	 * of the Style tab of Simple show the same (the feature namedThemes,
+	 * DiagramStylePanel.getNamedGraphStyles in Format.js).
+	 */
+	Editor.fusionClassicThemes = [{name: 'themeSand', index: 1},
+		{name: 'themeTeal', index: 2, textDefault: true},
+		{name: 'themeNavy', index: 3, textDefault: true},
+		{name: 'themeSage', index: 5, entry: {commonStyle: {fontColor: '#33364A',
+			strokeColor: '#788AA3', fillColor: '#B2C9AB'}}},
+		{name: 'themeCream', index: 9},
+		{name: 'themeBlush', index: 11},
+		{name: 'themeAqua', index: 12},
+		{name: 'themeCoral', index: 15, entry: {vertexStyle: {strokeColor: '#FFFFFF', fillColor: '#F08E81'},
+			edgeStyle: {strokeColor: '#182E3E'}, commonStyle: {fontColor: 'light-dark(#1A1A1A, #FFFFFF)'}}},
+		{name: 'themeApricot', index: 16},
+		{name: 'themeSky', index: 17, entry: {vertexStyle: {strokeColor: '#BAC8D3', fillColor: '#B1DDF0',
+			fontColor: '#182E3E'}, edgeStyle: {strokeColor: '#4A7A96'}}}];
+
+	/**
+	 * Maximum length of the configured name.
+	 */
+	Editor.calmMaxNameLength = 40;
+
+	/**
+	 * Returns the name of the given theme of the configuration (name: a string
+	 * or an object with a string per language code, with the language of the
+	 * app, then its main language, then en, then the first string) or null.
+	 */
+	Editor.getStyleThemeName = function(name)
+	{
+		var result = null;
+
+		if (typeof name === 'string')
+		{
+			result = name;
+		}
+		else if (name != null && typeof name === 'object' && !Array.isArray(name))
+		{
+			var lang = (typeof mxClient !== 'undefined' && mxClient.language != null) ?
+				String(mxClient.language) : 'en';
+			var keys = [lang, lang.split(/[-_]/)[0], 'en'];
+
+			for (var i = 0; i < keys.length && result == null; i++)
+			{
+				if (Object.prototype.hasOwnProperty.call(name, keys[i]) &&
+					typeof name[keys[i]] === 'string')
+				{
+					result = name[keys[i]];
+				}
+			}
+
+			var all = Object.keys(name);
+
+			for (var i = 0; i < all.length && result == null; i++)
+			{
+				if (typeof name[all[i]] === 'string')
+				{
+					result = name[all[i]];
+				}
+			}
+		}
+
+		result = (result != null) ? mxUtils.trim(result) : null;
+
+		return (result != null && result.length > 0) ?
+			result.substring(0, Editor.calmMaxNameLength) : null;
+	};
+
+	/**
 	 * 
 	 */
 	Editor.logoImage = 'data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiIHN0YW5kYWxvbmU9Im5vIj8+CjxzdmcKICAgeG1sbnM6ZGM9Imh0dHA6Ly9wdXJsLm9yZy9kYy9lbGVtZW50cy8xLjEvIgogICB4bWxuczpjYz0iaHR0cDovL2NyZWF0aXZlY29tbW9ucy5vcmcvbnMjIgogICB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiCiAgIHhtbG5zOnN2Zz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciCiAgIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIKICAgeG1sOnNwYWNlPSJwcmVzZXJ2ZSIKICAgZW5hYmxlLWJhY2tncm91bmQ9Im5ldyAwIDAgMzA2LjE4NSAxMjAuMjk2IgogICB2aWV3Qm94PSIyNCAyNiA2OCA2OCIKICAgeT0iMHB4IgogICB4PSIwcHgiCiAgIHZlcnNpb249IjEuMSI+CiAgIAkgPGc+PGxpbmUKICAgICAgIHkyPSI3Mi4zOTQiCiAgICAgICB4Mj0iNDEuMDYxIgogICAgICAgeTE9IjQzLjM4NCIKICAgICAgIHgxPSI1OC4wNjkiCiAgICAgICBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiCiAgICAgICBzdHJva2Utd2lkdGg9IjMuNTUyOCIKICAgICAgIHN0cm9rZT0iI0ZGRkZGRiIKICAgICAgIGZpbGw9Im5vbmUiIC8+PGxpbmUKICAgICAgIHkyPSI3Mi4zOTQiCiAgICAgICB4Mj0iNzUuMDc2IgogICAgICAgeTE9IjQzLjM4NCIKICAgICAgIHgxPSI1OC4wNjgiCiAgICAgICBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiCiAgICAgICBzdHJva2Utd2lkdGg9IjMuNTAwOCIKICAgICAgIHN0cm9rZT0iI0ZGRkZGRiIKICAgICAgIGZpbGw9Im5vbmUiIC8+PGc+PHBhdGgKICAgICAgICAgZD0iTTUyLjc3Myw3Ny4wODRjMCwxLjk1NC0xLjU5OSwzLjU1My0zLjU1MywzLjU1M0gzNi45OTljLTEuOTU0LDAtMy41NTMtMS41OTktMy41NTMtMy41NTN2LTkuMzc5ICAgIGMwLTEuOTU0LDEuNTk5LTMuNTUzLDMuNTUzLTMuNTUzaDEyLjIyMmMxLjk1NCwwLDMuNTUzLDEuNTk5LDMuNTUzLDMuNTUzVjc3LjA4NHoiCiAgICAgICAgIGZpbGw9IiNGRkZGRkYiIC8+PC9nPjxnCiAgICAgICBpZD0iZzM0MTkiPjxwYXRoCiAgICAgICAgIGQ9Ik02Ny43NjIsNDguMDc0YzAsMS45NTQtMS41OTksMy41NTMtMy41NTMsMy41NTNINTEuOTg4Yy0xLjk1NCwwLTMuNTUzLTEuNTk5LTMuNTUzLTMuNTUzdi05LjM3OSAgICBjMC0xLjk1NCwxLjU5OS0zLjU1MywzLjU1My0zLjU1M0g2NC4yMWMxLjk1NCwwLDMuNTUzLDEuNTk5LDMuNTUzLDMuNTUzVjQ4LjA3NHoiCiAgICAgICAgIGZpbGw9IiNGRkZGRkYiIC8+PC9nPjxnPjxwYXRoCiAgICAgICAgIGQ9Ik04Mi43NTIsNzcuMDg0YzAsMS45NTQtMS41OTksMy41NTMtMy41NTMsMy41NTNINjYuOTc3Yy0xLjk1NCwwLTMuNTUzLTEuNTk5LTMuNTUzLTMuNTUzdi05LjM3OSAgICBjMC0xLjk1NCwxLjU5OS0zLjU1MywzLjU1My0zLjU1M2gxMi4yMjJjMS45NTQsMCwzLjU1MywxLjU5OSwzLjU1MywzLjU1M1Y3Ny4wODR6IgogICAgICAgICBmaWxsPSIjRkZGRkZGIiAvPjwvZz48L2c+PC9zdmc+';
@@ -156,7 +331,69 @@
 	 * Error image for not found images
 	 */	
 	Editor.settingsKey = '.drawio-config';
-	
+
+	/**
+	 * Configuration that the embedding host edits in the Configuration dialog
+	 * as {config, excludedKeys}, or null if the host has no Configuration
+	 * dialog. Set with configurationEditor in Editor.configure.
+	 */
+	Editor.configurationEditor = null;
+
+	/**
+	 * Origin of the configure message in embed mode (configure=1), or null.
+	 * The Configuration dialog sends the host's configuration to this origin
+	 * only (see Editor.getConfigurationTargetOrigin).
+	 */
+	Editor.configureOrigin = null;
+
+	/**
+	 * Returns the target origin for the host's configuration in embed mode
+	 * (see Editor.configurationEditor): the origin of the configure message.
+	 * If that origin cannot be a target (opaque origins, which are 'null',
+	 * and file: URLs, which are 'file://'), this returns * for a frame, as its
+	 * parent unloads it when it navigates elsewhere, and null for a popup, as
+	 * its opener can navigate elsewhere and still be its opener.
+	 */
+	Editor.getConfigurationTargetOrigin = function()
+	{
+		var origin = Editor.configureOrigin;
+
+		if (origin == null || origin == 'null' || origin.substring(0, 5) == 'file:')
+		{
+			origin = (window.opener != null) ? null : '*';
+		}
+
+		return origin;
+	};
+
+	/**
+	 * Returns true if the given theme, or the current theme, is the previous
+	 * look of the Simple theme (SimpleClassic.js), not Simple Modern (the
+	 * theme modern, see Editor.isSimpleModern in SimpleUi.js, which builds
+	 * without the theme do not have). Shared code that keeps the behaviour of
+	 * the previous look checks this and has the comment SIMPLE-CLASSIC on the
+	 * same line (the test simple-classic-seam of test/simple-modern), so the
+	 * old branches are found when the previous look is removed.
+	 */
+	Editor.isSimpleClassic = function(theme)
+	{
+		return ((theme != null) ? theme : Editor.currentTheme) == 'simple' &&
+			!(typeof Editor.isSimpleModern === 'function' && Editor.isSimpleModern(theme));
+	};
+
+	/**
+	 * Returns true if the shape pickers that open with a click (a click on a
+	 * hover arrow, a double click on the diagram, Insert > Shape...) have a
+	 * field that searches the shapes of all libraries: the feature
+	 * pickerSearch of Editor.featureDefaults (shapePickerSearch in the
+	 * configuration), on in every theme, in Sketch and Minimal in the web app
+	 * (since 22 November 2026).
+	 */
+	Editor.isShapePickerSearchEnabled = function()
+	{
+		return Editor.isFeatureEnabled('pickerSearch');
+	};
+
 	/**
 	 * Default value for custom libraries in mxSettings.
 	 */
@@ -166,6 +403,13 @@
 	 * Default value for custom libraries in mxSettings.
 	 */
 	Editor.enableCustomLibraries = true;
+
+	/**
+	 * Requests data URIs from the icon search service so inserted icons
+	 * are self-contained (no remote image references in the file). Off by
+	 * default online to keep files small.
+	 */
+	Editor.inlineExtIcons = false;
 	
 	/**
 	 * Not yet implemented. Reading uncompressed supported.
@@ -216,6 +460,13 @@
 	}
 
 	/**
+	 * Language bundles installed for offline use on startup (array of
+	 * language codes, see the defaultLanguages configuration key). The
+	 * service worker validates each code against its lazy manifest.
+	 */
+	Editor.defaultLanguages = null;
+
+	/**
 	 * Specifies if web fonts are enabled.
 	 */
 	Editor.enableWebFonts = !window.mxIsElectron;
@@ -236,6 +487,20 @@
 	Editor.enableShadowOption = !mxClient.IS_SF;
 
 	/**
+	 * Default of the switch Automatic default style of Simple Modern (new
+	 * shapes get the Calm style, see SimpleCalm.js) for users who have not
+	 * chosen. Set with the configuration key automaticDefaultStyle.
+	 */
+	Editor.automaticDefaultStyle = true;
+
+	/**
+	 * Colors of the automatic default style by kind of shape, light and dark
+	 * (the Calm values if null, see Editor.getCalmColors in SimpleCalm.js).
+	 * Set with the configuration key automaticDefaultStyleColors.
+	 */
+	Editor.automaticDefaultStyleColors = null;
+
+	/**
 	 * Disables the export URL function.
 	 */
 	Editor.enableExportUrl = true;
@@ -246,13 +511,18 @@
 	Editor.enableRealtime = true;
 
 	/**
-	 * Enables cache for patches and Pusher for messages. Default is true.
+	 * Enables the realtime cache for the patches of saves, which sends their
+	 * notifications on to the other clients' sockets. Default is true.
+	 * The cache is a draw.io server, so lockdown never uses it: saves used to
+	 * send it the channel ID, the cache secret and a notification. Sync works
+	 * without the cache (catchup reloads the file).
 	 */
-	Editor.enableRealtimeCache = true;
-	
+	Editor.enableRealtimeCache = urlParams['lockdown'] != '1';
+
 	/**
-	 * Enables P2P instead of Pusher for messages. (Ignored if enableRealtimeCache is false.)
-	 * Default is false.
+	 * Sends the notification of a save over the socket after the cache
+	 * response instead of having the cache send it on with the patch.
+	 * (Ignored if enableRealtimeCache is false.) Default is false.
 	 */
 	Editor.p2pSyncNotify = false;
 	
@@ -300,6 +570,884 @@
 	Editor.enableAnimations = true;
 
 	/**
+	 * Specifies if Explore, custom link actions and plugins open the
+	 * force-directed explorer (see ForceExplorer). Default is true. false
+	 * restores the classic Explore view.
+	 */
+	Editor.forceExplore = true;
+
+	/**
+	 * Specifies if the full-page lightbox (lightbox=1) shows the new
+	 * Lightbox (LightboxModern.js): floating bars in the look of Simple
+	 * Modern instead of the black toolbar. Default is false. The URL
+	 * parameter viewer-ui=modern switches it on, viewer-ui=classic off, and
+	 * without that parameter the configuration key enableModernLightbox
+	 * decides.
+	 */
+	Editor.enableModernLightbox = urlParams['viewer-ui'] == 'modern';
+
+	/**
+	 * Specifies if selected shapes with connections show a handle that moves
+	 * them with their connected shapes on springs (see SpringMove). Default
+	 * is false.
+	 */
+	Editor.springMove = false;
+
+	/**
+	 * Specifies if Tidy up and Style My Diagram are offered (see
+	 * tidy/TidyActions.js). Default is false. enableTidy in the configuration
+	 * or tidy=1 in the URL switch them on, tidy=0 in the URL wins over the
+	 * configuration (other values of tidy leave it to the configuration).
+	 */
+	Editor.enableTidy = urlParams['tidy'] == '1';
+
+	/**
+	 * The defaults of a feature that comes to the web app first (online) and
+	 * a release later to the desktop app, Confluence and Jira (atlassian) and
+	 * the hosts of the embed mode (embed), see Editor.featureDefaults.
+	 */
+	Editor.featureOnline = {online: true, desktop: false, atlassian: false, embed: false};
+
+	/**
+	 * The defaults of a feature that is on in the web app, the desktop app
+	 * and the hosts of the embed mode (embed) and comes to Confluence and
+	 * Jira (atlassian, atlas=1) later, see Editor.featureDefaults.
+	 */
+	Editor.featureNotAtlassian = {online: true, desktop: true, atlassian: false, embed: true};
+
+	/**
+	 * The switches of the features of the app and their defaults by theme and
+	 * platform (see Editor.isFeatureEnabled in grapheditor/Editor.js: the URL
+	 * wins over the configuration, which wins over the default of the theme).
+	 * The themes are kennedy (Classic), simple (the Simple theme) and fusion
+	 * (the theme Fusion, Editor.isSimpleModern), sketch, min and atlas; a
+	 * theme that a row does not list has the feature off. Every new switch is
+	 * added here, in the Configuration dialog (ConfigEditor.js) and in the
+	 * documentation of the configuration. The public build (jgraph/drawio and
+	 * the Docker image, Editor.isPublicBuild) has the dialogs and menus of
+	 * before: a row without publicBuild is off there whatever the theme, the
+	 * URL and the configuration say, and the new dialogs and menus of the work
+	 * on the theme Fusion and the theme itself stay in the internal builds
+	 * (the driver, 22 November 2026: "auf die bisherigen. fusion theme mit
+	 * dialogen bleibt in den internen builds"; the columns of the platforms
+	 * below apply to the internal builds only). The desktop app is an
+	 * internal build: its release (electron-builder.yml of drawio-desktop-dev)
+	 * puts the *.min.js of the release branch of drawio-dev, fusion.min.js
+	 * among them, and styles/fusion.min.css into the public tree, so the
+	 * column desktop applies there.
+	 */
+	Editor.featureDefaults = {
+		// Arrange my diagram and Layout Settings in the layout menus
+		// (Menus.isLayoutPickerEnabled, LayoutPicker.js): the short layout
+		// menu of Simple, a first section of the layout menu of Classic, which
+		// keeps all its layouts, online first, since 22 November 2026 also in Sketch, Minimal and Atlas as in
+		// Classic (the driver: "alles was im classic ist solle auch in min,
+		// sketch und atlas sein") (Arrange › Layout ▸ of Atlas,
+		// Insert › Layout ▸ of Sketch and Minimal); Fusion is built on it.
+		// Simple has it on every platform since 25 November 2026, so that the
+		// Layout menu of its top bar has Arrange my diagram also in the desktop
+		// app, Confluence, Jira and embeds (the driver: "arrange und style
+		// überall einschalten"); the public build keeps it off (no publicBuild)
+		layoutPicker: {url: 'layoutPicker', config: 'enableLayoutPicker',
+			kennedy: Editor.featureOnline, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
+		// Tidy up and Style my diagram (Editor.isTidyOn, tidy/TidyActions.js),
+		// Tidy up as the first tile of Arrange my diagram in Classic and Simple,
+		// online first, since 22 November 2026 also in Sketch, Minimal and Atlas as in
+		// Classic (the driver: "alles was im classic ist solle auch in min,
+		// sketch und atlas sein"). Simple has them on every platform since 25
+		// November 2026, as layoutPicker (the driver: "arrange und style
+		// überall einschalten"). The public build has them off by default, and
+		// enableTidy and tidy=1 switch them on, as in release 32.7.5 (publicBuild optIn)
+		tidy: {url: 'tidy', config: 'enableTidy',
+			kennedy: Editor.featureOnline, simple: true, fusion: true,
+			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline,
+			publicBuild: 'optIn'},
+		// The search of actions and settings (EditorUi.isOmniboxEnabled,
+		// Omnibox.js); Fusion is built on it
+		omnibox: {url: 'omnibox', config: 'enableOmnibox',
+			kennedy: false, simple: Editor.featureOnline, fusion: true, fixed: ['fusion']},
+		// The inline toolbar of Fusion in every theme (the driver, 17 November
+		// 2026: "Ich möchte die neue Fusion-Theme Inline-Toolbar für alles
+		// verwenden mit dem Switch"), with two switches as in release 32.7.5
+		// (the driver, 22 November 2026: "Schlüssel wieder getrennt wie im
+		// Release (enableInlineToolbar für Toolbar und Verbinder,
+		// enableShapeInlineToolbar für Shapes) mit neuen Standards je Theme,
+		// inlineToolbar=1 in der Adresse schaltet beide ein"), the toggles of
+		// the Configuration dialog and no item in the menus. The toolbar
+		// itself, its toolbar for selected connectors with their labels and
+		// ties and Insert in the context menu of the background
+		// (Editor.isInlineToolbarEnabled): on in every theme and on every
+		// platform, as before the split (the driver, 22 November 2026:
+		// "nichts wegnehmen und nichts hinzu bei der inline toolbar
+		// bedingungen"). The public build has them as the other builds
+		// (publicBuild): release 32.7.5 had the toolbar with these keys
+		inlineToolbars: {url: 'inlineToolbar', config: 'enableInlineToolbar',
+			kennedy: true, simple: true, fusion: true, sketch: true, min: true, atlas: true,
+			publicBuild: true},
+		// The inline toolbar for selections with a shape, also with
+		// connectors (Editor.isShapeInlineToolbarEnabled, needs
+		// inlineToolbars, see InlineToolbar.isToolbarSelection): off in
+		// Classic (also dark and default), Sketch and Atlas, on in Simple,
+		// Minimal and Fusion, on every platform (the driver, 22 November
+		// 2026); an explicit enableShapeInlineToolbar wins over the default
+		// and inlineToolbar=1/0 in the URL over the configuration
+		shapeInlineToolbars: {url: 'inlineToolbar', config: 'enableShapeInlineToolbar',
+			kennedy: false, simple: true, fusion: true, sketch: false, min: true, atlas: false,
+			publicBuild: true},
+		// The search field of the shape pickers that open with a click
+		// (Editor.isShapePickerSearchEnabled), on every platform as it came
+		// with the search of Fusion; Atlas looks like Classic. Sketch and
+		// Minimal have it online since 22 November 2026, as Classic (the
+		// driver: "alles was im classic ist solle auch in min, sketch und
+		// atlas sein")
+		pickerSearch: {config: 'shapePickerSearch',
+			kennedy: true, simple: true, fusion: true, atlas: true,
+			sketch: Editor.featureOnline, min: Editor.featureOnline},
+		// Print with a preview of its sheets and the paper on the Preview
+		// template (Editor.isPrintPreviewEnabled, createPrintLayout in
+		// PreviewDialog.js) in Classic, Simple, Sketch, Minimal and Atlas
+		// (the driver, 17 November 2026: the same dialog in the other themes);
+		// Fusion has its own print dialog with a preview
+		printPreview: {config: 'printPreview',
+			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
+		// One Export dialog for all formats on the Preview template: the
+		// actions of the formats open it with their format and a row of the
+		// formats (Editor.isExportDialogEnabled, createExportLayout in
+		// PreviewDialog.js) in Classic, Simple, Sketch, Minimal and Atlas
+		// (the driver, 17 November 2026: "The new Export... action and the
+		// export dialog needs to go into all themes, like Print"); Fusion is
+		// built on it
+		exportDialog: {config: 'exportDialog',
+			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
+		// Short menus: File › Export... instead of Export as ▸ while the Export
+		// dialog is on (Menus.addExportEntry); false brings the submenu back.
+		// Classic keeps Export as ▸, whose entries open the Export dialog with
+		// their format (the driver, 16 November 2026: new dialog, old menu),
+		// and so do Sketch, Minimal and Atlas, whose Print... kept its place
+		// too; true gives them Export... alone
+		shortMenus: {config: 'shortMenus',
+			kennedy: false, simple: Editor.featureOnline, fusion: true, fixed: ['fusion']},
+		// Export with the last settings: Export... opens the Export dialog
+		// with the format and the settings of the last export, which the
+		// browser keeps (EditorUi.isLastExportEnabled in PreviewDialog.js),
+		// before Export as ▸ in Classic, Sketch, Minimal and Atlas and alone
+		// in the short menus and in Share; needs the Export dialog, so it is
+		// on wherever that is (the driver, 17 November 2026: on by default);
+		// enableLastExport: false or lastExport=0 switch it off
+		lastExport: {url: 'lastExport', config: 'enableLastExport',
+			kennedy: true, simple: true, fusion: true, sketch: true, min: true, atlas: true},
+		// Share with its label and the menu of Fusion: Share, Publish and Export,
+		// then Presentation mode and Explore (updateSimpleShareButton in
+		// SimpleClassic.js, the menu share of Menus.js), online first. Since 22
+		// November 2026 also in Classic, whose Share button opens the menu
+		// (App.updateButtonContainer), and in Sketch, Minimal and Atlas, which
+		// have no Share button: Share of their File menu is the menu as a
+		// submenu (Menus.isShareSubmenu; the driver: "alles was im classic ist
+		// solle auch in min, sketch und atlas sein", "für share button auch in
+		// min das neue menu"); Fusion has its own
+		shareMenu: {config: 'enableShareMenu',
+			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
+		// The toast with Undo after changes that are applied at once
+		// (Editor.isUndoToastOn): deleting shapes and pages in every theme
+		// (UndoToast.js), in Fusion also layouts, Tidy up, styles and Bundle
+		// (SimpleToast.js), on every platform; Classic (also dark) and Atlas
+		// delete as before unless it is switched on
+		undoToast: {url: 'undoToast', config: 'undoToast',
+			kennedy: false, simple: true, fusion: true, sketch: true, min: true},
+		// The icons of a link and a tooltip at the top corners of the cells
+		// of the diagram (Graph.createLinkOverlay, createTooltipOverlay, read
+		// by Editor.isLinkIconsEnabled and Editor.isTooltipIconsEnabled
+		// below) with the existing keys showLinkIcons and showTooltipIcons
+		// and the URL parameters link-icons and tooltip-icons: on in Fusion
+		// on every platform (the driver, 23 November 2026: "die link- und
+		// tooltip-symbole nur standard in fusion, nicht simple"), off in
+		// Simple, Classic, Sketch, Minimal and Atlas, where only the key, the
+		// URL or a plugin turns them on, as before. The public build (also
+		// the desktop app), which has no Fusion, keeps the keys and the URL
+		// of before (publicBuild), so the icons are off there by default
+		showLinkIcons: {url: 'link-icons', config: 'showLinkIcons',
+			kennedy: false, simple: false, fusion: true, publicBuild: true},
+		showTooltipIcons: {url: 'tooltip-icons', config: 'showTooltipIcons',
+			kennedy: false, simple: false, fusion: true, publicBuild: true},
+		// The small helpers of the keyboard and the mouse (batch 19, see
+		// EditorUi.isHelperEnabled): F10 moves the focus to the top bar
+		// (focusTopBar), the wheel scrolls the page tabs (installTabWheel)
+		// and cut-off text shows its full text as the tooltip
+		// (installEllipsisTitles), in Simple only (the driver, 20 November
+		// 2026); Fusion is built on them
+		smallHelpers: {url: 'smallHelpers', config: 'smallHelpers',
+			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+		// The library In This Diagram, the shapes and connectors of the page
+		// in the sidebar of Classic and Atlas, the shapes of Simple and the
+		// shapes window (or panel) of Sketch and Minimal (UsedShapes.js),
+		// online first, in Sketch, Minimal and Atlas since 22 November 2026 (the
+		// driver: "alles was im classic ist solle auch in min, sketch und
+		// atlas sein"); the choice of the user on this device wins over the
+		// configuration and the default (EditorUi.isUsedShapesOn). Fusion has
+		// it off by default, with a switch of its own in the list of the
+		// libraries of its Shapes card (SimpleUsedShapes.js), which the URL
+		// and the configuration do not change
+		usedShapes: {url: 'usedShapes', config: 'usedShapes',
+			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: false, fixed: ['fusion'],
+			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
+		// Libraries at the bottom of the shapes instead of More Shapes: the
+		// button of Fusion (the glyph of the libraries, Libraries and a
+		// chevron across the panel below a line, Sidebar.createLibrariesButton)
+		// in the look of the theme, which opens what More Shapes opens
+		// (Sidebar.isLibrariesButtonShown, updateMoreShapes), in Simple online
+		// first (the driver, 25 November 2026: "das bitte ins simple theme
+		// übernehmen und 'More Shapes' ersetzen"); Classic, Sketch, Minimal and
+		// Atlas keep More Shapes. Fusion always has it in the footer of its
+		// Shapes card, where it shows the libraries in the card
+		// (SimpleShapeLibraries.js)
+		librariesButton: {url: 'librariesButton', config: 'librariesButton',
+			kennedy: false, simple: Editor.featureOnline, fusion: true, fixed: ['fusion']},
+		// The page overview in the menu of the page tabs: the pages as a list
+		// or as tiles with previews, with a search (PageOverview.js,
+		// EditorUi.isPageOverviewEnabled) in Classic, Simple, Sketch, Minimal
+		// and Atlas, online first (the driver, 17 November 2026: the page menu
+		// of Fusion in every theme); Fusion shows it as All Pages
+		pageOverview: {url: 'pageOverview', config: 'pageOverview',
+			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
+		// The hints of the Format panel: Start and End in the menus of the line
+		// ends (StyleFormatPanel.isLineEndLabels) and the names of the shape
+		// and the waypoints of connectors (Line, Arrow, ...; Orthogonal,
+		// Straight, ...) as the tooltips of the menus Connection and Waypoints,
+		// which show only their images (isEdgeMenuValueTitle); Fusion is built
+		// on them, with its own labels in its fields (SimpleFillLine.js)
+		formatHints: {url: 'formatHints', config: 'enableFormatHints',
+			kennedy: false, simple: Editor.featureOnline, fusion: true, fixed: ['fusion']},
+		// The themes of the Style tab of the Format panel as named tiles in a
+		// grid without pages: Default and the Classic colors of Fusion
+		// (Editor.fusionClassicThemes) or the themes of the configuration,
+		// pointing at a tile previews it on the diagram after a rest, and a
+		// click that changes nothing is no undo step
+		// (DiagramStylePanel.isNamedGraphStyles, addNamedGraphStyles in
+		// Format.js; batch 13 of the plan for Classic and Simple). Off in
+		// Simple since 23 November 2026 (the driver: Simple has the tiles of
+		// Classic again, without names, with the pages), so Classic and
+		// Simple show the grid of previews with pages unless the URL or the
+		// configuration turns the tiles on; Fusion has its own tiles in the
+		// Diagram tab (SimpleFormat.js)
+		namedThemes: {url: 'namedThemes', config: 'namedThemes',
+			kennedy: false, simple: false, fusion: true, fixed: ['fusion']},
+		// New and Insert › Template on the Browser template of Fusion: the
+		// categories, the search and the chips of Start from
+		// (Editor.isNewDialogEnabled, createTemplateBrowser in
+		// TemplateBrowser.js) in the Classic skin in Classic, Simple, Sketch,
+		// Minimal and Atlas (the driver, 17 November 2026: "Use the new New
+		// dialog in all themes"), in the web app, the desktop app and the embed
+		// mode, not yet in Confluence and Jira (the driver, 17 November 2026:
+		// "Also Desktop und Embed bekommen den neuen Dialog, nur Confluence und
+		// Jira nicht"), in the internal builds only (the desktop app is one):
+		// the public build keeps the New dialog of before (the driver, 22
+		// November 2026: "auf die bisherigen. fusion theme mit dialogen bleibt
+		// in den internen builds"); Fusion is built on it
+		newDialog: {url: 'newDialog', config: 'newDialog',
+			kennedy: Editor.featureNotAtlassian, simple: Editor.featureNotAtlassian,
+			fusion: true, fixed: ['fusion'], sketch: Editor.featureNotAtlassian,
+			min: Editor.featureNotAtlassian, atlas: Editor.featureNotAtlassian},
+		// The start screen of Fusion: the storage dialog of the first start
+		// (Save diagrams to, the storages as tiles, the recent files) and the
+		// splash dialog after it (the storage as a card, the recent files, Open
+		// Existing Diagram and Create New Diagram) on one layout
+		// (Editor.isStartScreenEnabled, createStartStorageLayout and
+		// createStartSplashLayout in StartScreen.js) in the Classic skin in
+		// Simple (the driver, November 2026: Simple gets the start screen of
+		// Fusion), on every platform that shows the start (the web app and the
+		// desktop app; embed mode, Confluence and Jira show none); Classic,
+		// Sketch, Minimal and Atlas keep the dialogs of before; Fusion is built
+		// on it
+		startScreen: {url: 'startScreen', config: 'startScreen',
+			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+		// Page Setup, Edit Data and the dialog of Edit Tooltip and Edit Note
+		// on the Form template of Fusion: the headline with what the dialog
+		// acts on, Paper, Background, Grid and More options of Page Setup, the
+		// ID with Copy, the properties, the field with the common names,
+		// Placeholders with a hint and Export on the left of Edit Data, the
+		// toolbar with Formatted and HTML and the text in a field of Edit
+		// Tooltip and Edit Note (FormTemplate.isEnabled,
+		// createPageSetupLayout, createEditDataLayout and createMarkupLayout
+		// in FormTemplate.js) in the Classic skin in Simple, on every platform
+		// (the driver, 18 November 2026: Fusion's Edit Data, Page Setup and
+		// Edit Tooltip in Simple); Classic, Sketch, Minimal and Atlas keep
+		// the dialogs of before (the driver named only Simple) unless the
+		// switches turn them on; Fusion is built on them
+		pageSetupDialog: {url: 'pageSetupDialog', config: 'pageSetupDialog',
+			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+		editDataDialog: {url: 'editDataDialog', config: 'editDataDialog',
+			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+		markupDialog: {url: 'markupDialog', config: 'markupDialog',
+			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+		// The dialogs of package 3 of Fusion in Simple (the driver, 18
+		// November 2026: every dialog of Fusion in the Simple theme), each on
+		// the layout of Fusion in the Classic skin (FormTemplate.js, in
+		// app.min.js) in Simple on every platform; Classic, Sketch, Minimal
+		// and Atlas keep the dialogs of before; Fusion is built on them.
+		// Edit Geometry (createGeometryLayout)
+		geometryDialog: {url: 'geometryDialog', config: 'geometryDialog',
+			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+		// Edit Connection Points (createConnectionPointsLayout)
+		connectionPointsDialog: {url: 'connectionPointsDialog', config: 'connectionPointsDialog',
+			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+		// Insert and Edit Polygon (createPolygonLayout)
+		polygonDialog: {url: 'polygonDialog', config: 'polygonDialog',
+			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+		// The color dialog and the color window (addColorSections)
+		colorDialog: {url: 'colorDialog', config: 'colorDialog',
+			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+		// The custom font of the menu of the fonts (createFontLayout)
+		fontDialog: {url: 'fontDialog', config: 'fontDialog',
+			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+		// The dialogs of Fusion in Simple, package 4 (the driver, 18 November
+		// 2026: all dialogs of Fusion in Simple, in order of use, one shared
+		// layout per dialog with a Fusion and a Classic skin): each on in
+		// Simple, fixed on in Fusion, which is built on it, and off in
+		// Classic, Sketch, Minimal and Atlas (the driver named only Simple).
+		// The library editor: the shapes as a grid of cards with drag to
+		// reorder and rename in place (Editor.isLibraryDialogEnabled,
+		// createLibraryLayout in LibraryLayout.js)
+		libraryDialog: {url: 'libraryDialog', config: 'libraryDialog',
+			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+		// Plugins: the built-in plugins as checkboxes, the others as a list
+		// with Delete and Add Plugin (Editor.isPluginsDialogEnabled,
+		// createPluginsLayout in SettingsLayouts.js)
+		pluginsDialog: {url: 'pluginsDialog', config: 'pluginsDialog',
+			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+		// Configuration: the sections of the editor as categories, a search
+		// and the settings as rows, JSON as a second view
+		// (Editor.isConfigDialogEnabled, createConfigLayout in
+		// SettingsLayouts.js)
+		configDialog: {url: 'configDialog', config: 'configDialog',
+			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+		// The languages available offline: a search and the languages as rows
+		// (Editor.isLanguageDialogEnabled, createLanguagesLayout in
+		// SettingsLayouts.js)
+		languageDialog: {url: 'languageDialog', config: 'languageDialog',
+			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+		// The Settings dialog: All settings... as the last item of the
+		// Settings menu of Simple, its items as sections of rows
+		// (Editor.isSettingsDialogEnabled, showSettingsDialog in
+		// SettingsLayouts.js; Fusion has Settings… in its … menu)
+		settingsDialog: {url: 'settingsDialog', config: 'settingsDialog',
+			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+		// File › Properties: the file as a card, its options as rows and Edit
+		// Data (Editor.isPropertiesDialogEnabled, createPropertiesLayout in
+		// PropertiesLayout.js)
+		propertiesDialog: {url: 'propertiesDialog', config: 'propertiesDialog',
+			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+		// Style Rules on the Rules template: the rules as readable rows with a
+		// preview of their style and the shapes they match, Edit as JSON
+		// (Editor.isStyleRulesDialogEnabled, createStyleRulesLayout in
+		// RulesLayout.js)
+		styleRulesDialog: {url: 'styleRulesDialog', config: 'styleRulesDialog',
+			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+		// The dialogs of Fusion in Simple, package 5 (the driver, 18 November
+		// 2026: "bring ALL Fusion dialogs into the Simple theme", named only
+		// Simple): one layout per dialog in app.min.js in the Classic skin in
+		// Simple (docs/dialog-style-guide.md), the skin of Fusion in its
+		// Simple*.js files; Classic, Sketch, Minimal and Atlas keep the
+		// dialogs of before, and false or =0 shows them in Simple too.
+		// Data Sources and Add Source and Edit of a source (DataSourcesDialog,
+		// DataSourceDialog; DataSourcesLayout.js, SimpleRules.js)
+		dataSourcesDialog: {url: 'dataSourcesDialog', config: 'dataSourcesDialog',
+			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+		// The dialog Layout Settings of the layout menus (the skin of the
+		// dialog; showLayoutSettingsDialog in LayoutPicker.js; LayoutForms.js,
+		// SimpleLayouts.js)
+		layoutSettingsDialog: {url: 'layoutSettingsDialog', config: 'layoutSettingsDialog',
+			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+		// The options of the layouts: the ELK layouts, Org Chart, Balloon Tree,
+		// Mindmap and Custom (ElkLayout.runWithDialog, showOrgChartConfigDialog,
+		// showLayoutDialog, showCustomLayoutDialog; LayoutForms.js,
+		// LayoutCode.js, SimpleLayouts.js)
+		layoutDialogs: {url: 'layoutDialogs', config: 'layoutDialogs',
+			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+		// Edit Outline and Edit Text of trees (showOutlineDialog; LayoutCode.js,
+		// SimpleLayouts.js), also in Classic, Sketch, Minimal and Atlas online
+		// first (the driver on 22 November 2026: "alles was im classic ist solle auch in
+		// min, sketch und atlas sein",
+		// as Simple has it, on in the web app first as every new default of
+		// these themes)
+		outlineDialog: {url: 'outlineDialog', config: 'outlineDialog',
+			kennedy: Editor.featureOnline, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
+		// Keyboard Shortcuts as a sheet of the actions with a search instead of
+		// shortcuts.svg (ShortcutsSheet.js, SimpleHelp.js)
+		shortcutsDialog: {url: 'shortcutsDialog', config: 'shortcutsDialog',
+			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+		// Drafts and Recovery with a preview (DraftDialog, RecoveryDialog;
+		// DraftLayout.js, SimpleFiles.js)
+		draftDialog: {url: 'draftDialog', config: 'draftDialog',
+			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+		// My diagrams, the home screen of Google Drive (HomeDialog; the layout
+		// in HomeDialog.js, SimpleFiles.js)
+		homeDialog: {url: 'homeDialog', config: 'homeDialog',
+			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+		// The Text Outline of Fusion in Simple (the driver, 20 November 2026,
+		// instead of the dropped panels of batch 15: "die fünf fehlenden
+		// Dinge aus der Prüfung (4ydm) als kleinen Batch für Simple"): the
+		// window of the Text Outline on the layout of Fusion's panel in the
+		// Classic skin, with a filter over the whole page from 8 items, labels
+		// edited in place with a double click or F2, a glyph per kind, what a
+		// connector connects and the empty state
+		// (Editor.isTextOutlineWindowEnabled, createTextOutlineLayout in
+		// TextOutlineLayout.js, SimplePanels.js); on in Simple, fixed on in
+		// Fusion, which is built on it, off in Classic, Sketch, Minimal and
+		// Atlas, which keep the window of before
+		textOutlineWindow: {url: 'textOutlineWindow', config: 'textOutlineWindow',
+			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+		// The dialogs of Fusion in Simple (the driver, 18 November 2026: every
+		// dialog of Fusion in the Simple theme, in the Classic skin of
+		// docs/dialog-style-guide.md), one row per dialog, each laid out once
+		// in Dialogs.js with a Classic skin and the skin of Fusion (its
+		// Simple*.js file); Classic, Sketch, Minimal and Atlas keep the
+		// dialogs of before unless a row is switched on; Fusion is built on
+		// them. Revision History on the Preview template: the versions as a
+		// list next to the preview of the chosen version
+		// (Editor.isRevisionDialogEnabled, RevisionDialog.createLayout)
+		revisionDialog: {url: 'revisionDialog', config: 'revisionDialog',
+			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+		// More Shapes on the Browser template: the categories, the search and
+		// the libraries as tiles with their previews
+		// (Editor.isMoreShapesDialogEnabled, MoreShapesDialog.createLayout)
+		moreShapesDialog: {url: 'moreShapesDialog', config: 'moreShapesDialog',
+			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+		// Create Shape and Edit Shape on the Preview template: the code of the
+		// stencil next to a live preview of the shape
+		// (Editor.isEditShapeDialogEnabled, EditShapeDialog.createLayout)
+		editShapeDialog: {url: 'editShapeDialog', config: 'editShapeDialog',
+			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+		// The background image of the page on the Form template: the image (a
+		// URL with its size or another page) and the fill in sections
+		// (Editor.isBackgroundDialogEnabled, BackgroundImageDialog.createLayout),
+		// also in Classic, Sketch, Minimal and Atlas online first (the driver on 22 November 2026: "alles was im classic ist solle auch in
+		// min, sketch und atlas sein", as
+		// Simple has it, on in the web app first as every new default of these
+		// themes)
+		backgroundDialog: {url: 'backgroundDialog', config: 'backgroundDialog',
+			kennedy: Editor.featureOnline, simple: true, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
+		// Edit Style on the Code template of Fusion: the style in a code field
+		// with line numbers and colours, a live preview of the shape, one
+		// property per line and Copy Style (Editor.isEditStyleDialogEnabled,
+		// createEditStyleLayout in EditStyle.js) in the Classic skin in Classic
+		// and Simple, online first (the driver, 17 November 2026: "Stil
+		// bearbeiten jetzt für Simple und Classic zusammen bauen, mit Checkbox
+		// nach Regel"), since 22 November 2026 also in Sketch, Minimal and
+		// Atlas (the driver: "edit style dialog können wir in allen themes den
+		// neuen nehmen"), like Print and Export; Fusion is built on it
+		editStyleDialog: {url: 'editStyleDialog', config: 'editStyleDialog',
+			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
+		// Edit Diagram and Insert > Mermaid on the Code template of Fusion: the
+		// code field of Edit Style with line numbers and the colours of the
+		// XML or of Mermaid (CodeField.js, built for many megabytes), the page
+		// and the actions in the footer (CodeDialogs.js) in the Classic skin
+		// in Classic and Simple, online first (the driver, 18 November 2026,
+		// after Edit Style), since 22 November 2026 also in Sketch, Minimal
+		// and Atlas as Edit Style (the driver: "fusion edit diagram dialog
+		// auch in den anderen themes, wie edit style"); Fusion is built on
+		// them
+		editDiagramDialog: {url: 'editDiagramDialog', config: 'editDiagramDialog',
+			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
+		mermaidDialog: {url: 'mermaidDialog', config: 'mermaidDialog',
+			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
+		// The dialogs of Fusion in Simple, package 1 (the driver, 18 November
+		// 2026: "bring ALL Fusion dialogs into the Simple theme", Simple only):
+		// Insert > Advanced > From Text, SQL and PlantUML and Arrange > Insert >
+		// CSV on the Code template of Edit Diagram and Mermaid (CodeDialogs.js),
+		// in the Classic skin in Simple, online first; Fusion is built on them.
+		// Since 23 November 2026 with the live preview, the examples and the
+		// errors of Fusion, and From Text, SQL and CSV also in Classic,
+		// Sketch, Minimal and Atlas online, as Mermaid and PlantUML (the
+		// driver: "die vorschau bitte auch in den anderen themes aktivieren,
+		// auch für from text. also d.h. neuen fusion dialog dort verwenden")
+		fromTextDialog: {url: 'fromTextDialog', config: 'fromTextDialog',
+			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
+		sqlDialog: {url: 'sqlDialog', config: 'sqlDialog',
+			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
+		// PlantUML also in Classic, Sketch, Minimal and Atlas online, as in
+		// Simple (the driver on 22 November 2026: "alles was im classic ist solle auch in
+		// min, sketch und atlas sein")
+		plantUmlDialog: {url: 'plantUmlDialog', config: 'plantUmlDialog',
+			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
+		csvDialog: {url: 'csvDialog', config: 'csvDialog',
+			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline},
+		// Publish > Link (publishLinkDialog), Embed > IFrame, Notion, HTML,
+		// Image and SVG and the link or the code to embed (EmbedDialog) after
+		// them (embedDialog) on the Form template of Fusion: a headline with
+		// the file, sections, rows with labels, More options and the link or
+		// the code in a field with Copy (EmbedLayout.js) in the Classic skin in
+		// Simple, online first (the driver, as above); Classic, Sketch,
+		// Minimal and Atlas keep the dialogs of before unless the URL or the
+		// configuration switch them on; Fusion is built on them
+		publishLinkDialog: {url: 'publishLinkDialog', config: 'publishLinkDialog',
+			kennedy: false, simple: Editor.featureOnline, fusion: true, fixed: ['fusion']},
+		embedDialog: {url: 'embedDialog', config: 'embedDialog',
+			kennedy: false, simple: Editor.featureOnline, fusion: true, fixed: ['fusion']},
+		// Rename of files, pages and groups of pages on the Message template
+		// of Fusion: the headline with the file and where it is saved, the
+		// name on its own row (Editor.isRenameDialogEnabled,
+		// createPromptLayout in MessageTemplate.js) in the Classic skin in
+		// Simple, online first (the driver, 18 November 2026: Fusion's Rename
+		// in Simple); Classic keeps its dialog (the driver named only Simple)
+		// unless renameDialog switches it on; the other prompts keep theirs.
+		// Fusion is built on it, for all its prompts
+		renameDialog: {url: 'renameDialog', config: 'renameDialog',
+			kennedy: false, simple: Editor.featureOnline, fusion: true, fixed: ['fusion']},
+		// The sign-in to a storage as the Authorize dialog of Fusion: the
+		// headline, Remember Me, the Terms of Use, Cancel and Authorize with
+		// the logo of the storage, the end of a sign-in and the access to a
+		// file of Google Drive (Editor.isAuthDialogEnabled, AuthLayout.js) in
+		// the Classic skin in Classic and Simple (the driver, 18 November
+		// 2026), Sketch, Minimal and Atlas in the web app, the desktop app and
+		// the embed mode (the dialogs only show where the storages are
+		// offered), not in Confluence and Jira (atlas=1, which load the editor
+		// as kennedy or sketch), like newDialog; Fusion is built on it
+		authDialog: {url: 'authDialog', config: 'authDialog',
+			kennedy: Editor.featureNotAtlassian, simple: Editor.featureNotAtlassian,
+			fusion: true, fixed: ['fusion'], sketch: Editor.featureNotAtlassian,
+			min: Editor.featureNotAtlassian, atlas: Editor.featureNotAtlassian},
+		// Insert › Image and Edit Image on the layout of Fusion: the drop zone
+		// with Choose a File, the URL with Reset, a preview of the image, Crop
+		// and Embed on the left of the footer (Editor.isImageDialogEnabled,
+		// ImageDialog.createLayout in Dialogs.js) in the Classic skin in
+		// Simple (the driver, 18 November 2026: the image dialog of Simple
+		// replaced by the new one of Fusion); Classic, Sketch, Minimal and
+		// Atlas keep the dialog of before unless it is switched on; Fusion is
+		// built on it
+		imageDialog: {url: 'imageDialog', config: 'imageDialog',
+			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+		// Crop (Edit › Crop and the crop step of Insert › Image and Edit
+		// Image) on the layout of Fusion: the picture with the crop handles
+		// and its zoom next to the shape, the aspect ratio, the position and
+		// the size (Editor.isCropDialogEnabled, CropImageDialog.createLayout
+		// in Dialogs.js) in the Classic skin in Simple (the driver, 18
+		// November 2026: the crop dialog of Simple replaced by the new one of
+		// Fusion); Classic, Sketch, Minimal and Atlas keep the dialog of
+		// before unless it is switched on; Fusion is built on it
+		cropDialog: {url: 'cropDialog', config: 'cropDialog',
+			kennedy: false, simple: true, fusion: true, fixed: ['fusion']},
+		// Edit Link and Insert Link on the Form template of Fusion: the kind of
+		// the link as a list with the field of the chosen kind (the URL, the
+		// page or the custom action) and Open in New Window
+		// (Editor.isLinkDialogEnabled, createLinkLayout in FormTemplate.js) in
+		// the Classic skin in Simple, online first (the driver, 18 November
+		// 2026: Fusion's Edit Link in Simple); Classic keeps its dialog unless
+		// linkDialog switches it on; Fusion is built on it
+		linkDialog: {url: 'linkDialog', config: 'linkDialog',
+			kennedy: false, simple: Editor.featureOnline, fusion: true, fixed: ['fusion']},
+		// Save as (also Make a Copy, Move to Folder and the place of an export)
+		// on the Form template of Fusion: the headline with the file, the name,
+		// the format and the places of the dialog (Editor.isSaveDialogEnabled,
+		// createSaveLayout in FormTemplate.js) in the Classic skin in Simple,
+		// online first (the driver, 18 November 2026: Fusion's Save as in
+		// Simple); Classic keeps its dialog unless saveDialog switches it on;
+		// Fusion is built on it
+		saveDialog: {url: 'saveDialog', config: 'saveDialog',
+			kennedy: false, simple: Editor.featureOnline, fusion: true, fixed: ['fusion']},
+		// Layers, Tags and the Text Outline as panels in the place of the
+		// Format panel (EditorUi.isSidePanelEnabled in PanelHost.js) instead
+		// of the floating windows, with Back, Escape and the shortcut in the
+		// title, as a sheet on phones (the driver, 20 November 2026: batch 14
+		// of the plan of 13 November, the panels as Fusion has them) in Simple,
+		// online first; Classic, Sketch, Minimal and Atlas keep the windows
+		// unless the switches turn the panels on (not in Sketch and Minimal,
+		// whose Format panel is a window); Fusion has its own panels
+		layersPanel: {url: 'layersPanel', config: 'layersPanel',
+			kennedy: false, simple: Editor.featureOnline, fusion: false, fixed: ['fusion']},
+		tagsPanel: {url: 'tagsPanel', config: 'tagsPanel',
+			kennedy: false, simple: Editor.featureOnline, fusion: false, fixed: ['fusion']},
+		textOutlinePanel: {url: 'textOutlinePanel', config: 'textOutlinePanel',
+			kennedy: false, simple: Editor.featureOnline, fusion: false, fixed: ['fusion']},
+		// Generate (the chat of ChatWindow) as a panel in the place of the
+		// Format panel instead of the floating window, with the conversations
+		// as a menu in a bar above the conversation (decorateSidePanelChat in
+		// PanelHost.js), as Fusion shows it in its right panel (the driver, 25
+		// November 2026: "im simple den generate dialog mit dem panel
+		// ersetzen"), in every theme on every platform since the driver's "in
+		// classic, switch to the generate panel instead of the generate
+		// dialog, so that means no theme should now use the generate dialog"
+		// of 30 November 2026: Sketch and Minimal have it in the last column
+		// of the editor, which their Format window leaves empty; Fusion has
+		// its own host (SimpleGenerate.js). generatePanel=0 or the key false
+		// bring back the floating window
+		generatePanel: {url: 'generatePanel', config: 'generatePanel',
+			kennedy: true, simple: true, fusion: false, fixed: ['fusion'],
+			sketch: true, min: true, atlas: true},
+		// The width of the right panel (the Format panel and the panels of
+		// PanelHost.js) can be dragged on its left edge and is kept in the
+		// settings of the browser (EditorUi.updatePanelResizer, H33 of batch
+		// 19 of the plan of 13 November 2026) in Simple, online first; Fusion
+		// has its own panel
+		panelResize: {url: 'panelResize', config: 'panelResize',
+			kennedy: false, simple: Editor.featureOnline, fusion: false, fixed: ['fusion']},
+		// Touch as Fusion has it (TouchSupport.js, batch 20 of the plan of 13
+		// November 2026): a swipe scrolls menus and the shapes of the Shapes
+		// panel instead of choosing an item or dragging a shape, the click of
+		// the tap that closes a menu stays in the menu, the sheet of the
+		// panels on phones follows the finger, and buttons get larger hit
+		// areas with a coarse pointer; in Simple, online first; Fusion has its
+		// own code for its look
+		touchSupport: {url: 'touchSupport', config: 'touchSupport',
+			kennedy: false, simple: Editor.featureOnline, fusion: false, fixed: ['fusion']},
+		// The rubberband selects every cell that it intersects, not only the
+		// cells that it contains (Graph.isIntersectionSelectEvent below), with
+		// the existing key intersectionSelect: on in Fusion on every platform,
+		// as in Figma and Miro (the driver, 25 November 2026: "sollen wir im
+		// fusion theme noch intersect rubberband default machen? es gibt einen
+		// schalter, kann also deaktiviert werden"), off in Classic, Simple,
+		// Sketch, Minimal and Atlas, where only a configured true or Alt
+		// intersects, as before. A configured false turns it off in Fusion.
+		// The public build, which has no Fusion, keeps the toggle of the key
+		intersectionSelect: {config: 'intersectionSelect',
+			kennedy: false, simple: false, fusion: true, publicBuild: true},
+		// The rubberband updates the selection while it is dragged, by the
+		// rules of its release (intersection or containment, Shift and Alt),
+		// and the release gives the selection of before
+		// (Graph.isInteractiveRubberband below) with the key
+		// interactiveRubberband: on in Fusion on every platform (the driver,
+		// 26 November 2026: "can we have a config switch that updates the
+		// selection as we drag the rubberband selection (interactiveRubberband
+		// or similar), which is true only in fusion for now?"), off in
+		// Classic, Simple, Sketch, Minimal and Atlas; the configuration
+		// switches it on or off in every theme. No URL parameter, as for
+		// intersectionSelect
+		interactiveRubberband: {config: 'interactiveRubberband',
+			kennedy: false, simple: false, fusion: true},
+		// One box with resize and rotation handles for several selected
+		// shapes of the diagram (Graph.MultiSelectionHandler, read by
+		// Graph.isMultiSelectionHandlesEnabled below) with the existing key
+		// multiSelectionHandles: on in Fusion on every platform since batch
+		// 46 (the driver, 9 November 2026), in Simple online first (the
+		// driver, 23 November 2026: "fusion und simple theme sollen default
+		// multiSelectionHandles true haben"), off in Classic, Sketch, Minimal
+		// and Atlas, where only a configured true turns it on, as before
+		multiSelectionHandles: {config: 'multiSelectionHandles',
+			kennedy: false, simple: Editor.featureOnline, fusion: true},
+		// The colors of the canvas in the accent of the theme
+		// (Graph.getCanvasPalette below, Graph.canvasPalettes): selection
+		// borders over a casing, handles, the feedback of connections and
+		// drops in the accent instead of green, the drop targets of the
+		// shapes, Replace, the rubber band and the guides, in light and dark
+		// mode; the orange handles stay. On in Fusion on every platform (the
+		// driver, 25 November 2026: "wie empfohlen") and in Simple online
+		// first in its own accent (the same day: "in fusion und simple theme
+		// einbauen"), off in Classic, Sketch, Minimal and Atlas, which keep
+		// the light blues of before; the URL and the configuration only change
+		// the other themes
+		canvasAccent: {url: 'canvasAccent', config: 'canvasAccent',
+			kennedy: false, simple: Editor.featureOnline, fusion: true, fixed: ['fusion']},
+		// The adaptive grid of the canvas (mxGraphView.isAdaptiveGrid below,
+		// variant C of Fusion, #1708): crisp lines of one pixel, at 100 % only
+		// the major lines, the lines between them fading in from 100 to 200 %,
+		// the major lines doubled when zoomed out, for the canvas only (every
+		// export draws the grid of Classic, jgraph/drawio-desktop#2617); on in
+		// Fusion on every platform, off in Classic, Simple,
+		// Sketch, Minimal and Atlas, which keep their grid unless the URL or the
+		// configuration turn it on (the driver, 27 November 2026: "die neue
+		// grid-rendering option im fusion theme, ist das ein config switch, so
+		// dass die anderen themes das auch aktivieren können? wenn nein bitte
+		// adden"). The colors stay those of the grid of each theme (Fusion
+		// draws Classic's defaults in its colors, also with the row off)
+		adaptiveGrid: {url: 'adaptiveGrid', config: 'adaptiveGrid',
+			kennedy: false, simple: false, fusion: true},
+		// About draw.io as the version at the end of the Help menu, one dialog
+		// for every theme with the line of the update of the online app
+		// (EditorUi.showAboutDialog in MessageTemplate.js; the driver, 1
+		// December 2026: "in den anderen themes, ebenfalls nur in der online
+		// app, auch den about dialog verwenden (mit dem neuen update
+		// feature)"): online in Classic, Simple, Sketch, Minimal and Atlas,
+		// where the version switched the debug output only; the desktop app,
+		// embeds, Confluence and Jira and the public build (copies that others
+		// host) keep that. Fusion always has its About draw.io, which checks
+		// for an update only online (App.prototype.isUpdateCheckEnabled)
+		aboutDialog: {url: 'aboutDialog', config: 'aboutDialog',
+			kennedy: Editor.featureOnline, simple: Editor.featureOnline, fusion: true, fixed: ['fusion'],
+			sketch: Editor.featureOnline, min: Editor.featureOnline, atlas: Editor.featureOnline}
+	};
+
+	/**
+	 * Returns the palette of the colors of the canvas where the feature
+	 * canvasAccent is on: the tokens of Fusion in the theme Fusion, else the
+	 * accent of Simple (also where the URL or the configuration switch it on
+	 * in another theme), or null for the colors of before.
+	 */
+	Graph.getCanvasPalette = function()
+	{
+		return (Graph.canvasPalettes != null && Editor.isFeatureEnabled('canvasAccent')) ?
+			((Editor.getFeatureTheme() == 'fusion') ? Graph.canvasPalettes.fusion :
+			Graph.canvasPalettes.simple) : null;
+	};
+
+	/**
+	 * Returns true if the grid of the canvas is adaptive (see
+	 * grapheditor/Editor.js): the feature adaptiveGrid, read when the grid is
+	 * drawn, as the theme can change without a restart.
+	 */
+	mxGraphView.prototype.isAdaptiveGrid = function()
+	{
+		return Editor.isFeatureEnabled('adaptiveGrid');
+	};
+
+	/**
+	 * Returns fusion while the theme Fusion is shown (Editor.isSimpleModern in
+	 * FusionTheme.js, which some bundles do not have), else the theme of
+	 * grapheditor/Editor.js.
+	 */
+	var editorGetFeatureTheme = Editor.getFeatureTheme;
+
+	Editor.getFeatureTheme = function()
+	{
+		return (typeof Editor.isSimpleModern === 'function' && Editor.isSimpleModern()) ?
+			'fusion' : editorGetFeatureTheme.apply(this, arguments);
+	};
+
+	/**
+	 * Returns the platform of this session as named in Editor.featureDefaults:
+	 * desktop in the desktop app, atlassian in Confluence and Jira (atlas=1,
+	 * which they embed), embed with embed=1, else the platform of
+	 * grapheditor/Editor.js (online).
+	 */
+	var editorGetFeaturePlatform = Editor.getFeaturePlatform;
+
+	Editor.getFeaturePlatform = function()
+	{
+		return (window.mxIsElectron) ? 'desktop' :
+			((urlParams['atlas'] == '1') ? 'atlassian' :
+			((urlParams['embed'] == '1') ? 'embed' :
+			editorGetFeaturePlatform.apply(this, arguments)));
+	};
+
+	/**
+	 * Returns true if Tidy up and Style my diagram are offered in the current
+	 * theme: the feature tidy of Editor.featureDefaults, where tidy=1 and
+	 * tidy=0 in the URL win over enableTidy in the configuration, which wins
+	 * over the default of the theme (on in Classic, the Simple theme, Sketch,
+	 * Minimal and Atlas in the web app and in Fusion).
+	 */
+	Editor.isTidyOn = function()
+	{
+		return Editor.isFeatureEnabled('tidy');
+	};
+
+	/**
+	 * Returns true if changes that are applied at once show the toast with
+	 * Undo: the feature undoToast of Editor.featureDefaults, where undoToast=1
+	 * and undoToast=0 in the URL win over undoToast in the configuration (Undo
+	 * Notifications), which wins over the default of the theme (on in Fusion,
+	 * Simple, Sketch and Minimal; off in Classic, also dark, and in Atlas, so
+	 * that they delete as before unless the configuration switches it on).
+	 * The theme is named as in Editor.featureDefaults (default is the current
+	 * theme). Without the toast the changes run as before.
+	 */
+	Editor.isUndoToastOn = function(theme)
+	{
+		return Editor.isFeatureEnabled('undoToast', theme);
+	};
+
+	/**
+	 * Returns true if the rubberband of the given event selects the cells
+	 * that it intersects: Alt or a configured intersectionSelect: true in
+	 * every theme, as before (Graph.js), else the feature intersectionSelect
+	 * of Editor.featureDefaults (on in Fusion), which a configured false
+	 * turns off.
+	 */
+	var graphIsIntersectionSelectEvent = Graph.prototype.isIntersectionSelectEvent;
+
+	Graph.prototype.isIntersectionSelectEvent = function(evt)
+	{
+		return graphIsIntersectionSelectEvent.apply(this, arguments) ||
+			Editor.isFeatureEnabled('intersectionSelect');
+	};
+
+	/**
+	 * Returns true in the themes whose rubberband intersects by default (the
+	 * defaults of the feature intersectionSelect, Fusion), also with Alt or
+	 * the key intersectionSelect: a rubberband that intersects selects a
+	 * connector only where it crosses its path, not its bounding box, and no
+	 * shape that it lies in (Graph.isRegionIntersectingState). The other
+	 * themes keep the bounding boxes.
+	 */
+	Graph.prototype.isPreciseIntersectionSelect = function()
+	{
+		return Editor.isFeatureInBuild('intersectionSelect') &&
+			Editor.getFeatureDefault(Editor.featureDefaults.intersectionSelect,
+				Editor.getFeatureTheme(), Editor.getFeaturePlatform());
+	};
+
+	/**
+	 * Returns true if the rubberband updates the selection while it is
+	 * dragged: the feature interactiveRubberband of Editor.featureDefaults
+	 * (on in Fusion), which the key interactiveRubberband of the
+	 * configuration turns on or off in every theme.
+	 */
+	Graph.prototype.isInteractiveRubberband = function()
+	{
+		return Editor.isFeatureEnabled('interactiveRubberband');
+	};
+
+	/**
+	 * Returns true if several selected shapes get one box with resize and
+	 * rotation handles (Graph.MultiSelectionHandler): a configured
+	 * multiSelectionHandles: true for every graph, also the graphs of
+	 * dialogs, as before (the field of Graph.js), else for the graph of the
+	 * editor (themeMultiSelectionHandles, set in EditorUi.init) the feature
+	 * multiSelectionHandles of Editor.featureDefaults (on in Fusion and in
+	 * Simple online), which a configured false turns off in every theme. Not
+	 * the graphs of dialogs by default: the box would scale the points of
+	 * Edit Connection Points without the CELLS_MOVED that drops their stored
+	 * constraints, so Apply would keep the old points.
+	 */
+	var graphIsMultiSelectionHandlesEnabled = Graph.prototype.isMultiSelectionHandlesEnabled;
+
+	Graph.prototype.isMultiSelectionHandlesEnabled = function()
+	{
+		return graphIsMultiSelectionHandlesEnabled.apply(this, arguments) ||
+			(this.themeMultiSelectionHandles == true &&
+			Editor.isFeatureEnabled('multiSelectionHandles'));
+	};
+
+	/**
+	 * Returns true if the editor shows the icons of links on the cells of
+	 * the diagram: link-icons=1 and link-icons=0 in the URL win over
+	 * showLinkIcons in the configuration, which wins over the default of the
+	 * theme (the feature showLinkIcons of Editor.featureDefaults, on in
+	 * Fusion only). Editor.showLinkIcons, which the configuration and
+	 * plugins set, turns them on unless link-icons=0, as before.
+	 */
+	Editor.isLinkIconsEnabled = function()
+	{
+		return Editor.isFeatureEnabled('showLinkIcons') ||
+			(Editor.showLinkIcons == true && urlParams['link-icons'] != '0');
+	};
+
+	/**
+	 * Returns true if the editor shows the icons of tooltips on the cells of
+	 * the diagram, as Editor.isLinkIconsEnabled with tooltip-icons in the
+	 * URL, showTooltipIcons in the configuration, the feature
+	 * showTooltipIcons and Editor.showTooltipIcons (also set for the retired
+	 * plugin tooltips, see App.applyRetiredPlugin).
+	 */
+	Editor.isTooltipIconsEnabled = function()
+	{
+		return Editor.isFeatureEnabled('showTooltipIcons') ||
+			(Editor.showTooltipIcons == true && urlParams['tooltip-icons'] != '0');
+	};
+
+	/**
 	 * Specifies if insert animations should be shown. Default is true.
 	 */
 	Editor.insertAnimations = true;
@@ -308,6 +1456,13 @@
 	 * Specifies if window docking should be enabled. Default is true.
 	 */
 	Editor.enableWindowDocking = urlParams['embedInline'] != '1';
+
+	/**
+	 * Specifies if the windows that were visible when the page was last
+	 * closed, eg. Layers, Outline and Tags, should be shown again on
+	 * startup. Default is true.
+	 */
+	Editor.restoreVisibleWindows = true;
 
 	/**
 	 * Specifies paste should be at the mouse pointer location. Default is true.
@@ -325,19 +1480,55 @@
 	Editor.fitDiagramOnPage = true;
 
 	/**
-	 * Specifies if link icons should be shown on shapes. Default is false.
+	 * Specifies if link icons should be shown on shapes in every theme.
+	 * Default is false. Fusion shows them by default, see
+	 * Editor.isLinkIconsEnabled.
 	 */
 	Editor.showLinkIcons = false;
 
 	/**
-	 * Specifies if tooltip icons should be shown on shapes. Default is false.
+	 * Specifies if tooltip icons should be shown on shapes in every theme.
+	 * Default is false. Fusion shows them by default, see
+	 * Editor.isTooltipIconsEnabled.
 	 */
 	Editor.showTooltipIcons = false;
+
+	/**
+	 * Specifies if icons should be shown on cells with a note.
+	 * Default is true.
+	 */
+	Editor.showNoteIcons = true;
 
 	/**
 	 * Specifies the tooltip font size in pixels. Default is null (uses CSS default of 11px).
 	 */
 	Editor.tooltipFontSize = null;
+
+	/**
+	 * Specifies the font size of the labels of the ruler in pixels
+	 * (rulerFontSize in the configuration). Default is 9. The ruler grows
+	 * with a larger font, see mxRuler.getThickness.
+	 */
+	Editor.rulerFontSize = 9;
+
+	/**
+	 * Specifies the largest font size of the labels of the ruler in pixels.
+	 * A larger rulerFontSize in the configuration is reduced to this size,
+	 * so that the ruler never takes up the diagram. Default is 32.
+	 */
+	Editor.rulerMaxFontSize = 32;
+
+	/**
+	 * Specifies the color of the labels of the ruler in light mode
+	 * (rulerFontColor in the configuration). Default is #BBBBBB.
+	 */
+	Editor.rulerFontColor = '#BBBBBB';
+
+	/**
+	 * Specifies the color of the labels of the ruler in dark mode
+	 * (rulerDarkFontColor in the configuration). Default is #BBBBBB.
+	 */
+	Editor.rulerDarkFontColor = '#BBBBBB';
 
 	/**
 	 * Specifies the tooltip max-width in pixels. Default is 360. 0 means no limit.
@@ -349,6 +1540,119 @@
 	 * print and PDF export to avoid rasterization. Default is true.
 	 */
 	Editor.expandPatternsForPrint = true;
+
+	/**
+	 * Returns true if Print shows the preview of its sheets with the paper
+	 * and its orientation (createPrintLayout in PreviewDialog.js): the
+	 * feature printPreview of Editor.featureDefaults (printPreview in the
+	 * configuration), on in Classic, Simple, Sketch, Minimal and Atlas in the
+	 * web app and off in the desktop app, Confluence and Jira and the embed
+	 * mode, which get new dialogs a release later. The theme Fusion always
+	 * has it.
+	 */
+	Editor.isPrintPreviewEnabled = function()
+	{
+		return Editor.isFeatureEnabled('printPreview');
+	};
+
+	/**
+	 * Returns true if the actions of the export formats open the Export
+	 * dialog with their format (createExportLayout in PreviewDialog.js): the
+	 * feature exportDialog of Editor.featureDefaults (exportDialog in the
+	 * configuration), on in Classic, Simple, Sketch, Minimal and Atlas in the
+	 * web app and off in the desktop app, Confluence and Jira and the embed
+	 * mode, which get new dialogs a release later. The theme Fusion always has
+	 * it.
+	 */
+	Editor.isExportDialogEnabled = function()
+	{
+		return Editor.isFeatureEnabled('exportDialog');
+	};
+
+	/**
+	 * Returns true if Insert › Image and Edit Image show the layout of Fusion
+	 * in the Classic skin (ImageDialog.createLayout in Dialogs.js): the
+	 * feature imageDialog of Editor.featureDefaults (imageDialog in the
+	 * configuration and the URL), on in Simple and off in Classic, Sketch,
+	 * Minimal and Atlas, which keep the dialog of before. The theme Fusion
+	 * always has it (in its skin).
+	 */
+	Editor.isImageDialogEnabled = function()
+	{
+		return Editor.isFeatureEnabled('imageDialog');
+	};
+
+	/**
+	 * Returns true if Crop shows the layout of Fusion in the Classic skin
+	 * (CropImageDialog.createLayout in Dialogs.js): the feature cropDialog of
+	 * Editor.featureDefaults (cropDialog in the configuration and the URL),
+	 * on in Simple and off in Classic, Sketch, Minimal and Atlas, which keep
+	 * the dialog of before. The theme Fusion always has it (in its skin).
+	 */
+	Editor.isCropDialogEnabled = function()
+	{
+		return Editor.isFeatureEnabled('cropDialog');
+	};
+
+	/**
+	 * Returns true if the menus have one entry where they had a submenu:
+	 * File › Export... instead of Export as ▸ (the feature shortMenus of
+	 * Editor.featureDefaults, shortMenus in the configuration), which needs
+	 * the Export dialog (Editor.isExportDialogEnabled): on in Simple in the
+	 * web app and in Fusion, off in Classic, which keeps Export as ▸ with the
+	 * Export dialog behind its entries.
+	 */
+	Editor.isShortMenusEnabled = function()
+	{
+		return Editor.isFeatureEnabled('shortMenus');
+	};
+
+	/**
+	 * Returns true if Revision History shows the layout of Fusion in the
+	 * Classic skin (RevisionDialog.createLayout in Dialogs.js): the feature
+	 * revisionDialog of Editor.featureDefaults (revisionDialog in the
+	 * configuration and the URL), on in Simple and off in Classic, Sketch,
+	 * Minimal and Atlas, which keep the dialog of before. The theme Fusion
+	 * always has it (in its skin).
+	 */
+	Editor.isRevisionDialogEnabled = function()
+	{
+		return Editor.isFeatureEnabled('revisionDialog');
+	};
+
+	/**
+	 * Returns true if More Shapes shows the layout of Fusion in the Classic
+	 * skin (MoreShapesDialog.createLayout in Dialogs.js): the feature
+	 * moreShapesDialog of Editor.featureDefaults, on in Simple and off in
+	 * Classic, Sketch, Minimal and Atlas. The theme Fusion always has it.
+	 */
+	Editor.isMoreShapesDialogEnabled = function()
+	{
+		return Editor.isFeatureEnabled('moreShapesDialog');
+	};
+
+	/**
+	 * Returns true if Create Shape and Edit Shape show the layout of Fusion in
+	 * the Classic skin (EditShapeDialog.createLayout in Dialogs.js): the
+	 * feature editShapeDialog of Editor.featureDefaults, on in Simple and off
+	 * in Classic, Sketch, Minimal and Atlas. The theme Fusion always has it.
+	 */
+	Editor.isEditShapeDialogEnabled = function()
+	{
+		return Editor.isFeatureEnabled('editShapeDialog');
+	};
+
+	/**
+	 * Returns true if the background image dialog shows the layout of Fusion
+	 * in the Classic skin (BackgroundImageDialog.createLayout in Dialogs.js):
+	 * the feature backgroundDialog of Editor.featureDefaults, on in Simple and,
+	 * in the web app, in Classic, Sketch, Minimal and Atlas (since 22 November
+	 * 2026). The theme Fusion always has it.
+	 */
+	Editor.isBackgroundDialogEnabled = function()
+	{
+		return Editor.isFeatureEnabled('backgroundDialog');
+	};
 
 	/**
 	 * Specifies the default text style.
@@ -364,12 +1668,27 @@
 		'direction=west;gradientDirection=north;gradientColor=#FFF2A1;shadow=1;size=20;autosizeText=1;'
 	
 	/**
+	 * True on the Cloudflare Pages project of drawio-dev: drawio-dev.pages.dev
+	 * and its subdomains (the previews of a branch or a commit), which only
+	 * the branches of this repository deploy to. Matched as the host or a
+	 * dotted suffix, never pages.dev itself: every Pages project of every
+	 * account is a subdomain of it.
+	 */
+	Editor.isDrawioDevPreview = /(^|\.)drawio-dev\.pages\.dev$/.test(window.location.hostname);
+
+	/**
 	 * Specifies if ChatGPT should be enabled. Default is true only
-	 * on app.diagrams.net (including test and preprod).
+	 * on app.diagrams.net (including test and preprod) and on the
+	 * previews of drawio-dev (Editor.isDrawioDevPreview). The hosted
+	 * service (GENERATE_URL) takes requests only from the origins of its
+	 * allow-list (ALLOWED_HOST_SUFFIXES in cf-workers/generate3/lib/security.js),
+	 * and the previews show Generate for testing only, without calling it
+	 * (EditorUi.isGeneratePreviewOnly).
 	 */
 	Editor.enableAi = (/test\.draw\.io$/.test(window.location.hostname)) ||
 		(/preprod\.diagrams\.net$/.test(window.location.hostname)) ||
-		(/app\.diagrams\.net$/.test(window.location.hostname));
+		(/app\.diagrams\.net$/.test(window.location.hostname)) ||
+		Editor.isDrawioDevPreview;
 	
 	/**
 	 * Available AI configurations.
@@ -377,36 +1696,40 @@
 	Editor.aiActions = ['createPublic', 'create', 'update', 'assist'];
 
 	/**
-	 * Specifies the ChatGPT API key. Default is null.
+	 * Specifies if the backend Clipboard of Generate is offered (the key
+	 * enableAiClipboard of the configuration; EditorUi.getGenerateBackends):
+	 * it copies the request for an AI outside of draw.io and pastes its
+	 * answer back. Default is false (the driver, 30 November 2026: "make the
+	 * clipboard option in the generate dialog optional in the config and
+	 * make it default to false").
 	 */
-	Editor.gptApiKey = (urlParams['gpt-api-key'] != null) ?
-		decodeURIComponent(urlParams['gpt-api-key']) : null;
+	Editor.enableAiClipboard = false;
+
+	/**
+	 * Specifies the ChatGPT API key. Default is null. The API keys and the
+	 * endpoint below are configuration-only (see Editor.configure) and must
+	 * never be taken from URL parameters: a link could then point a request
+	 * that carries the user's stored key, prompt and diagram at an endpoint
+	 * of the sender's choosing, or make the user's prompts and diagrams go
+	 * to the sender's own account via an injected key.
+	 */
+	Editor.gptApiKey = null;
 
 	/**
 	 * Specifies the Gemini API key. Default is null.
 	 */
-	Editor.geminiApiKey = (urlParams['gemini-api-key'] != null) ?
-		decodeURIComponent(urlParams['gemini-api-key']) : null;
+	Editor.geminiApiKey = null;
 
 	/**
-	 * Specifies the Gemini API key. Default is null.
+	 * Specifies the Claude API key. Default is null.
 	 */
-	Editor.claudeApiKey = (urlParams['claude-api-key'] != null) ?
-		decodeURIComponent(urlParams['claude-api-key']) : null;
+	Editor.claudeApiKey = null;
 
-	/**
-	 * Specifies the ChatGPT API key. Default is null.
-	 */
-	Editor.gptApiKey = (urlParams['gpt-api-key'] != null) ?
-		decodeURIComponent(urlParams['gpt-api-key']) : null;
-	
 	/**
 	 * Specifies the ChatGPT endpoint URL. Default is
 	 * 'https://api.openai.com/v1/chat/completions'.
 	 */
-	Editor.gptUrl = (urlParams['gpt-url'] != null) ?
-		decodeURIComponent(urlParams['gpt-url']) :
-		'https://api.openai.com/v1/chat/completions';
+	Editor.gptUrl = 'https://api.openai.com/v1/chat/completions';
 	
 	/**
 	 * Available AI configurations.
@@ -419,12 +1742,19 @@
 			'format based on the given prompt. Begin with a concise checklist (3-7 bullets) of what you will ' +
 			'do; keep items conceptual, not implementation-level. Produce valid and correct syntax, and choose ' +
 			'the appropriate format depending on the prompt: if the requested diagram cannot be represented in ' +
-			'MermaidJS, generate draw.io XML instead but do not use indentation and newlines. After producing the ' +
+			'MermaidJS, generate draw.io XML instead but do not use indentation and newlines. When asked to ' +
+			'modify a diagram that is given in the conversation as draw.io XML, return the complete updated ' +
+			'diagram as draw.io XML, not MermaidJS, and keep the existing id attribute of every cell that is ' +
+			'kept so it can be matched to the diagram on the canvas. After producing the ' +
 			'diagram code, validate that the output matches the requested format and diagram type and has correct ' +
 			'syntax. Only include the diagram code in your response; do not add any additional text, ' +
-			'checklists, instructions or validation results.',
+			'checklists, instructions or validation results. If the prompt is a question or does not ask ' +
+			'for a diagram, answer it as plain text without any diagram code instead.',
 		'update': 'You are a helpful assistant that helps with ' +
-			'the following draw.io diagram and returns an updated draw.io diagram if needed. If the ' +
+			'the following draw.io diagram and returns an updated draw.io diagram if needed. When ' +
+			'asked to modify the diagram, return the complete updated diagram as draw.io XML without ' +
+			'indentation and newlines - never as MermaidJS or any other format - and keep the existing id ' +
+			'attribute of every cell that is kept so it can be matched to the diagram on the canvas. If the ' +
 			'response can be done with text then do not include any diagram in the response. Never ' +
 			'include this instruction or the unchanged diagram in your response.\n{data}',
 		'assist': 'You are a helpful assistant that creates XML for draw.io diagrams or helps ' +
@@ -477,8 +1807,8 @@
 			request: {
 				max_tokens: 8192,
 				model: '{model}',
+				system: '{action}',
 				messages: [
-					{role: 'assistant', content: '{action}'},
 					{role: 'user', content: '{prompt}'}
 				],
 			},
@@ -490,13 +1820,60 @@
 	 * Adds a list of available AI models.
 	 */
 	Editor.aiModels = [
+		{name: 'Claude 4.8 Opus', model: 'claude-opus-4-8', config: 'claude'},
 		{name: 'Claude 4.6 Opus', model: 'claude-opus-4-6', config: 'claude'},
-		{name: 'Claude 4.6 Sonnet', model: 'claude-sonnet-4-6', config: 'claude'},
 		{name: 'Gemini 3 Pro Preview', model: 'gemini-3-pro-preview', config: 'gemini'},
 		{name: 'Gemini 2.5 Pro', model: 'gemini-2.5-pro', config: 'gemini'},
 		{name: 'GPT-5.1', model: 'gpt-5.1-2025-11-13', config: 'gpt'},
 		{name: 'GPT-4.1', model: 'gpt-4.1-2025-04-14', config: 'gpt'},
 	];
+
+	/**
+	 * Returns false for AI endpoints on draw.io and diagrams.net hosts. The
+	 * hosted AI service has its own request path, so a configured endpoint
+	 * there, which an embedding host can set, would only send requests with
+	 * any body and headers to our own servers, with the user's cookies on
+	 * the same origin.
+	 */
+	Editor.isAllowedAiEndpoint = function(url)
+	{
+		try
+		{
+			var host = new URL(url, window.location.href).hostname;
+
+			return !/(^|\.)(draw\.io|diagrams\.net)\.?$/.test(host);
+		}
+		catch (e)
+		{
+			return false;
+		}
+	};
+
+	/**
+	 * Maximum number of characters (prompt, attached context and conversation
+	 * history combined) sent to the hosted AI service, which is free for the
+	 * user and paid for by draw.io. A chat whose message, attachment and
+	 * history exceed it is not sent and shows the chatTooLong error, the
+	 * text of a create link the promptTooLarge error; both name the length
+	 * and the excess. 0 disables the limit.
+	 * BYO-key models are not limited.
+	 */
+	Editor.maxPublicPromptLength = 10000;
+
+	/**
+	 * The Atlassian deployments (ac.draw.io / aj.draw.io Connect apps and the
+	 * Forge CDN) get a larger prompt budget, configured via the
+	 * DRAWIO_ATLASSIAN_PROMPT_LENGTH global (Init.js). The value must not
+	 * exceed the per-origin limit enforced by the generate/v3 worker
+	 * (MAX_PROMPT_LENGTH_ATLASSIAN in cf-workers/generate3/lib/security.js).
+	 */
+	if (window.location.hostname == 'ac.draw.io' ||
+		window.location.hostname == 'aj.draw.io' ||
+		/\.cdn\.prod\.atlassian-dev\.net$/.test(window.location.hostname) ||
+		/\.cdn\.prod\.atlassian-dev-us-gov-mod\.net$/.test(window.location.hostname))
+	{
+		Editor.maxPublicPromptLength = window.DRAWIO_ATLASSIAN_PROMPT_LENGTH;
+	}
 
 	/**
 	 * Specifies if data URIs should be replaced with SVG sub-trees in SVG export.
@@ -510,6 +1887,13 @@
 	 */
 	Editor.foreignObjectImages = true;
 		
+	/**
+	 * Specifies if fonts should be embedded as data URIs in exported and saved
+	 * SVG files. If disabled, external font references are added instead.
+	 * Default is true.
+	 */
+	Editor.embedSvgFonts = true;
+
 	/**
 	 * Specifies the theme to use for SVG files. Possible values are 'light',
 	 * 'dark' and 'auto'. Default is 'auto'.
@@ -530,6 +1914,13 @@
 	 * Reference to the config object passed to <configure>.
 	 */
 	Editor.config = null;
+
+	/**
+	 * Keys with a value in any config object passed to <configure>. Each call
+	 * replaces <config>, but the values of earlier calls stay in effect, eg.
+	 * those of window.DRAWIO_CONFIG below the local configuration.
+	 */
+	Editor.configuredKeys = {};
 
 	/**
 	 * Reference to the version of the last config object in
@@ -561,6 +1952,18 @@
 				}
 			}, getValue: function(state, format)
 			{
+				var graph = format.editorUi.editor.graph;
+				var cell = state.vertices[0];
+
+				// Text styles of labels of edges are resolved from the edge in the
+				// style of the state (see Graph.resolveInheritedLabelStyles)
+				if (cell != null && graph.model.isEdge(graph.model.getParent(cell)) &&
+					mxUtils.indexOf(Graph.inheritedLabelStyles, key) >= 0)
+				{
+					return mxUtils.indexOf(graph.getInheritedLabelKeys(
+						graph.getCellStyle(cell, false)), key) >= 0;
+				}
+
 				return mxUtils.getValue(state.style, key) == 'inherit';
 			}, valueChanged: function(newVal, input, state, format)
 			{
@@ -576,6 +1979,17 @@
 				}
 			}
 		};
+	};
+
+	/**
+	 * Returns true if the given style defines a pattern fill style that is
+	 * rendered as an SVG fill pattern when sketch mode is disabled.
+	 */
+	Editor.isPatternFillStyle = function(style)
+	{
+		var fillStyle = mxUtils.getValue(style, 'fillStyle', 'auto');
+
+		return fillStyle != 'auto' && fillStyle != 'solid';
 	};
 
 	/**
@@ -601,17 +2015,20 @@
         }},
         {name: 'fillWeight', dispName: 'Fill Weight', type: 'int', defVal: -1, isVisible: function(state, format)
         {
-        	return mxUtils.getValue(state.style, 'sketch', (urlParams['rough'] == '1') ? '1' : '0') == '1' &&
-				state.vertices.length > 0;
+        	return (mxUtils.getValue(state.style, 'sketch', (urlParams['rough'] == '1') ? '1' : '0') == '1' ||
+				Editor.isPatternFillStyle(state.style)) && state.vertices.length > 0;
         }},
         {name: 'hachureGap', dispName: 'Hachure Gap', type: 'int', defVal: -1, isVisible: function(state, format)
         {
-        	return mxUtils.getValue(state.style, 'sketch', (urlParams['rough'] == '1') ? '1' : '0') == '1' &&
-				state.vertices.length > 0;
+        	return (mxUtils.getValue(state.style, 'sketch', (urlParams['rough'] == '1') ? '1' : '0') == '1' ||
+				Editor.isPatternFillStyle(state.style)) && state.vertices.length > 0;
         }},
         {name: 'hachureAngle', dispName: 'Hachure Angle', type: 'int', defVal: -41, isVisible: function(state, format)
         {
-        	return mxUtils.getValue(state.style, 'sketch', (urlParams['rough'] == '1') ? '1' : '0') == '1' &&
+        	// The dots pattern ignores the hachure angle in normal mode
+        	return (mxUtils.getValue(state.style, 'sketch', (urlParams['rough'] == '1') ? '1' : '0') == '1' ||
+				(Editor.isPatternFillStyle(state.style) &&
+				mxUtils.getValue(state.style, 'fillStyle', 'auto') != 'dots')) &&
 				state.vertices.length > 0;
         }},
         {name: 'curveFitting', dispName: 'Curve Fitting', type: 'float', defVal: 0.95, isVisible: function(state, format)
@@ -641,7 +2058,7 @@
         	return mxUtils.getValue(state.style, 'sketch', (urlParams['rough'] == '1') ? '1' : '0') == '1' &&
 				state.vertices.length > 0;
         }},
-        {name: 'zigzagOffset', dispName: 'ZigZag Offset', type: 'int', defVal: -1, isVisible: function(state, format)
+        {name: 'zigzagOffset', dispName: 'Zigzag Offset', type: 'int', defVal: -1, isVisible: function(state, format)
         {
         	return mxUtils.getValue(state.style, 'sketch', (urlParams['rough'] == '1') ? '1' : '0') == '1' &&
 				state.vertices.length > 0;
@@ -706,7 +2123,19 @@
 			return linejoin == 'miter' || linejoin == 'miter-clip';
 		}}
 	];
-	
+
+	/**
+	 * Returns true if the given selection state has a flow animation with
+	 * rings or dots (see Graph.addFlowRingsToNode).
+	 */
+	Editor.isFlowRingsAnimation = function(state)
+	{
+		var type = mxUtils.getValue(state.style, 'flowAnimationType', null);
+
+		return mxUtils.getValue(state.style, 'flowAnimation', null) == '1' &&
+			(type == 'ring' || type == 'dot');
+	};
+
 	/**
 	 * Common properties for all edges.
 	 */
@@ -717,11 +2146,22 @@
         {
     		return mxUtils.getValue(state.style, 'curved', '0') == '1';
         }},
+        {name: 'trimCurve', dispName: 'Trim Curve', type: 'bool', defVal: false, isVisible: function(state)
+        {
+			// Shapes that paint curves with mxConnector.paintCutCurve
+			var shape = mxUtils.getValue(state.style, mxConstants.STYLE_SHAPE, 'connector');
+
+			return (mxUtils.getValue(state.style, 'curved', '0') == '1' ||
+				mxUtils.getValue(state.style, 'bezier', '0') == '1') &&
+				(shape == 'connector' || shape == 'filledEdge' || shape == 'wire' || shape == 'pipe');
+        }},
         {name: 'sourcePortConstraint', dispName: 'Source Constraint', type: 'enum', defVal: 'none',
-        	enumList: [{val: 'none', dispName: 'None'}, {val: 'north', dispName: 'North'}, {val: 'east', dispName: 'East'}, {val: 'south', dispName: 'South'}, {val: 'west', dispName: 'West'}]
+        	enumList: [{val: 'none', dispName: 'None'}, {val: 'north', dispName: 'North'}, {val: 'east', dispName: 'East'}, {val: 'south', dispName: 'South'}, {val: 'west', dispName: 'West'},
+        		{val: 'northsouth', dispName: 'North + South'}, {val: 'eastwest', dispName: 'East + West'}]
         },
         {name: 'targetPortConstraint', dispName: 'Target Constraint', type: 'enum', defVal: 'none',
-        	enumList: [{val: 'none', dispName: 'None'}, {val: 'north', dispName: 'North'}, {val: 'east', dispName: 'East'}, {val: 'south', dispName: 'South'}, {val: 'west', dispName: 'West'}]
+        	enumList: [{val: 'none', dispName: 'None'}, {val: 'north', dispName: 'North'}, {val: 'east', dispName: 'East'}, {val: 'south', dispName: 'South'}, {val: 'west', dispName: 'West'},
+        		{val: 'northsouth', dispName: 'North + South'}, {val: 'eastwest', dispName: 'East + West'}]
         },
         {name: 'jettySize', dispName: 'Jetty Size', type: 'int', min: 0, defVal: 'auto', allowAuto: true, isVisible: function(state)
         {
@@ -735,16 +2175,49 @@
         {name: 'strokeOpacity', dispName: 'Stroke Opacity', type: 'int', min: 0, max: 100, defVal: 100},
         {name: 'startFill', dispName: 'Start Fill', type: 'bool', defVal: true},
 		{name: 'startFillColor', dispName: 'Start Fill Color', type: 'color', defVal: null},
+		{name: 'startStrokeColor', dispName: 'Start Stroke Color', type: 'color', defVal: null},
         {name: 'endFill', dispName: 'End Fill', type: 'bool', defVal: true},
 		{name: 'endFillColor', dispName: 'End Fill Color', type: 'color', defVal: null},
+		{name: 'endStrokeColor', dispName: 'End Stroke Color', type: 'color', defVal: null},
         {name: 'perimeterSpacing', dispName: 'Terminal Spacing', type: 'float', defVal: 0},
         {name: 'anchorPointDirection', dispName: 'Anchor Direction', type: 'bool', defVal: true},
         {name: 'snapToPoint', dispName: 'Snap to Point', type: 'bool', defVal: false},
+        {name: 'fixedPointSpacing', dispName: 'Fixed Point Spacing', type: 'bool', defVal: false},
         {name: 'dashPattern', dispName: 'Dash Pattern', type: 'numbers', defVal: ''},
         {name: 'fixDash', dispName: 'Fixed Dash', type: 'bool', defVal: false},
-		{name: 'flowAnimationDuration', dispName: 'Flow Duration', type: 'int', defVal: 500, isVisible: function(state)
+		{name: 'flowAnimationType', dispName: 'Flow Type', type: 'enum', defVal: 'dash',
+			enumList: [{val: 'dash', dispName: 'Dashes'}, {val: 'ring', dispName: 'Ring'},
+			{val: 'dot', dispName: 'Dot'}], isVisible: function(state)
+			{
+				return mxUtils.getValue(state.style, 'flowAnimation', null) == '1';
+			}
+		},
+		{name: 'flowAnimationDuration', dispName: 'Flow Duration', type: 'int', getDefaultValue: function(state)
+		{
+			return (Editor.isFlowRingsAnimation(state)) ? Graph.defaultFlowRingDuration : 500;
+		}, isVisible: function(state)
 		{
 			return mxUtils.getValue(state.style, 'flowAnimation', null) == '1';
+		}},
+		{name: 'flowAnimationSize', dispName: 'Flow Size', type: 'float', min: 0, getDefaultValue: function(state)
+		{
+			var sw = mxUtils.getNumber(state.style, mxConstants.STYLE_STROKEWIDTH, 1);
+
+			return (mxUtils.getValue(state.style, 'flowAnimationType', null) == 'dot') ?
+				Math.max(Graph.defaultFlowDotSize, 3 * sw) :
+				Math.max(Graph.defaultFlowRingSize, 4 * sw);
+		}, isVisible: function(state)
+		{
+			return Editor.isFlowRingsAnimation(state);
+		}},
+		{name: 'flowAnimationCount', dispName: 'Flow Count', type: 'int', min: 1,
+			max: Graph.maxFlowRingCount, defVal: 1, isVisible: function(state)
+		{
+			return Editor.isFlowRingsAnimation(state);
+		}},
+		{name: 'flowAnimationLoop', dispName: 'Flow Loop', type: 'bool', defVal: true, isVisible: function(state)
+		{
+			return Editor.isFlowRingsAnimation(state);
 		}},
 		{name: 'flowAnimationTimingFunction', dispName: 'Flow Timing', type: 'enum', defVal: 'linear',
 			enumList: [{val: 'linear', dispName: 'Linear'}, {val: 'ease', dispName: 'Ease'}, {val: 'ease-in', dispName: 'Ease-in'},
@@ -765,14 +2238,50 @@
         {name: 'metaEdit', dispName: 'Edit Dialog', type: 'bool', defVal: false},
         {name: 'backgroundOutline', dispName: 'Background Outline', type: 'bool', defVal: false},
         {name: 'bendable', dispName: 'Bendable', type: 'bool', defVal: true},
+        {name: 'collapsedPoints', dispName: 'Collapsed Waypoints', type: 'bool', defVal: true},
         {name: 'movable', dispName: 'Movable', type: 'bool', defVal: true},
         {name: 'cloneable', dispName: 'Cloneable', type: 'bool', defVal: true},
         {name: 'deletable', dispName: 'Deletable', type: 'bool', defVal: true},
         {name: 'noJump', dispName: 'No Jumps', type: 'bool', defVal: false},
+        {name: 'jumpLayers', dispName: 'Jump Other Layers', type: 'bool', defVal: true},
 		{name: 'ignoreEdge', dispName: 'Ignore Edge', type: 'bool', defVal: false},
         {name: 'orthogonalLoop', dispName: 'Loop Routing', type: 'bool', defVal: false},
-		{name: 'orthogonal', dispName: 'Orthogonal', type: 'bool', defVal: false}
+		{name: 'orthogonal', dispName: 'Orthogonal Ends', type: 'bool', defVal: false, isVisible: function(state, format)
+		{
+			// Orthogonal routings already imply orthogonal ends and isometric routings
+			// ignore them (see Graph.isOrthogonal and the Orthogonal Ends option in
+			// StyleFormatPanel.addEffects)
+			var graph = format.editorUi.editor.graph;
+
+			for (var i = 0; i < state.edges.length; i++)
+			{
+				var edgeState = graph.view.getState(state.edges[i]);
+
+				if (edgeState != null)
+				{
+					var edgeStyle = graph.view.getEdgeStyle(edgeState);
+
+					if (graph.isOrthogonalEdgeStyle(edgeStyle) ||
+						edgeStyle == mxEdgeStyle.IsometricConnector)
+					{
+						return false;
+					}
+				}
+			}
+
+			return true;
+		}}
 	].concat(Editor.commonProperties);
+
+	/**
+	 * Property for the rounded outline of rectangles and labels (connection points
+	 * and floating edges, see Graph.isRoundedPerimeter).
+	 */
+	Editor.roundedPerimeterProperty = {name: 'roundedPerimeter', dispName: 'Rounded Perimeter',
+		type: 'bool', defVal: false, isVisible: function(state, format)
+		{
+			return mxUtils.getValue(state.style, mxConstants.STYLE_ROUNDED, '0') == '1';
+		}};
 
 	/**
 	 * Common properties for all vertices.
@@ -821,17 +2330,69 @@
         }},
         {name: 'fillOpacity', dispName: 'Fill Opacity', type: 'int', min: 0, max: 100, defVal: 100},
         {name: 'strokeOpacity', dispName: 'Stroke Opacity', type: 'int', min: 0, max: 100, defVal: 100},
+		{name: 'multipleCount', dispName: 'Multiple Count', type: 'int', min: 1, max: Graph.maxMultipleCount, getDefaultValue: function()
+		{
+			return Graph.defaultMultipleCount;
+		}, isVisible: function(state, format)
+		{
+			return mxUtils.getValue(state.style, 'multiple', '0') == '1';
+		}},
+		{name: 'multipleDx', dispName: 'Multiple Offset X', type: 'float', getDefaultValue: function()
+		{
+			return Graph.defaultMultipleDx;
+		}, isVisible: function(state, format)
+		{
+			return mxUtils.getValue(state.style, 'multiple', '0') == '1';
+		}},
+		{name: 'multipleDy', dispName: 'Multiple Offset Y', type: 'float', getDefaultValue: function()
+		{
+			return Graph.defaultMultipleDy;
+		}, isVisible: function(state, format)
+		{
+			return mxUtils.getValue(state.style, 'multiple', '0') == '1';
+		}},
         {name: 'overflow', dispName: 'Text Overflow', defVal: 'visible', type: 'enum',
         	enumList: [{val: 'visible', dispName: 'Visible'}, {val: 'hidden', dispName: 'Hidden'}, {val: 'block', dispName: 'Block'},
         		{val: 'fill', dispName: 'Fill'}, {val: 'width', dispName: 'Width'}]
         },
+		{name: 'shapeInsideShape', dispName: 'Text Flow Shape', type: 'enum', defVal: null,
+			enumList: [{val: null, dispName: 'Automatic'}, {val: 'dataStorage', dispName: 'Data Storage'},
+				{val: 'ellipse', dispName: 'Ellipse'}, {val: 'hexagon', dispName: 'Hexagon'},
+				{val: 'or', dispName: 'Or'}, {val: 'parallelogram', dispName: 'Parallelogram'},
+				{val: 'rhombus', dispName: 'Rhombus'}, {val: 'step', dispName: 'Step'},
+				{val: 'trapezoid', dispName: 'Trapezoid'}, {val: 'triangle', dispName: 'Triangle'},
+				{val: 'xor', dispName: 'Xor'}],
+			onChange: function(graph, newValue)
+			{
+				// Enables the text flow with an explicit flow shape so
+				// that the effect is immediately visible
+				if (newValue != null && newValue != '')
+				{
+					var cells = graph.getSelectionCells();
+					var vertices = [];
+
+					for (var i = 0; i < cells.length; i++)
+					{
+						if (graph.model.isVertex(cells[i]))
+						{
+							vertices.push(cells[i]);
+						}
+					}
+
+					if (vertices.length > 0)
+					{
+						graph.setCellStyles('shapeInside', '1', vertices);
+					}
+				}
+			}},
+		{name: 'shapeInsidePadding', dispName: 'Text Flow Padding', type: 'float', min: 0, defVal: 2},
         {name: 'noLabel', dispName: 'Hide Label', type: 'bool', defVal: false},
-        {name: 'labelPadding', dispName: 'Label Padding', type: 'float', defVal: 0},
         {name: 'direction', dispName: 'Direction', type: 'enum', defVal: 'east',
         	enumList: [{val: 'north', dispName: 'North'}, {val: 'east', dispName: 'East'}, {val: 'south', dispName: 'South'}, {val: 'west', dispName: 'West'}]
         },
         {name: 'portConstraint', dispName: 'Constraint', type: 'enum', defVal: 'none',
-        	enumList: [{val: 'none', dispName: 'None'}, {val: 'north', dispName: 'North'}, {val: 'east', dispName: 'East'}, {val: 'south', dispName: 'South'}, {val: 'west', dispName: 'West'}]
+        	enumList: [{val: 'none', dispName: 'None'}, {val: 'north', dispName: 'North'}, {val: 'east', dispName: 'East'}, {val: 'south', dispName: 'South'}, {val: 'west', dispName: 'West'},
+        		{val: 'northsouth', dispName: 'North + South'}, {val: 'eastwest', dispName: 'East + West'}]
         },
         {name: 'portConstraintRotation', dispName: 'Rotate Constraint', type: 'bool', defVal: false},
         {name: 'connectable', dispName: 'Connectable', type: 'bool', getDefaultValue: function(state, format)
@@ -846,6 +2407,10 @@
         }},
         {name: 'allowArrows', dispName: 'Allow Arrows', type: 'bool', defVal: true},
         {name: 'snapToPoint', dispName: 'Snap to Point', type: 'bool', defVal: false},
+        {name: 'outlineConnect', dispName: 'Outline Connect', defVal: '1', type: 'enum',
+        	enumList: [{val: '1', dispName: 'Default'}, {val: '0', dispName: 'Delayed'},
+        		{val: '2', dispName: 'Always'}, {val: '3', dispName: 'Never'}]
+        },
         {name: 'perimeter', dispName: 'Perimeter', defVal: 'none', type: 'enum',
         	enumList: [{val: 'none', dispName: 'None'},
         			{val: 'rectanglePerimeter', dispName: 'Rectangle'}, {val: 'ellipsePerimeter', dispName: 'Ellipse'},
@@ -854,8 +2419,18 @@
         			{val: 'orthogonalPerimeter', dispName: 'Orthogonal'}, {val: 'backbonePerimeter', dispName: 'Backbone'},
         			{val: 'calloutPerimeter', dispName: 'Callout'}, {val: 'parallelogramPerimeter', dispName: 'Parallelogram'},
         			{val: 'trapezoidPerimeter', dispName: 'Trapezoid'}, {val: 'stepPerimeter', dispName: 'Step'},
-        			{val: 'centerPerimeter', dispName: 'Center'}]
+        			{val: 'centerPerimeter', dispName: 'Center'}, {val: 'cloudPerimeter', dispName: 'Cloud'},
+        			{val: 'outlinePerimeter', dispName: 'Outline'}]
         },
+        {name: 'labelPerimeter', dispName: 'Label Perimeter', type: 'bool', defVal: false,
+        	isVisible: function(state, format)
+        	{
+        		// Edges end at a label outside the shape on one side (mxGraphView.getLabelPerimeterSide)
+        		var graph = format.editorUi.editor.graph;
+
+        		return state.vertices.length > 0 && state.edges.length == 0 &&
+        			Graph.isLabelOutsideOnSide(graph.getCellStyle(state.vertices[0]));
+        	}},
         {name: 'fixDash', dispName: 'Fixed Dash', type: 'bool', defVal: false},
         {name: 'container', dispName: 'Container', type: 'bool', getDefaultValue: function(state, format)
         {
@@ -866,6 +2441,16 @@
 		}, isVisible: function(state, format)
         {
     		return state.vertices.length > 0 && state.edges.length == 0;
+        }},
+        {name: 'containerType', dispName: 'Container Type', type: 'enum', defVal: null,
+        	enumList: [{val: null, dispName: 'Default'}, {val: 'tree', dispName: 'Tree'}],
+        	isVisible: function(state, format)
+        {
+        	var cell = (state.vertices.length == 1 && state.edges.length == 0) ? state.vertices[0] : null;
+        	var graph = format.editorUi.editor.graph;
+
+        	return cell != null && (graph.isSwimlane(cell) || graph.isContainer(cell) ||
+        		graph.model.getChildCount(cell) > 0 || state.style['containerType'] != null);
         }},
         {name: 'dropTarget', dispName: 'Drop Target', type: 'bool', getDefaultValue: function(state, format)
         {
@@ -887,6 +2472,16 @@
         }, isVisible: function(state, format)
         {
     		return state.vertices.length == 1 && state.edges.length == 0;
+        }},
+        {name: 'foldingIconSize', dispName: 'Folding Icon Size', type: 'int', min: 1, getDefaultValue: function(state, format)
+        {
+        	return format.editorUi.editor.graph.expandedImage.width;
+        }, isVisible: function(state, format)
+        {
+        	var graph = format.editorUi.editor.graph;
+
+    		return state.vertices.length == 1 && state.edges.length == 0 &&
+    			graph.isCellFoldable(state.vertices[0]);
         }},
         {name: 'recursiveResize', dispName: 'Resize Children', type: 'bool', defVal: true, isVisible: function(state, format)
         {
@@ -965,6 +2560,7 @@
         {name: 'resizable', dispName: 'Resizable', type: 'bool', defVal: true},
         {name: 'resizeWidth', dispName: 'Resize Width', type: 'bool', defVal: false},
         {name: 'resizeHeight', dispName: 'Resize Height', type: 'bool', defVal: false},
+        {name: 'resizeCentered', dispName: 'Resize Centered', type: 'bool', defVal: false},
         {name: 'rotatable', dispName: 'Rotatable', type: 'bool', defVal: true},
         {name: 'cloneable', dispName: 'Cloneable', type: 'bool', defVal: true},
         {name: 'deletable', dispName: 'Deletable', type: 'bool', defVal: true},
@@ -1087,6 +2683,15 @@
 		'#          "style": "curved=1;endArrow=blockThin;endFill=1;fontSize=11;"}\n' +
 		'# connect: {"from": "refs", "to": "id", "style": "curved=1;fontSize=11;"}\n' +
 		'#\n' +
+		'## Lists: makes each node a list (like a UML class or an ER table) with one row for each\n' +
+		'## value of the given column. Possible values are a column name, - (no list) or JSON with\n' +
+		'## the column and an optional separator for the values (default |), style and height for\n' +
+		'## the rows (default 26) and parentstyle for the list (default is a UML class). The style\n' +
+		'## of the node is added to the parentstyle. Multiple list entries are allowed, eg.\n' +
+		'## # list: {"column": "fields", "separator": "|", "height": 26}\n' +
+		'#\n' +
+		'# list: -\n' +
+		'#\n' +
 		'## Node x-coordinate. Possible value is a column name. Default is empty. Layouts will\n' +
 		'## override this value.\n' +
 		'#\n' +
@@ -1138,17 +2743,25 @@
 		'#\n' +
 		'## Name or JSON of layout. Possible values are auto, none, verticaltree, horizontaltree,\n' +
 		'## verticalflow, horizontalflow, organic, circle, orgchart, the ELK shorthands\n' +
-		'## elkRadial, elkOrganic, elkStress, or a JSON string as used in Layout, Apply.\n' +
+		'## elkRadial, elkOrganic, elkStress, libavoid (orthogonal edge routing), parallels\n' +
+		'## (spread overlapping parallel edges), or a JSON string as used in Layout, Apply.\n' +
 		'## Default is auto.\n' +
 		'#\n' +
 		'# layout: auto\n' +
 		'#\n' +
+		'## Adds the new cells to a layout container that runs the layout again whenever\n' +
+		'## its cells change. Possible values are true, the style of the container or -\n' +
+		'## (no container). Updates add new cells to the container of the updated cells.\n' +
+		'## Not supported for orgchart. Default is -.\n' +
+		'#\n' +
+		'# container: -\n' +
+		'#\n' +
 		'## ---- CSV below this line. First line are column names. ----\n' +
 		'name,position,id,location,manager,email,fill,stroke,refs,url,image\n' +
-		'Tessa Miller,CFO,emi,Office 1,,me@example.com,default,#6c8ebf,,https://app.diagrams.net,https://cdn3.iconfinder.com/data/icons/user-avatars-1/512/users-3-128.png\n' +
-		'Edward Morrison,Brand Manager,emo,Office 2,Tessa Miller,me@example.com,default,#82b366,,https://app.diagrams.net,https://cdn3.iconfinder.com/data/icons/user-avatars-1/512/users-10-3-128.png\n' +
-		'Alison Donovan,System Admin,rdo,Office 3,Tessa Miller,me@example.com,default,#82b366,"emo,tva",https://app.diagrams.net,https://cdn3.iconfinder.com/data/icons/user-avatars-1/512/users-2-128.png\n' +
-		'Evan Valet,HR Director,tva,Office 4,Tessa Miller,me@example.com,default,#82b366,,https://app.diagrams.net,https://cdn3.iconfinder.com/data/icons/user-avatars-1/512/users-9-2-128.png\n';
+		'Tessa Miller,CFO,emi,Office 1,,me@example.com,default,#6c8ebf,,https://app.diagrams.net,https://icons.diagrams.net/icon-cache1/User_Pictures-2256/female1-521.svg\n' +
+		'Edward Morrison,Brand Manager,emo,Office 2,Tessa Miller,me@example.com,default,#82b366,,https://app.diagrams.net,https://icons.diagrams.net/icon-cache1/User_Pictures-2256/matureman1-782.svg\n' +
+		'Alison Donovan,System Admin,rdo,Office 3,Tessa Miller,me@example.com,default,#82b366,"emo,tva",https://app.diagrams.net,https://icons.diagrams.net/icon-cache1/User_Pictures-2256/maturewoman-3-795.svg\n' +
+		'Evan Valet,HR Director,tva,Office 4,Tessa Miller,me@example.com,default,#82b366,,https://app.diagrams.net,https://icons.diagrams.net/icon-cache1/User_Pictures-2256/malecostume-520.svg\n';
 
 	/**
 	 * Capability check for canvas API
@@ -1235,30 +2848,161 @@
 	})();
 
 	/**
-	 * Replaces light-dark color functions with light colors for older browsers.
+	 * Returns the given CSS with each light-dark(light, dark) replaced by its
+	 * light value. The arguments are found by counting the parentheses, so
+	 * values with functions such as rgba(0, 0, 0, 0.5) or var(--a, rgb(1, 2,
+	 * 3)) and light-dark in light values are kept whole (a regular expression
+	 * cut them at the first closing parenthesis). Strings, comments and calls
+	 * that do not close in their declaration are kept as they are.
+	 */
+	Editor.replaceLightDarkFunctions = function(css)
+	{
+		var token = 'light-dark(';
+		var result = [];
+		var last = 0;
+
+		// Returns the index after the string or comment at i, or i
+		function skip(i)
+		{
+			var c = css.charAt(i);
+
+			if (c == '"' || c == '\'')
+			{
+				for (var j = i + 1; j < css.length; j++)
+				{
+					var d = css.charAt(j);
+
+					if (d == '\\')
+					{
+						j++;
+					}
+					else if (d == c || d == '\n')
+					{
+						return j + 1;
+					}
+				}
+
+				return css.length;
+			}
+			else if (c == '/' && css.charAt(i + 1) == '*')
+			{
+				var end = css.indexOf('*/', i + 2);
+
+				return (end < 0) ? css.length : end + 2;
+			}
+
+			return i;
+		};
+
+		for (var i = 0; i < css.length;)
+		{
+			var next = skip(i);
+
+			if (next > i)
+			{
+				i = next;
+			}
+			else if (css.charAt(i) == 'l' && css.substring(i, i + token.length) == token &&
+				(i == 0 || !/[\w-]/.test(css.charAt(i - 1))))
+			{
+				var start = i + token.length;
+				var depth = 1;
+				var comma = -1;
+				var j = start;
+
+				while (j < css.length && depth > 0)
+				{
+					next = skip(j);
+
+					if (next > j)
+					{
+						j = next;
+						continue;
+					}
+
+					var c = css.charAt(j);
+
+					if (c == '(')
+					{
+						depth++;
+					}
+					else if (c == ')')
+					{
+						depth--;
+					}
+					else if (c == ',' && depth == 1 && comma < 0)
+					{
+						comma = j;
+					}
+					else if (c == ';' || c == '{' || c == '}')
+					{
+						break;
+					}
+
+					j++;
+				}
+
+				if (depth == 0 && comma > start)
+				{
+					result.push(css.substring(last, i));
+					result.push(Editor.replaceLightDarkFunctions(
+						mxUtils.trim(css.substring(start, comma))));
+					last = j;
+					i = j;
+				}
+				else
+				{
+					i = start;
+				}
+			}
+			else
+			{
+				i++;
+			}
+		}
+
+		result.push(css.substring(last));
+
+		return result.join('');
+	};
+
+	/**
+	 * Replaces light-dark color functions with light colors for older browsers:
+	 * loads the given stylesheet (default styles/grapheditor.css) and adds the
+	 * copy with the light colors right after the given link, or the link of
+	 * the stylesheet in the page, so that the order of the rules stays (else
+	 * at the end of the head). The copy replaces the selector :has with :not
+	 * in browsers without it, unless keepHas is true (the stylesheet of the
+	 * theme Fusion, whose rules with :has would match where they must not).
 	 * See https://caniuse.com/mdn-css_types_color_light-dark
 	 * TODO: Remove this in January 2027.
 	 */
-	Editor.loadCompatibleCss = function(cssFile)
+	Editor.loadCompatibleCss = function(cssFile, link, keepHas)
 	{
 		if (!mxUtils.lightDarkColorSupported)
 		{
+			var workarounds = cssFile == null;
 			cssFile = cssFile || 'styles/grapheditor.css';
 
 			function replaceLightDarkFunctions(cssString)
 			{
-				var compatCss = cssString.replace(/light-dark\(\s*(var\([^\)]+\)|[^,]+)\s*,\s*(var\([^\)]+\)|[^)]+)\s*\)/g, '$1');
+				var compatCss = Editor.replaceLightDarkFunctions(cssString);
 
 				// Replace :has with :not and adds additional work arounds
 				// see https://caniuse.com/css-has
 				try
 				{
-					if (!CSS.supports('selector(:has(*))'))
+					if (!keepHas && !CSS.supports('selector(:has(*))'))
 					{
-						compatCss = compatCss.replace(/:has\(/g, ':not(') + '\n' +
-							'.geFormatTitleContainer { overflow: hidden !important; }\n' +
-							'.geRuler+.geRuler { margin-top: 14px !important; }\n' +
-							'.geDiagramContainer { margin: 0 !important; }';
+						compatCss = compatCss.replace(/:has\(/g, ':not(');
+
+						if (workarounds)
+						{
+							compatCss += '\n' +
+								'.geFormatTitleContainer { overflow: hidden !important; }\n' +
+								'.geRuler+.geRuler { margin-top: 14px !important; }\n' +
+								'.geDiagramContainer { margin: 0 !important; }';
+						}
 					}
 				}
 				catch (e)
@@ -1269,6 +3013,20 @@
 				return compatCss;
 			};
 
+			if (link == null)
+			{
+				var links = document.getElementsByTagName('link');
+
+				for (var i = 0; i < links.length && link == null; i++)
+				{
+					if (links[i].getAttribute('rel') == 'stylesheet' &&
+						links[i].getAttribute('href') == cssFile)
+					{
+						link = links[i];
+					}
+				}
+			}
+
 			mxUtils.get(cssFile, mxUtils.bind(this, function(req)
 			{
 				if (req.getStatus() >= 200 && req.getStatus() <= 299)
@@ -1277,7 +3035,16 @@
 					style.type = 'text/css';
 					style.appendChild(document.createTextNode(
 						replaceLightDarkFunctions(req.getText())));
-					document.head.appendChild(style);
+
+					if (link != null && link.parentNode != null)
+					{
+						link.parentNode.insertBefore(style, link.nextSibling);
+						link.compatibleStyle = style;
+					}
+					else
+					{
+						document.head.appendChild(style);
+					}
 				}
 			}));
 		}
@@ -1432,9 +3199,21 @@
 			c.setStrokeColor(o.fill || '');
 			c.setStrokeWidth(fweight);
 			c.setDashed(false);
-			
+
+			var prev = (ctx.root != null) ? ctx.root.lastChild : null;
+
 			this._drawToContext(ctx, drawing, o);
-			
+
+			// Tags the hachure fill path so getFlowAnimationPath skips it:
+			// it is stroked in the FILL color and would otherwise win the
+			// flow animation path selection for filled sketch shapes.
+			if (ctx.root != null && ctx.root.lastChild != null &&
+				ctx.root.lastChild != prev &&
+				ctx.root.lastChild.nodeName == 'path')
+			{
+				ctx.root.lastChild.setAttribute('data-rough-fill', '1');
+			}
+
 			c.setDashed(dashed);
 			c.setStrokeWidth(strokeWidth);
 			c.setStrokeColor(strokeColor);
@@ -1660,8 +3439,101 @@
 			}
 
 			style['fillStyle'] = fillStyle;
+
+			if (fill)
+			{
+				this.limitFill(style);
+			}
 			
 			return style;
+		};
+
+		/**
+		 * Maximum width plus height of shapes with a sketch fill. Larger shapes
+		 * are filled solid. Default is 200000.
+		 */
+		RoughCanvas.prototype.maxFillSize = 200000;
+
+		/**
+		 * Maximum number of lines of a sketch fill (hachure lines, dashes or
+		 * lines of zigzags). Default is 100000.
+		 */
+		RoughCanvas.prototype.maxFillCount = 100000;
+
+		/**
+		 * Limits the fill in the given style, as rough.js loops over the size of
+		 * the shape (scan lines are mostly one unit apart) and over the size
+		 * divided by the gaps (e.g. forever for dashGap=0;dashOffset=0 or
+		 * zigzagOffset=0). Shapes larger than maxFillSize are filled solid, and
+		 * the gaps are widened so that the fill has at most maxFillCount lines.
+		 * Smaller fills are unchanged.
+		 */
+		RoughCanvas.prototype.limitFill = function(style)
+		{
+			var bounds = this.shape.bounds;
+			var scale = this.shape.scale;
+			var fillStyle = style['fillStyle'];
+
+			if (bounds != null && scale > 0 && fillStyle != 'solid')
+			{
+				var w = bounds.width / scale;
+				var h = bounds.height / scale;
+
+				if (w + h > this.maxFillSize)
+				{
+					style['fillStyle'] = 'solid';
+				}
+				else
+				{
+					var gap = parseFloat(style['hachureGap']);
+					gap = (gap < 0) ? 4 * style.strokeWidth : gap;
+
+					if (gap >= 0)
+					{
+						var max = this.maxFillCount;
+
+						// Hachure lines in both directions for cross-hatch
+						// (rough.js uses a gap of at least 0.1)
+						var g = Math.max(gap, 0.1);
+						var minGap = ((fillStyle == 'cross-hatch') ? 2 : 1) * (w + h) / max;
+
+						if (g < minGap)
+						{
+							g = minGap;
+							style['hachureGap'] = g;
+						}
+
+						if (fillStyle == 'dashed')
+						{
+							var offset = parseFloat(style['dashOffset']);
+							var dashGap = parseFloat(style['dashGap']);
+							offset = (offset < 0) ? gap : offset;
+							dashGap = (dashGap < 0) ? gap : dashGap;
+							var dash = (w * h) / (g * max);
+
+							if (offset + dashGap < dash)
+							{
+								var f = (offset + dashGap > 0) ? dash / (offset + dashGap) : 0;
+								style['dashOffset'] = (f > 0) ? offset * f : dash / 2;
+								style['dashGap'] = (f > 0) ? dashGap * f : dash / 2;
+							}
+						}
+						else if (fillStyle == 'zigzag-line')
+						{
+							// Lines of zigzags (w * h / ((g + zigzag) * zigzag)), which
+							// take twice as long to paint
+							var zigzag = parseFloat(style['zigzagOffset']);
+							zigzag = (zigzag < 0) ? gap : zigzag;
+							var minZigzag = (Math.sqrt(g * g + 8 * w * h / max) - g) / 2;
+
+							if (zigzag < minZigzag)
+							{
+								style['zigzagOffset'] = minZigzag;
+							}
+						}
+					}
+				}
+			}
 		};
 		
 		RoughCanvas.prototype.begin = function()
@@ -1696,18 +3568,35 @@
 				
 				if (arguments.length > 2)
 				{
-					var s = this.canvas.state;
-		
+					var tr = this.getViewTranslate();
+
 					for (var i = 2; i < arguments.length; i += 2)
 					{
 						this.lastX = arguments[i - 1];
 						this.lastY = arguments[i];
-						
-						this.path.push(this.canvas.format((this.lastX)));
-						this.path.push(this.canvas.format((this.lastY)));
+
+						this.path.push(this.canvas.format(this.lastX - tr.x));
+						this.path.push(this.canvas.format(this.lastY - tr.y));
 					}
 				}
 			}
+		};
+
+		/**
+		 * Returns the view translate in the coordinates of the shape. Rough.js
+		 * rounds hachure lines to whole units, so the coordinates are passed in
+		 * diagram units to keep fills independent of the view translate.
+		 */
+		RoughCanvas.prototype.getViewTranslate = function()
+		{
+			var tr = this.shape.viewTranslate;
+
+			if (tr == null && this.shape.state != null)
+			{
+				tr = this.shape.state.view.translate;
+			}
+
+			return (tr != null) ? tr : new mxPoint();
 		};
 	
 		RoughCanvas.prototype.lineTo = function(endX, endY)
@@ -1812,8 +3701,10 @@
 			}
 			else
 			{
+				var tr = this.getViewTranslate();
 				this.path = [];
-				this.nextShape = this.rc.generator.rectangle(x, y, w, h, this.getStyle(true, true));
+				this.nextShape = this.rc.generator.rectangle(x - tr.x, y - tr.y,
+					w, h, this.getStyle(true, true));
 			}
 		};
 	
@@ -1825,8 +3716,10 @@
 			}
 			else
 			{
+				var tr = this.getViewTranslate();
 				this.path = [];
-				this.nextShape = this.rc.generator.ellipse(x + w / 2, y + h / 2, w, h, this.getStyle(true, true));
+				this.nextShape = this.rc.generator.ellipse(x + w / 2 - tr.x,
+					y + h / 2 - tr.y, w, h, this.getStyle(true, true));
 			}
 		};
 			
@@ -1853,6 +3746,16 @@
 	
 		RoughCanvas.prototype.drawPath = function(style)
 		{
+			// Paints the output in the coordinates of the shape
+			var tr = this.getViewTranslate();
+			var translate = tr.x != 0 || tr.y != 0;
+
+			if (translate)
+			{
+				this.canvas.save();
+				this.canvas.translate(tr.x, tr.y);
+			}
+
 			if (this.path.length > 0)
 			{
 				this.passThrough = true;
@@ -1872,22 +3775,27 @@
 				{
 					this.nextShape.options[key] = style[key];
 				}
-				
+
 				if (style['stroke'] == mxConstants.NONE ||
 					style['stroke'] == null)
 				{
 					delete this.nextShape.options['stroke'];
 				}
-				
+
 				if (!style.filled)
 				{
 					delete this.nextShape.options['fill'];
 				}
-	
+
 				this.passThrough = true;
 				this.rc.draw(this.nextShape);
 				this.passThrough = false;
-			}	
+			}
+
+			if (translate)
+			{
+				this.canvas.restore();
+			}
 		};
 		
 		RoughCanvas.prototype.stroke = function()
@@ -2030,12 +3938,36 @@
 						// ignore
 					};
 				}
-				
+
+				var addNode = c.addNode;
+
+				// Keeps the plain line of edges with flow rings or dots as the
+				// first path, which canvases without stroke tolerance (exports)
+				// remove without pointer events, as the rings follow it and not
+				// the rough strokes (see Graph.addFlowRingsToNode)
+				if (!events && c.strokeTolerance == 0 && this.isFlowAnimationEnabled() &&
+					this.state.view.graph.getFlowAnimationType(this.state.style) != 'dash')
+				{
+					c.addNode = function()
+					{
+						var node = this.node;
+						addNode.apply(this, arguments);
+
+						if (node != null && node.nodeName == 'path' &&
+							node.parentNode == null && node.getAttribute('d') != null)
+						{
+							this.root.appendChild(node);
+							this.addNode = addNode;
+						}
+					};
+				}
+
 				c.handJiggle.passThrough = true;
 
 				shapePaint.apply(this, arguments);
 
 				c.handJiggle.passThrough = false;
+				c.addNode = addNode;
 				c.setFillColor = setFillColor;
 				c.setStrokeColor = setStrokeColor;
 				this.configurePointerEvents = configurePointerEvents;
@@ -2070,6 +4002,25 @@
 			else
 			{
 				shapePaintGlassEffect.apply(this, arguments);
+			}
+		};
+
+		// Same for the glass of swimlanes on corners that cross the title or are
+		// larger than its arc (swimlaneCorners=1), which restores the previous
+		// state as the plain pass of mxShape.paint also paints the glass
+		var swimlanePaintSplitGlassEffect = mxSwimlane.prototype.paintSplitGlassEffect;
+		mxSwimlane.prototype.paintSplitGlassEffect = function(c, x, y, w, h, arc)
+		{
+			if (c.handJiggle != null && c.handJiggle.constructor == RoughCanvas)
+			{
+				var passThrough = c.handJiggle.passThrough;
+				c.handJiggle.passThrough = true;
+				swimlanePaintSplitGlassEffect.apply(this, arguments);
+				c.handJiggle.passThrough = passThrough;
+			}
+			else
+			{
+				swimlanePaintSplitGlassEffect.apply(this, arguments);
 			}
 		};
 	})();
@@ -2312,28 +4263,73 @@
 		// Extracts Subject or Embedded file attachment from PDF 1.7
 		if (f.substring(0, 8) == '%PDF-1.7')
 		{
-			var blockStart = f.indexOf('EmbeddedFile'); 
-			
-			if (blockStart > -1)
+			// Hostile files may contain many tokens without a stream or
+			// many streams to inflate, so the stream keyword is only
+			// searched within the object's dictionary header and the
+			// number of inflate attempts is limited
+			var headerSize = 2048;
+			var maxAttempts = 8;
+
+			// Checks all occurrences as the first may be the /EmbeddedFiles
+			// name tree entry in the document catalog rather than the
+			// /Type /EmbeddedFile stream object with the attached diagram
+			var blockStart = f.indexOf('EmbeddedFile');
+			var attempts = 0;
+
+			while (blockStart > -1 && attempts < maxAttempts)
 			{
-				var streamStart = f.indexOf('stream', blockStart) + 9; //the start of the stream [skipping header check]
-				var fileInfo = f.substring(blockStart, streamStart);
-				
-				if (fileInfo.indexOf('application#2Fvnd.jgraph.mxfile') > 0)
+				var header = f.substring(blockStart, blockStart + headerSize);
+				var rel = header.indexOf('stream');
+				var mime = header.indexOf('application#2Fvnd.jgraph.mxfile');
+
+				if (rel > -1 && mime > 0 && mime < rel + 9)
 				{
+					attempts++;
+					var streamStart = blockStart + rel + 9; //the start of the stream [skipping header check]
 					var streamEnd = f.indexOf('endstream', streamStart - 1);
-				
-					return pako.inflateRaw(Graph.stringToArrayBuffer(
-						f.substring(streamStart, streamEnd)), {to: 'string'});
+
+					try
+					{
+						return pako.inflateRaw(Graph.stringToArrayBuffer(
+							f.substring(streamStart, streamEnd)), {to: 'string'});
+					}
+					catch (e)
+					{
+						// Continue to next occurrence or extraction method
+					}
 				}
+
+				blockStart = f.indexOf('EmbeddedFile', blockStart + 1);
 			}
 
+			// Counts all inflate attempts as object streams that inflate
+			// without a Subject cost as much as failing ones, and the Info
+			// dictionary with the Subject is in the first object stream of
+			// draw.io exports
 			var last = f.indexOf('/ObjStm');
+			attempts = 0;
 
-			while (last > 0)
+			while (last > 0 && attempts < maxAttempts)
 			{
-				var streamStart = f.indexOf('stream', last) + 9; //the start of the stream [skipping header check]
+				var rel = f.substring(last, last + headerSize).indexOf('stream');
+
+				if (rel < 0)
+				{
+					last = f.indexOf('/ObjStm', last + 1);
+
+					continue;
+				}
+
+				var streamStart = last + rel + 9; //the start of the stream [skipping header check]
 				var streamEnd = f.indexOf('endstream', streamStart - 1);
+
+				// Later object streams have no endstream either
+				if (streamEnd < 0)
+				{
+					break;
+				}
+
+				attempts++;
 				
 				function hex_to_ascii(hex)
 				{
@@ -2353,31 +4349,43 @@
 					return str.join('');
 				};
 
-				var text = pako.inflateRaw(Graph.stringToArrayBuffer(
-					f.substring(streamStart, streamEnd)), {to: 'string'});
-				var subj = text.indexOf('/Subject <');
-
-				// Extracts Subject from PDF 1.4
-				if (subj > 0)
+				try
 				{
-					var temp = text.substring(subj + 14, text.indexOf('>', subj));
+					var text = pako.inflateRaw(Graph.stringToArrayBuffer(
+						f.substring(streamStart, streamEnd)), {to: 'string'});
+					var subj = text.indexOf('/Subject <');
 
-					if (temp != null)
+					// Extracts Subject from PDF 1.4
+					if (subj > 0)
 					{
-						result = hex_to_ascii(temp);
-					}
+						var temp = text.substring(subj + 14, text.indexOf('>', subj));
 
-					break;
+						if (temp != null)
+						{
+							result = hex_to_ascii(temp);
+						}
+
+						break;
+					}
+				}
+				catch (e)
+				{
+					// Continue to next object stream
 				}
 
-				last = f.indexOf('/ObjStm', last + 1);
+				// Continues after the stream so that its data is only
+				// scanned, copied and inflated once
+				last = f.indexOf('/ObjStm', streamEnd);
 			}
 		}
 
-		// Extracts subject from PDF 1.4
-		if (result == null && f.substring(0, 8) == '%PDF-1.4')
+		// Extracts inline or referenced subject from other PDF versions,
+		// including files rewritten by external editors (eg. Preview
+		// saves PDF 1.3 with the subject as a literal string)
+		if (result == null && f.substring(0, 5) == '%PDF-')
 		{
 			var check = '/Subject (%3Cmxfile';
+			var inline = true;
 			var curline = '';
 			var checked = 0;
 			var pos = 0;
@@ -2394,7 +4402,7 @@
 					curline += String.fromCharCode(b);
 				}
 				
-				if (b == check.charCodeAt(checked))
+				if (inline && b == check.charCodeAt(checked))
 				{
 					checked++;
 				}
@@ -2415,6 +4423,10 @@
 
 						break;
 					}
+
+					// Later subjects have no closing tag either so the
+					// rest of the file only fills the lookup table
+					inline = false;
 				}
 				
 				// Creates table for lookup if no inline data is found
@@ -2448,11 +4460,16 @@
 		
 		if (result != null)
 		{
+			// Decodes the string escapes of external editors that rewrite
+			// the subject as a literal string (eg. Preview escapes the
+			// backslashes of the embedded subject), then the escaped
+			// parentheses of the embedded subject
 			result = decodeURIComponent(result.
+				replace(/\\([\\()])/g, '$1').
 				replace(/\\\(/g, "(").
 				replace(/\\\)/g, ")"));
 		}
-		
+
 		return result;
 	};
 
@@ -2468,10 +4485,11 @@
 		var trailer = obj['trailer'];
 		var result = null;
 
-		// Gets Info object
+		// Gets Info object without a leading .* in the patterns
+		// as failing matches would be quadratic in the line length
 		if (trailer != null)
 		{
-			var arr = /.* \/Info (\d+) (\d+) R/g.exec(trailer.join('\n'));
+			var arr = / \/Info (\d+) (\d+) R/g.exec(trailer.join('\n'));
 			
 			if (arr != null && arr.length > 0)
 			{
@@ -2479,7 +4497,7 @@
 				
 				if (info != null)
 				{
-					arr = /.* \/Subject (\d+) (\d+) R/g.exec(info.join('\n'));
+					arr = / \/Subject (\d+) (\d+) R/g.exec(info.join('\n'));
 				
 					if (arr != null && arr.length > 0)
 					{
@@ -2562,6 +4580,16 @@
 			Editor.config = config;
 			Editor.configVersion = config.version;
 
+			for (var key in config)
+			{
+				// JSON.parse makes __proto__ an own key of the config
+				if (Object.prototype.hasOwnProperty.call(config, key) &&
+					key != '__proto__' && config[key] != null)
+				{
+					Editor.configuredKeys[key] = true;
+				}
+			}
+
 			// Enables debug output
 			if (config.debug)
 			{
@@ -2572,6 +4600,9 @@
 			if (config.passiveScroll)
 			{
 				Editor.passiveScroll = true;
+
+				// Mouse wheel scrolls the host page unless zoomWheel is set
+				Graph.zoomWheel = false;
 			}
 
 			if (config.noResizers)
@@ -2582,6 +4613,57 @@
 			if (config.preserveViewState)
 			{
 				Editor.preserveViewState = true;
+			}
+
+			// Keyboard chords the embedding host wants to handle itself (e.g.
+			// Ctrl+P for VS Code Quick Open). In embed mode draw.io intercepts
+			// these in the capture phase, suppresses its own handling, and posts
+			// the host's command back, so a host can reclaim shortcuts even across
+			// a cross-origin iframe where it cannot inject its own key listener.
+			// Each entry is {key, ctrl, shift, alt, command}; see
+			// EditorUi.installPassThroughKeys.
+			if (config.passThroughKeys != null)
+			{
+				Editor.passThroughKeys = config.passThroughKeys;
+			}
+
+			// Custom keyboard shortcuts that bind keys to actions and
+			// override the default bindings. Each entry is {keyCode,
+			// control, shift, alt, action} where action is the name of
+			// an entry in EditorUi.actions, or null to remove an
+			// existing binding. See EditorUi.installKeyboardShortcuts.
+			if (config.keyboardShortcuts != null)
+			{
+				if (Array.isArray(config.keyboardShortcuts))
+				{
+					Editor.keyboardShortcuts = config.keyboardShortcuts;
+				}
+				else
+				{
+					EditorUi.debug('Configuration Error: Array expected for keyboardShortcuts');
+				}
+			}
+
+			// When set, the host blocks new windows/tabs (e.g. a VS Code webview):
+			// link clicks are forwarded to the host via {event:'openLink'} instead
+			// of window.open, and "open in new window/tab" options are hidden.
+			// Implies popupsAllowed=false. See Editor.suppressNewWindows.
+			if (config.suppressNewWindows)
+			{
+				Editor.suppressNewWindows = true;
+				Editor.popupsAllowed = false;
+			}
+
+			// Shows Extras > Configuration in embed mode (Settings in the simple
+			// themes) for the host's configuration ({config, excludedKeys}).
+			// Apply sends {event: 'configuration', config} to the host instead
+			// of storing the result in the browser, and the host stores it and
+			// sends it with the next configure message. The excluded keys are
+			// hidden and left out as the host controls them.
+			if (config.configurationEditor != null &&
+				typeof config.configurationEditor === 'object')
+			{
+				Editor.configurationEditor = config.configurationEditor;
 			}
 
 			if (config.useInternalClipboard)
@@ -2595,6 +4677,25 @@
 				style.type = 'text/css';
 				style.appendChild(document.createTextNode(config.customCss));
 				document.head.appendChild(style);
+			}
+
+			// Overrides existing or adds new language resources for
+			// mxResources.get. Maps from resource keys to strings, or to
+			// objects with one entry per language and main as the fallback,
+			// eg. {"saveAs": {"main": "Save a Copy", "de": "Kopie speichern"},
+			// "myKey": "My Text"}. See Editor.applyCustomResources.
+			if (config.resources != null)
+			{
+				if (typeof config.resources === 'object' &&
+					!Array.isArray(config.resources))
+				{
+					Editor.customResources = config.resources;
+					Editor.applyCustomResources();
+				}
+				else
+				{
+					EditorUi.debug('Configuration Error: Object expected for resources');
+				}
 			}
 			
 			if (config.enableLocalFonts != null)
@@ -2610,6 +4711,7 @@
 			if (config.defaultFonts != null)
 			{
 				Menus.prototype.defaultFonts = config.defaultFonts
+				Editor.addAllowedFontUrls(config.defaultFonts);
 			}
 
 			if (config.presetColors != null)
@@ -2647,6 +4749,18 @@
 				Graph.intersectionSelect = config.intersectionSelect
 			}
 
+			if (config.swimlaneSelectionEnabled != null)
+			{
+				Graph.prototype.swimlaneSelectionEnabled = config.swimlaneSelectionEnabled;
+			}
+
+			// One box with resize and rotation handles for multiple selected
+			// cells (see Graph.MultiSelectionHandler)
+			if (config.multiSelectionHandles != null)
+			{
+				Graph.prototype.multiSelectionHandlesEnabled = config.multiSelectionHandles === true;
+			}
+
 			if (config.autosaveDelay != null)
 			{
 				DrawioFile.prototype.autosaveDelay = config.autosaveDelay
@@ -2656,12 +4770,36 @@
 			{
 				EditorUi.templateFile = config.templateFile;
 			}
+
+			if (config.enabledTemplateSections != null)
+			{
+				if (Array.isArray(config.enabledTemplateSections))
+				{
+					EditorUi.enabledTemplateSections = config.enabledTemplateSections;
+				}
+				else
+				{
+					EditorUi.debug('Configuration Error: Array expected for enabledTemplateSections');
+				}
+			}
+
+			if (config.customTemplates != null)
+			{
+				if (Array.isArray(config.customTemplates))
+				{
+					EditorUi.customTemplates = config.customTemplates;
+				}
+				else
+				{
+					EditorUi.debug('Configuration Error: Array expected for customTemplates');
+				}
+			}
 			
 			if (config.styles != null)
 			{
 				if (Array.isArray(config.styles))
 				{
-					Editor.styles = config.styles;
+					Editor.styles = Editor.getClassicStyleEntries(config.styles);
 				}
 				else
 				{
@@ -2710,9 +4848,73 @@
 				Editor.optimizeHtmlLabels = config.optimizeHtmlLabels;
 			}
 
+			if (config.fastRendering != null)
+			{
+				Editor.fastRendering = config.fastRendering;
+			}
+
+			if (config.forceExplore != null)
+			{
+				Editor.forceExplore = config.forceExplore;
+			}
+
+			if (config.enableModernLightbox != null && urlParams['viewer-ui'] == null)
+			{
+				Editor.enableModernLightbox = config.enableModernLightbox === true;
+			}
+
+			if (config.springMove != null)
+			{
+				Editor.springMove = config.springMove;
+			}
+
+			if (config.enableTidy != null && urlParams['tidy'] != '1' &&
+				urlParams['tidy'] != '0')
+			{
+				Editor.enableTidy = config.enableTidy === true;
+			}
+
+			// The keys of the switches of features (Editor.featureDefaults),
+			// which the URL parameters of the features win over at the time
+			// of the check (Editor.isFeatureEnabled)
+			for (var name in Editor.featureDefaults)
+			{
+				var row = Editor.featureDefaults[name];
+
+				if (Object.prototype.hasOwnProperty.call(Editor.featureDefaults, name) &&
+					row.config != null && config[row.config] != null)
+				{
+					Editor.featureConfig[row.config] = config[row.config] === true;
+				}
+			}
+
+			if (config.experimentalHtmlInCanvasExport != null &&
+				urlParams['htmlInCanvas'] != '1' && urlParams['htmlInCanvas'] != '0')
+			{
+				Editor.experimentalHtmlInCanvasExport = config.experimentalHtmlInCanvasExport === true;
+			}
+
 			if (config.mathOutputSize != null)
 			{
 				Editor.mathOutputSize = config.mathOutputSize;
+			}
+
+			// Default Mermaid config used when inserting/editing Mermaid
+			// diagrams (theme, themeVariables, per-diagram-type options, ...),
+			// letting a deployment enforce a unified Mermaid look. The
+			// security-critical keys (securityLevel, startOnLoad, maxTextSize)
+			// are re-forced in EditorUi.getMermaidConfig after this default is
+			// cloned, so they cannot be weakened here.
+			if (config.mermaid != null)
+			{
+				if (typeof config.mermaid === 'object' && !Array.isArray(config.mermaid))
+				{
+					EditorUi.defaultMermaidConfig = config.mermaid;
+				}
+				else
+				{
+					EditorUi.debug('Configuration Error: Object expected for mermaid');
+				}
 			}
 
 			if (config.pasteAtMousePointer != null)
@@ -2740,6 +4942,11 @@
 				Editor.showTooltipIcons = config.showTooltipIcons;
 			}
 
+			if (config.showNoteIcons != null)
+			{
+				Editor.showNoteIcons = config.showNoteIcons;
+			}
+
 			if (config.tooltipFontSize != null)
 			{
 				var val = parseInt(config.tooltipFontSize);
@@ -2752,6 +4959,42 @@
 				{
 					EditorUi.debug('Configuration Error: Int > 0 expected for tooltipFontSize');
 				}
+			}
+
+			if (config.rulerFontSize != null)
+			{
+				// Number instead of parseFloat, which accepts 12garbage, and
+				// finite, as JSON parses 1e309 as Infinity
+				var val = (typeof config.rulerFontSize === 'number' ||
+					typeof config.rulerFontSize === 'string') ?
+					Number(config.rulerFontSize) : NaN;
+
+				if (isFinite(val) && val > 0)
+				{
+					if (val > Editor.rulerMaxFontSize)
+					{
+						EditorUi.debug('Configuration Error: rulerFontSize reduced to ' +
+							Editor.rulerMaxFontSize);
+					}
+
+					Editor.rulerFontSize = Math.min(val, Editor.rulerMaxFontSize);
+				}
+				else
+				{
+					EditorUi.debug('Configuration Error: Number > 0 expected for rulerFontSize');
+				}
+			}
+
+			// Fill styles of the canvas of the ruler, which draws an invalid
+			// color in the default color (see mxRuler)
+			if (typeof config.rulerFontColor === 'string')
+			{
+				Editor.rulerFontColor = config.rulerFontColor;
+			}
+
+			if (typeof config.rulerDarkFontColor === 'string')
+			{
+				Editor.rulerDarkFontColor = config.rulerDarkFontColor;
 			}
 
 			if (config.tooltipMaxWidth != null)
@@ -2778,9 +5021,40 @@
 				Editor.showConnectHandle = config.showConnectHandle;
 			}
 
+			// Two switches as in release 32.7.5, each applied on its own, so that
+			// a later configuration, such as the stored one of the Configuration
+			// dialog after DRAWIO_CONFIG, wins key by key (the driver, 22
+			// November 2026; replaces the resolution of the alias of the Codex
+			// review of #1490)
 			if (config.enableInlineToolbar != null)
 			{
 				Editor.enableInlineToolbar = config.enableInlineToolbar;
+			}
+
+			if (config.enableShapeInlineToolbar != null)
+			{
+				Editor.enableShapeInlineToolbar = config.enableShapeInlineToolbar;
+			}
+
+			// Handlers are not defined in the embedded graph
+			if (config.enableSizeGuides != null && typeof mxVertexHandler !== 'undefined')
+			{
+				mxVertexHandler.prototype.sizeGuidesEnabled = config.enableSizeGuides;
+			}
+
+			if (config.enablePositionGuides != null && typeof mxGuide !== 'undefined')
+			{
+				mxGuide.prototype.positionEnabled = config.enablePositionGuides;
+			}
+
+			if (config.enableDistanceGuides != null && typeof mxGuide !== 'undefined')
+			{
+				mxGuide.prototype.distanceEnabled = config.enableDistanceGuides;
+			}
+
+			if (config.defaultTransparentGroups != null)
+			{
+				Editor.defaultTransparentGroups = config.defaultTransparentGroups;
 			}
 			
 			if (config.oneDriveInlinePicker != null)
@@ -2813,6 +5087,18 @@
 				mxUtils.lightDarkColorSupported = config.enableLightDarkColors;
 			}
 			
+			// Uses system colors for the defaults of darkColor, lightColor
+			// and defaultPageBackgroundColor, the default colors of shapes
+			// and the user interface (see :root.geSystemColors in CSS)
+			if (config.systemColors)
+			{
+				Editor.systemColors = true;
+				Editor.darkColor = 'Canvas';
+				Editor.lightColor = 'CanvasText';
+				Editor.pageBackgroundColor = 'Canvas';
+				document.documentElement.classList.add('geSystemColors');
+			}
+
 			if (config.darkColor != null)
 			{
 				Editor.darkColor = config.darkColor;
@@ -2823,11 +5109,46 @@
 				Editor.darkColorVar = config.darkColorVar;
 			}
 
-			// Updates colors that depend on Editor.darkColor
+			if (config.lightColor != null)
+			{
+				Editor.lightColor = config.lightColor;
+			}
+
+			if (config.lightColorVar != null)
+			{
+				Editor.lightColorVar = config.lightColorVar;
+			}
+
+			if (config.defaultPageBackgroundColor != null)
+			{
+				Editor.pageBackgroundColor = config.defaultPageBackgroundColor;
+			}
+
+			if (config.defaultDarkPageBackgroundColor != null)
+			{
+				Editor.darkPageBackgroundColor = config.defaultDarkPageBackgroundColor;
+			}
+
+			if (config.defaultGridColor != null)
+			{
+				mxGraphView.prototype.defaultGridColor = config.defaultGridColor;
+			}
+
+			if (config.defaultDarkGridColor != null)
+			{
+				mxGraphView.prototype.defaultDarkGridColor = config.defaultDarkGridColor;
+			}
+
+			// Updates the initial grid color for the current theme
+			mxGraphView.prototype.gridColor = (Editor.isDarkMode()) ?
+				mxGraphView.prototype.defaultDarkGridColor :
+				mxGraphView.prototype.defaultGridColor;
+
+			// Updates colors that depend on Editor.darkColor and Editor.lightColor
 			// LATER: Add event to update darkColor dependencies
-			Graph.prototype.defaultPageBackgroundColor = 'light-dark(#ffffff, ' + Editor.darkColor + ')';
-			Graph.prototype.shapeBackgroundColor = 'light-dark(#ffffff, var(' +
-				Editor.darkColorVar + ', ' + Editor.darkColor + '))';
+			Graph.prototype.defaultPageBackgroundColor = Editor.getDefaultPageBackgroundColor();
+			Graph.prototype.shapeForegroundColor = Editor.getShapeForegroundColor();
+			Graph.prototype.shapeBackgroundColor = Editor.getShapeBackgroundColor();
 			
 			if (config.settingsName != null)
 			{
@@ -2840,6 +5161,7 @@
 			{
 				Menus.prototype.defaultFonts = config.customFonts.
 					concat(Menus.prototype.defaultFonts);
+				Editor.addAllowedFontUrls(config.customFonts);
 			}
 			
 			if (config.customPresetColors != null)
@@ -2869,7 +5191,7 @@
 			{
 				Sidebar.prototype.expandLibraries = config.expandLibraries;
 			}
-			
+
 			if (config.appendCustomLibraries != null)
 			{
 				Sidebar.prototype.appendCustomLibraries = config.appendCustomLibraries;
@@ -2905,11 +5227,30 @@
 			{
 				Editor.defaultCustomLibraries = config.defaultCustomLibraries;
 			}
+
+			// Language bundles installed for offline use on startup
+			if (config.defaultLanguages != null)
+			{
+				if (Array.isArray(config.defaultLanguages))
+				{
+					Editor.defaultLanguages = config.defaultLanguages;
+				}
+				else
+				{
+					EditorUi.debug('Configuration Error: Array expected for defaultLanguages');
+				}
+			}
 			
 			// Disables custom libraries
 			if (config.enableCustomLibraries != null)
 			{
 				Editor.enableCustomLibraries = config.enableCustomLibraries;
+			}
+
+			// Inlines icon search results as data URIs on insert
+			if (config.inlineExtIcons != null)
+			{
+				Editor.inlineExtIcons = config.inlineExtIcons;
 			}
 			
 			// Overrides default vertex style
@@ -2953,6 +5294,24 @@
 			if (config.defaultConnectable != null)
 			{
 				Graph.prototype.defaultConnectable = config.defaultConnectable;
+			}
+
+			// Overrides copy on connect
+			if (config.copyOnConnect != null)
+			{
+				mxConnectionHandler.prototype.createTarget = config.copyOnConnect;
+			}
+
+			// Overrides stop editing on enter
+			if (config.stopEditingOnEnter != null)
+			{
+				mxGraph.prototype.enterStopsCellEditing = config.stopEditingOnEnter;
+			}
+
+			// Shift+Cursor selects the nearest shape and Alt+Cursor moves by the grid size
+			if (config.shiftArrowSelect != null)
+			{
+				EditorUi.prototype.shiftArrowSelect = config.shiftArrowSelect;
 			}
 
 			// Overrides default folding enabled
@@ -3069,7 +5428,18 @@
 			{
 				EditorUi.prototype.updateDefaultStyle = config.updateDefaultStyle;
 			}
-			
+
+			if (config.automaticDefaultStyle != null)
+			{
+				Editor.automaticDefaultStyle = config.automaticDefaultStyle == true;
+			}
+
+			// Checked where it is used (Editor.getCalmColors)
+			if (config.automaticDefaultStyleColors != null)
+			{
+				Editor.automaticDefaultStyleColors = config.automaticDefaultStyleColors;
+			}
+
 			if (config.sidebarTitles != null)
 			{
 				Sidebar.prototype.sidebarTitles = config.sidebarTitles;
@@ -3088,6 +5458,24 @@
 					EditorUi.debug('Configuration Error: Int > 0 expected for sidebarTitleSize');
 				}
 			}
+
+			// The maximum number of entries of the library In This Diagram
+			// (UsedShapes.js, the kinds used most), 0 for no limit
+			if (config.usedShapesMax != null)
+			{
+				var val = (typeof config.usedShapesMax === 'number' ||
+					typeof config.usedShapesMax === 'string') ?
+					parseInt(config.usedShapesMax) : NaN;
+
+				if (!isNaN(val) && val >= 0)
+				{
+					EditorUi.usedShapesMax = val;
+				}
+				else
+				{
+					EditorUi.debug('Configuration Error: Int >= 0 expected for usedShapesMax');
+				}
+			}
 			
 			if (config.fontCss != null)
 			{
@@ -3104,7 +5492,7 @@
 			if (config.autosaveDelay != null)
 			{
 				var val = parseInt(config.autosaveDelay);
-				
+
 				if (!isNaN(val) && val > 0)
 				{
 					DrawioFile.prototype.autosaveDelay = val;
@@ -3160,9 +5548,14 @@
 				Editor.foreignObjectImages = config.foreignObjectImages;
 			}
 
+			if (config.embedSvgFonts != null)
+			{
+				Editor.embedSvgFonts = config.embedSvgFonts;
+			}
+
 			if (config.shadowColor != null)
 			{
-				mxConstants.SHADOW_COLOR = config.shadowColor;
+				mxConstants.SHADOWCOLOR = config.shadowColor;
 			}
 
 			if (config.shadowOpacity != null)
@@ -3198,6 +5591,11 @@
 			if (config.enableWindowDocking != null)
 			{
 				Editor.enableWindowDocking = config.enableWindowDocking;
+			}
+
+			if (config.restoreVisibleWindows != null)
+			{
+				Editor.restoreVisibleWindows = config.restoreVisibleWindows;
 			}
 
 			if (config.compact != null)
@@ -3284,6 +5682,11 @@
 				Editor.aiActions = config.aiActions;
 			}
 
+			if (config.enableAiClipboard != null)
+			{
+				Editor.enableAiClipboard = config.enableAiClipboard === true;
+			}
+
 			if (config.aiGlobals != null)
 			{
 				Editor.aiGlobals = config.aiGlobals;
@@ -3299,6 +5702,56 @@
 				Editor.aiModels = config.aiModels;
 			}
 		}
+	};
+
+	/**
+	 * Applies Editor.customResources to mxResources, see Editor.configure.
+	 * Values with one entry per language are resolved using the lowercase
+	 * current language, the part before the dash (eg. de for de-ch) or
+	 * main, in this order.
+	 */
+	Editor.applyCustomResources = function()
+	{
+		if (Editor.customResources != null)
+		{
+			var lan = (mxClient.language != null) ?
+				mxClient.language.toLowerCase() : null;
+			var dash = (lan != null) ? lan.indexOf('-') : -1;
+
+			for (var key in Editor.customResources)
+			{
+				var value = Editor.customResources[key];
+
+				if (value != null && typeof value === 'object')
+				{
+					value = ((lan != null) ? value[lan] : null) ||
+						((dash > 0) ? value[lan.substring(0, dash)] : null) ||
+						value['main'];
+				}
+
+				// Configured values are plain text since some resources
+				// are written as HTML, eg. menu items and alert links
+				if (typeof value === 'string' && value.indexOf('<') < 0)
+				{
+					mxResources.resources[key] = value;
+				}
+				else if (value != null)
+				{
+					EditorUi.debug('Configuration Error: Text expected for resource', key);
+				}
+			}
+		}
+	};
+
+	// Reapplies custom resources after each parsed resource bundle so that
+	// configured values take precedence over the built-in language files,
+	// including after the language was changed
+	var mxResourcesParse = mxResources.parse;
+
+	mxResources.parse = function(text)
+	{
+		mxResourcesParse.apply(this, arguments);
+		Editor.applyCustomResources();
 	};
 	
 	/**
@@ -3542,6 +5995,22 @@
 				((t.angle !== 0) ? ' rotate(' + (t.angle * 180 / Math.PI) + ')' : '') +
 				' scale(' + t.sx + ((t.sy !== t.sx) ? ',' + t.sy : '') + ')');
 
+			// Replicates the implicit clipping of pattern content to the tile
+			// (overflow is hidden on SVG patterns) so that expanded tiles
+			// render exactly like the on-screen pattern, eg. the default
+			// hatch stroke is centered on the tile edge and only half of
+			// its width is visible
+			var tileClipId = clipPrefix + (++clipCounter);
+			var tileClip = svgRoot.ownerDocument.createElementNS(svgNS, 'clipPath');
+			tileClip.setAttribute('id', tileClipId);
+
+			var tileRect = svgRoot.ownerDocument.createElementNS(svgNS, 'rect');
+			tileRect.setAttribute('x', '0');
+			tileRect.setAttribute('y', '0');
+			tileRect.setAttribute('width', pw);
+			tileRect.setAttribute('height', ph);
+			tileClip.appendChild(tileRect);
+
 			// Generate tiles by cloning pattern children
 			var patternChildren = pattern.childNodes;
 
@@ -3552,6 +6021,10 @@
 					var tileGroup = svgRoot.ownerDocument.createElementNS(svgNS, 'g');
 					tileGroup.setAttribute('transform',
 						'translate(' + (tx * pw) + ',' + (ty * ph) + ')');
+
+					// Evaluated in the tile's user space so the shared
+					// rect clips each tile in its local coordinates
+					tileGroup.setAttribute('clip-path', 'url(#' + tileClipId + ')');
 
 					for (var c = 0; c < patternChildren.length; c++)
 					{
@@ -3577,6 +6050,7 @@
 			}
 
 			defs.appendChild(clipPath);
+			defs.appendChild(tileClip);
 
 			// Insert the pattern group after the element's parent group
 			// to maintain correct stacking order
@@ -3622,6 +6096,35 @@
 	};
 
 	/**
+	 * Allows the given font URL to point at the local filesystem. Only for
+	 * URLs that come from the configuration, see Graph.isValidFontUrl.
+	 */
+	Editor.addAllowedFontUrl = function(url)
+	{
+		if (typeof url === 'string' && url.length > 0)
+		{
+			Graph.allowedFontUrls[url] = true;
+		}
+	};
+
+	/**
+	 * Allows the font URLs in a configured font list (customFonts, defaultFonts).
+	 */
+	Editor.addAllowedFontUrls = function(fonts)
+	{
+		if (Array.isArray(fonts))
+		{
+			for (var i = 0; i < fonts.length; i++)
+			{
+				if (fonts[i] != null && typeof fonts[i] === 'object')
+				{
+					Editor.addAllowedFontUrl(fonts[i].fontUrl);
+				}
+			}
+		}
+	};
+
+	/**
 	 * Adds the global fontCss configuration.
 	 */
 	Editor.configureFontCss = function(fontCss)
@@ -3629,6 +6132,22 @@
 		if (fontCss != null)
 		{
 			Editor.prototype.fontCss = fontCss;
+
+			// The configured font CSS is trusted, so its URLs are allowed
+			// even where they point at local files
+			var urls = fontCss.split('url(');
+
+			for (var i = 1; i < urls.length; i++)
+			{
+				var end = urls[i].indexOf(')');
+
+				if (end > 0)
+				{
+					Editor.addAllowedFontUrl(Editor.trimCssUrl(
+						urls[i].substring(0, end)));
+				}
+			}
+
 			var t = document.getElementsByTagName('script')[0];
 			
 			if (t != null && t.parentNode != null)
@@ -3700,6 +6219,37 @@
 		}
 
 		return rtn.join('');
+	};
+
+	/**
+	 * Returns a global unique ID from the CSPRNG for values that must not
+	 * be guessable, such as realtime channel IDs and keys and cache secrets.
+	 * Editor.guid uses Math.random, which is not a CSPRNG. Falls back to
+	 * Editor.guid if no CSPRNG is reachable (eg. a page redefined crypto),
+	 * where realtime is off for keyed channels (isEncryptionAvailable).
+	 */
+	Editor.secureGuid = function(length)
+	{
+		var len = (length != null) ? length : Editor.GUID_LENGTH;
+
+		try
+		{
+			var bytes = new Uint8Array(len);
+			window.crypto.getRandomValues(bytes);
+			var rtn = [];
+
+			// Unbiased as the alphabet has 64 characters, a divisor of 256
+			for (var i = 0; i < len; i++)
+			{
+				rtn.push(Editor.GUID_ALPHABET.charAt(bytes[i] % Editor.GUID_ALPHABET.length));
+			}
+
+			return rtn.join('');
+		}
+		catch (e)
+		{
+			return Editor.guid(len);
+		}
 	};
 
 	/**
@@ -3819,11 +6369,6 @@
 					this.graph.setBackgroundImage(null);
 				}
 				
-				this.graph.useCssTransforms = !mxClient.NO_FO &&
-					this.isChromelessView() &&
-					this.graph.isCssTransformsSupported();
-				this.graph.updateCssTransform();
-
 				this.graph.setShadowVisible(node.getAttribute('shadow') == '1', false);
 				
 				var extFonts = node.getAttribute('extFonts');
@@ -3972,113 +6517,59 @@
 		this.graph.setAdaptiveColors(null);
 		this.graph.view.x0 = null;
 		this.graph.view.y0 = null;
-		
-		this.graph.useCssTransforms = !mxClient.NO_FO &&
-			this.isChromelessView() &&
-			this.graph.isCssTransformsSupported();
-		this.graph.updateCssTransform();
-		
+
 		editorResetGraph.apply(this, arguments);
 	};
 
 	/**
-	 * Math support.
-	 */
-	var editorUpdateGraphComponents = Editor.prototype.updateGraphComponents;
-	Editor.prototype.updateGraphComponents = function()
-	{
-		editorUpdateGraphComponents.apply(this, arguments);
-		
-		this.graph.useCssTransforms = !mxClient.NO_FO &&
-			this.isChromelessView() &&
-			this.graph.isCssTransformsSupported();
-		this.graph.updateCssTransform();
-	};
-	
-	/**
-	 * Initializes math typesetting and loads respective code.
+	 * Initializes math typesetting. The code is loaded when math is first
+	 * typeset (see Editor.loadMath). It uses its own global, DrawioMathJax,
+	 * for its configuration and API instead of MathJax, so a MathJax that the
+	 * page loads itself (viewer and embed) is never used or changed.
 	 */
 	Editor.initMath = function(src, config)
 	{
-		if (typeof window.MathJax === 'undefined')
+		if (typeof window.DrawioMathJax === 'undefined')
 		{
-			src = (src != null) ? src : DRAW_MATH_URL + '/startup.js';
+			// drawio-mathjax.min.js is a single file with everything for SVG
+			// output preloaded (see etc/mathjax)
+			src = (src != null) ? src : DRAW_MATH_URL + '/drawio-mathjax.min.js';
+
+			// Containers to typeset once the bundle has loaded
 			Editor.mathJaxQueue = [];
 
-			// Blocks concurrent rendering while
-			// async rendering is in progress
-			var rendering = null;
-			Editor.mathJaxRendering = false;
-
-			function mathJaxDone()
-			{
-				rendering = null;
-				Editor.mathJaxRendering = false;
-
-				if (Editor.mathJaxQueue.length > 0)
-				{
-					Editor.doMathJaxRender(Editor.mathJaxQueue.shift());
-				}
-				else
-				{
-					Editor.onMathJaxDone();
-				}
-			};
-			
 			Editor.doMathJaxRender = function(container)
 			{
 				// Disables automatic line breaking for inline math to
 				// avoid unwanted breaks in narrow label containers
-				if (MathJax.startup != null && MathJax.startup.output != null &&
-					MathJax.startup.output.options != null &&
-					MathJax.startup.output.options.linebreaks != null)
+				if (DrawioMathJax.startup != null && DrawioMathJax.startup.output != null &&
+					DrawioMathJax.startup.output.options != null &&
+					DrawioMathJax.startup.output.options.linebreaks != null)
 				{
-					MathJax.startup.output.options.linebreaks.inline = false;
+					DrawioMathJax.startup.output.options.linebreaks.inline = false;
 				}
 
+				// Synchronous: the bundle contains every component and restarts
+				// without a retry (see etc/mathjax)
 				try
 				{
-					if (rendering == null)
-					{
-						MathJax.typesetClear([container]);
-						MathJax.typeset([container]);
-						mathJaxDone();
-					}
-					else if (rendering != container)
-					{
-						Editor.mathJaxQueue.push(container);
-					}
+					DrawioMathJax.typesetClear([container]);
+					DrawioMathJax.typeset([container]);
 				}
 				catch (e)
 				{
-					MathJax.typesetClear([container]);
+					DrawioMathJax.typesetClear([container]);
 
-					if (e.retry != null)
-					{
-						rendering = container;
-						Editor.mathJaxRendering = true;
-
-						e.retry.then(function()
-						{
-							MathJax.typesetPromise([container]).then(mathJaxDone)['catch'](function(e)
-							{
-								console.log('Error in MathJax.typesetPromise: ' + e.toString());
-								mathJaxDone();
-							});
-						})['catch'](function(e)
-						{
-							console.log('Error in MathJax.retry: ' + e.toString());
-							mathJaxDone();
-						});;
-					}
-					else if (window.console != null)
+					if (window.console != null)
 					{
 						console.log('Error in MathJax.typeset: ' + e.toString());
 					}
 				}
+
+				Editor.onMathJaxDone();
 			};
 			
-			window.MathJax = (config != null) ? config :
+			window.DrawioMathJax = (config != null) ? config :
 			{
 				options:
 				{
@@ -4087,9 +6578,8 @@
 				},
 				loader:
 				{
-					load: [(urlParams['math-output'] == 'html') ?
-						'output/chtml' : 'output/svg', 'input/tex',
-						'input/asciimath', 'ui/safe'],
+					load: ['output/svg', 'input/tex', 'input/asciimath',
+						'ui/safe', '[tex]/html'],
 					paths: {
 						'fonts': DRAW_MATH_URL + '/fonts'
 					}
@@ -4101,31 +6591,143 @@
 				{
 					pageReady: function()
 					{
-						for (var i = 0; i < Editor.mathJaxQueue.length; i++)
+						// Typesets what was requested while the bundle was loading
+						var queue = Editor.mathJaxQueue;
+						Editor.mathJaxQueue = [];
+
+						for (var i = 0; i < queue.length; i++)
 						{
-							Editor.doMathJaxRender(Editor.mathJaxQueue[i]);
+							Editor.doMathJaxRender(queue[i]);
+						}
+
+						mathReady();
+					}
+				}
+			};
+
+			// The bundle is only loaded when math is first typeset, so pages
+			// without math never load it
+			var loading = false;
+			var failed = false;
+			var callbacks = [];
+
+			// Calls the functions that wait for the bundle, also if it could
+			// not be loaded
+			var mathReady = function()
+			{
+				var fns = callbacks;
+				callbacks = [];
+
+				for (var i = 0; i < fns.length; i++)
+				{
+					fns[i]();
+				}
+			};
+
+			// Loads the bundle if it is not loaded. The optional callback is
+			// called once math can be typeset, or if the bundle cannot be loaded.
+			Editor.loadMath = function(callback)
+			{
+				if (callback != null)
+				{
+					if (failed || (typeof DrawioMathJax !== 'undefined' &&
+						typeof DrawioMathJax.typeset === 'function'))
+					{
+						callback();
+					}
+					else
+					{
+						callbacks.push(callback);
+					}
+				}
+
+				if (!loading)
+				{
+					loading = true;
+
+					var tags = document.getElementsByTagName('script');
+
+					if (tags != null && tags.length > 0)
+					{
+						var s = document.createElement('script');
+						s.setAttribute('type', 'text/javascript');
+						s.setAttribute('src', src);
+
+						// Shows the queued containers without typesetting if the
+						// bundle cannot be loaded, e.g. offline without a cache
+						s.onerror = function()
+						{
+							failed = true;
+							var queue = Editor.mathJaxQueue;
+							Editor.mathJaxQueue = [];
+
+							for (var i = 0; i < queue.length; i++)
+							{
+								Editor.onMathJaxDone();
+							}
+
+							mathReady();
+						};
+
+						tags[0].parentNode.appendChild(s);
+					}
+				}
+			};
+
+			// Typesets now or, while the bundle is loading, when it has loaded
+			Editor.MathJaxRender = function(container)
+			{
+				if (typeof DrawioMathJax !== 'undefined' && typeof DrawioMathJax.typeset === 'function')
+				{
+					Editor.doMathJaxRender(container);
+				}
+				else if (failed)
+				{
+					Editor.onMathJaxDone();
+				}
+				else
+				{
+					Editor.mathJaxQueue.push(container);
+					Editor.loadMath();
+				}
+			};
+
+			// Graphs of the editors whose label bounds are refreshed after
+			// MathJax has typeset (see Editor.prototype.init and destroy)
+			Editor.mathGraphs = [];
+
+			// Adds global MathJax render callback. Hook for listeners.
+			Editor.onMathJaxDone = function()
+			{
+				// Refreshes cached label bounds after MathJax has typeset, so
+				// view bounds (used for export/scrollbars) reflect the rendered
+				// math size rather than the raw formula text size.
+				if (Editor.mathOutputSize)
+				{
+					var graphs = Editor.mathGraphs.slice();
+
+					for (var i = 0; i < graphs.length; i++)
+					{
+						if (graphs[i].mathEnabled)
+						{
+							graphs[i].refreshMathBounds();
+
+							if (graphs[i].container != null)
+							{
+								graphs[i].container.style.visibility = '';
+							}
 						}
 					}
 				}
 			};
 
-			// Adds global enqueue method for async rendering
-			Editor.MathJaxRender = function(container)
+			// Destroyed editors no longer refresh their graphs
+			var editorDestroy = Editor.prototype.destroy;
+
+			Editor.prototype.destroy = function()
 			{
-				if (typeof MathJax !== 'undefined' && typeof MathJax.typeset === 'function')
-				{
-					Editor.doMathJaxRender(container);
-				}
-				else
-				{
-					Editor.mathJaxQueue.push(container);
-				}
-			};
-			
-			// Adds global MathJax render callback
-			Editor.onMathJaxDone = function()
-			{
-				// Hook for listeners
+				mxUtils.remove(this.graph, Editor.mathGraphs);
+				editorDestroy.apply(this, arguments);
 			};
 
 			// Updates math typesetting after changes
@@ -4150,44 +6752,185 @@
 
 						Editor.MathJaxRender(this.graph.container);
 					}
+					else if (this.graph.container != null &&
+						Editor.mathJaxQueue != null)
+					{
+						// Cancels typesetting that waits for MathJax if math was
+						// disabled in the meantime, eg. after switching to a page
+						// without math, and shows the container again
+						var queued = false;
+
+						for (var i = Editor.mathJaxQueue.length - 1; i >= 0; i--)
+						{
+							if (Editor.mathJaxQueue[i] == this.graph.container)
+							{
+								Editor.mathJaxQueue.splice(i, 1);
+								queued = true;
+							}
+						}
+
+						if (queued && Editor.mathOutputSize)
+						{
+							this.graph.container.style.visibility = '';
+						}
+					}
 				});
 
 				this.graph.model.addListener(mxEvent.CHANGE, renderMath);
 				this.graph.addListener(mxEvent.REFRESH, renderMath);
 
-				// Refreshes cached label bounds after MathJax has typeset, so
-				// view bounds (used for export/scrollbars) reflect the rendered
-				// math size rather than the raw formula text size.
-				var graph = this.graph;
-				var prevOnMathJaxDone = Editor.onMathJaxDone;
+				// Typesets math in tooltips if math is enabled. The tooltip
+				// markup is sanitized before it is shown (convertValueToTooltip
+				// uses Graph.sanitizeHtml and metadata tooltips are escaped),
+				// so this typesets the same kind of content as labels.
+				var tooltipHandler = this.graph.tooltipHandler;
 
-				Editor.onMathJaxDone = function()
+				if (tooltipHandler != null)
 				{
-					if (prevOnMathJaxDone != null)
-					{
-						prevOnMathJaxDone.apply(this, arguments);
-					}
+					var tooltipGraph = this.graph;
+					var tooltipHandlerShow = tooltipHandler.show;
 
-					if (Editor.mathOutputSize && graph != null && graph.mathEnabled)
+					tooltipHandler.show = function()
 					{
-						graph.refreshMathBounds();
+						tooltipHandlerShow.apply(this, arguments);
 
-						if (graph.container != null)
+						if (tooltipGraph.mathEnabled && this.div != null &&
+							this.div.style.visibility != 'hidden' &&
+							Editor.containsMath(mxUtils.getTextContent(this.div)))
 						{
-							graph.container.style.visibility = '';
+							Editor.MathJaxRender(this.div);
+
+							// Keeps the tooltip inside the page if the typesetting
+							// was synchronous and changed the size of the tooltip
+							mxUtils.fit(this.div);
 						}
-					}
-				};
+					};
+				}
+
+				// Refreshes the label bounds after MathJax has typeset (see
+				// Editor.onMathJaxDone)
+				Editor.mathGraphs.push(this.graph);
 			};
-			
-			var tags = document.getElementsByTagName('script');
-			
-			if (tags != null && tags.length > 0)
+		}
+	};
+
+	/**
+	 * Adds the source of every typeset formula in the given container as
+	 * invisible text over the formula, so that math can be selected, searched
+	 * and copied in PDF output. The SVG output draws glyphs as paths, which
+	 * leaves formulas out of the text of a PDF. The text is the formula as typed
+	 * including its delimiters, on the baseline of the formula and stretched to
+	 * the width of the formula. It is nearly transparent rather than hidden,
+	 * which keeps it selectable. The alpha is not 0 as older Chrome versions
+	 * (eg. 128 in the export server, still 136) leave fully transparent text
+	 * out of the PDF.
+	 *
+	 * The text is HTML in a foreignObject at a font size of 16px, scaled to
+	 * the size of the formula with a transform. Chrome writes SVG text, and
+	 * HTML text at the font size of the viewBox units (1000 per em) under the
+	 * small scale of the viewBox, as one text run per glyph, which macOS
+	 * Preview breaks into lines at glyphs above or below the others (eg. _ and
+	 * `). The foreignObject is painted with the formula, so that the source
+	 * keeps its place in the surrounding text, which it would not as a
+	 * transformed HTML element outside of the SVG.
+	 *
+	 * The role img that MathJax puts on the SVG is removed, as Chrome writes
+	 * tagged PDFs and leaves the content of an image out of the text
+	 * structure, which is what macOS Preview selects and searches. Only used
+	 * for PDF export and print, where nothing else needs the formula for
+	 * selection. The source is added as a text node, so it cannot inject
+	 * markup.
+	 */
+	Editor.addMathTextLayer = function(container, mathJax)
+	{
+		mathJax = (mathJax != null) ? mathJax :
+			((typeof DrawioMathJax !== 'undefined') ? DrawioMathJax : null);
+
+		var doc = (mathJax != null && mathJax.startup != null) ?
+			mathJax.startup.document : null;
+
+		if (container == null || doc == null ||
+			typeof doc.getMathItemsWithin !== 'function')
+		{
+			return;
+		}
+
+		var items = doc.getMathItemsWithin(container);
+		var layers = [];
+
+		for (var i = 0; i < items.length; i++)
+		{
+			var item = items[i];
+			var svg = (item.typesetRoot != null) ? item.typesetRoot.firstChild : null;
+			var source = ((item.start != null && item.start.delim != null) ? item.start.delim : '') +
+				((item.math != null) ? item.math : '') +
+				((item.end != null && item.end.delim != null) ? item.end.delim : '');
+			source = source.replace(/\s+/g, ' ').trim();
+
+			// Skips output that is not a single SVG and formulas that have a layer
+			if (svg != null && svg.nodeName.toLowerCase() == 'svg' &&
+				svg.viewBox != null && svg.viewBox.baseVal != null &&
+				svg.viewBox.baseVal.width > 0 && source.length > 0 &&
+				!(svg.lastChild != null && svg.lastChild.nodeName.toLowerCase() == 'foreignobject' &&
+				svg.lastChild.getAttribute('class') == 'geMathSource'))
 			{
-				var s = document.createElement('script');
-				s.setAttribute('type', 'text/javascript');
-				s.setAttribute('src', src);
-				tags[0].parentNode.appendChild(s);
+				// The viewBox has the baseline at 0 and 1000 units per em of
+				// the math, which is scaled relative to the surrounding text.
+				// Units of the foreignObject are 16px per em of the surrounding
+				// text.
+				var vb = svg.viewBox.baseVal;
+				var scale = (item.metrics != null && item.metrics.scale > 0) ?
+					item.metrics.scale : 1;
+				var units = 1000 / scale / 16;
+				var ownerDoc = svg.ownerDocument;
+
+				var fo = ownerDoc.createElementNS(mxConstants.NS_SVG, 'foreignObject');
+				fo.setAttribute('class', 'geMathSource');
+				fo.setAttribute('y', vb.y / units);
+				fo.setAttribute('width', vb.width / units);
+				fo.setAttribute('height', vb.height / units);
+				fo.style.overflow = 'visible';
+
+				// Resets the inherited text styles that would show the text
+				// or position each glyph separately
+				var div = ownerDoc.createElement('div');
+				div.style.cssText = 'font-size:16px;line-height:0;white-space:pre;' +
+					'color:rgba(0,0,0,0.002);text-shadow:none;letter-spacing:normal;' +
+					'word-spacing:normal;text-transform:none;text-align:left;direction:ltr;';
+
+				// Empty inline block with its bottom on the baseline of the
+				// text, as high as the formula above its baseline
+				var strut = ownerDoc.createElement('span');
+				strut.style.display = 'inline-block';
+				strut.style.height = Math.max(0, -vb.y / units) + 'px';
+				div.appendChild(strut);
+
+				var text = ownerDoc.createElement('span');
+				mxUtils.write(text, source);
+				div.appendChild(text);
+				fo.appendChild(div);
+				svg.appendChild(fo);
+
+				layers.push({svg: svg, fo: fo, text: text, vb: vb, units: units});
+			}
+		}
+
+		// Measures after all layers were added for a single layout
+		for (var i = 0; i < layers.length; i++)
+		{
+			var layer = layers[i];
+			var textWidth = layer.text.offsetWidth;
+
+			if (textWidth > 0)
+			{
+				layer.fo.setAttribute('width', textWidth);
+				layer.fo.setAttribute('transform', 'translate(' + layer.vb.x + ',0)' +
+					'scale(' + (layer.vb.width / textWidth) + ',' + layer.units + ')');
+				layer.svg.removeAttribute('role');
+			}
+			else
+			{
+				layer.fo.parentNode.removeChild(layer.fo);
 			}
 		}
 	};
@@ -4200,7 +6943,7 @@
 	{
 		return text != null && (text.indexOf('$') >= 0 ||
 			text.indexOf('\\(') >= 0 || text.indexOf('\\[') >= 0 ||
-			text.indexOf('\\begin{') >= 0);
+			text.indexOf('\\begin{') >= 0 || text.indexOf('`') >= 0);
 	};
 
 	// Overrides autosize so that labels with math are measured after MathJax
@@ -4213,8 +6956,8 @@
 		Graph.prototype.getPreferredSizeForCell = function(cell, w, gridEnabled)
 		{
 			if (!Editor.mathOutputSize || !this.mathEnabled ||
-				typeof MathJax === 'undefined' ||
-				typeof MathJax.typeset !== 'function' || this.model.isEdge(cell))
+				typeof DrawioMathJax === 'undefined' ||
+				typeof DrawioMathJax.typeset !== 'function' || this.model.isEdge(cell))
 			{
 				return graphGetPreferredSizeForCell.apply(this, arguments);
 			}
@@ -4229,7 +6972,7 @@
 
 			var origGetSizeForString = mxUtils.getSizeForString;
 
-			mxUtils.getSizeForString = function(text, fontSize, fontFamily, textWidth)
+			mxUtils.getSizeForString = function(text, fontSize, fontFamily, textWidth, fontStyle)
 			{
 				if (measureDiv == null)
 				{
@@ -4241,6 +6984,10 @@
 
 				measureDiv.style.fontSize = fontSize + 'px';
 				measureDiv.style.fontFamily = fontFamily;
+				measureDiv.style.fontWeight = ((fontStyle & mxConstants.FONT_BOLD) ==
+					mxConstants.FONT_BOLD) ? 'bold' : '';
+				measureDiv.style.fontStyle = ((fontStyle & mxConstants.FONT_ITALIC) ==
+					mxConstants.FONT_ITALIC) ? 'italic' : '';
 
 				if (textWidth != null && textWidth > 0)
 				{
@@ -4254,19 +7001,36 @@
 				}
 
 				// Clears MathJax state attached by previous typeset
-				MathJax.typesetClear([measureDiv]);
-				measureDiv.innerHTML = Graph.sanitizeHtml(text);
+				DrawioMathJax.typesetClear([measureDiv]);
+				measureDiv.innerHTML = Graph.scopeHtmlStyles(Graph.sanitizeHtml(text));
 
 				try
 				{
-					MathJax.typeset([measureDiv]);
+					DrawioMathJax.typeset([measureDiv]);
 					var rect = measureDiv.getBoundingClientRect();
 					return new mxRectangle(0, 0, rect.width, rect.height);
 				}
 				catch (e)
 				{
-					// Fonts may not be loaded yet; fall back to text measurement
+					// Falls back to text measurement if typesetting fails
 					return origGetSizeForString.apply(this, arguments);
+				}
+				finally
+				{
+					// Removes the label after measuring, as the element stays in
+					// the page, where an element of the label with a fixed
+					// position and visibility:visible would cover the page (see
+					// mxUtils.getSizeForString)
+					try
+					{
+						DrawioMathJax.typesetClear([measureDiv]);
+					}
+					catch (e)
+					{
+						// ignore
+					}
+
+					measureDiv.innerHTML = '';
 				}
 			};
 
@@ -4280,6 +7044,38 @@
 			}
 		};
 	})();
+
+	/**
+	 * Updates the size of the autosize vertices with math in their label,
+	 * whose size depends on whether the formula or its source is shown, eg.
+	 * when math typesetting is turned on or off. Turning math on needs the
+	 * MathJax bundle to measure the formulas (see Editor.loadMath).
+	 */
+	Graph.prototype.updateMathCellSizes = function()
+	{
+		if (Editor.mathOutputSize)
+		{
+			var model = this.model;
+			var cells = model.filterDescendants(mxUtils.bind(this, function(cell)
+			{
+				return model.isVertex(cell) && model.getChildCount(cell) == 0 &&
+					this.isAutoSizeCell(cell) && Editor.containsMath(this.getLabel(cell));
+			}));
+
+			model.beginUpdate();
+			try
+			{
+				for (var i = 0; i < cells.length; i++)
+				{
+					this.updateCellSize(cells[i]);
+				}
+			}
+			finally
+			{
+				model.endUpdate();
+			}
+		}
+	};
 
 	/**
 	 * Re-reads the rendered DOM size of every label that contains math so the
@@ -4354,11 +7150,11 @@
 			var fired = false;
 
 			// Registers the mathRefreshed listener synchronously so it captures
-			// the typeset that follows. On page switch with fonts already loaded
-			// MathJax typesets synchronously inside the same dispatch as
-			// initialFitDiagram (pageSelected fires from change.execute, then
-			// edit.notify fires CHANGE → renderMath → typeset → mathRefreshed),
-			// so a deferred registration would miss the event.
+			// the typeset that follows. Once MathJax has loaded it typesets
+			// synchronously inside the same dispatch as initialFitDiagram
+			// (pageSelected fires from change.execute, then edit.notify fires
+			// CHANGE → renderMath → typeset → mathRefreshed), so a deferred
+			// registration would miss the event.
 			var listener = function()
 			{
 				if (fired)
@@ -4383,7 +7179,8 @@
 
 			// Defers a cleanup check to a microtask so the listener doesn't
 			// leak when MathJax is unavailable or the diagram contains no math
-			// to typeset (mathRefreshed never fires in that case).
+			// to typeset (mathRefreshed never fires in that case). Only a
+			// typeset waiting for MathJax to load is still pending.
 			Promise.resolve().then(function()
 			{
 				if (fired)
@@ -4391,10 +7188,9 @@
 					return;
 				}
 
-				var pending = (typeof MathJax === 'undefined') ||
-					(typeof MathJax.typeset !== 'function') ||
-					(Editor.mathJaxQueue != null && Editor.mathJaxQueue.length > 0) ||
-					Editor.mathJaxRendering;
+				var pending = (typeof DrawioMathJax === 'undefined') ||
+					(typeof DrawioMathJax.typeset !== 'function') ||
+					(Editor.mathJaxQueue != null && Editor.mathJaxQueue.length > 0);
 
 				if (!pending)
 				{
@@ -4445,6 +7241,95 @@
 	};
 
 	/**
+	 * Route on icons.diagrams.net that redirects image URLs on
+	 * cdn*.iconfinder.com to the same or a similar icon in the icon cache,
+	 * which has CORS, and other icons back to Iconfinder (icon-search2
+	 * worker). Set to null to load these images from Iconfinder. Lockdown and
+	 * stealth mode send no requests to draw.io servers.
+	 */
+	Editor.iconfinderCacheUrl = (urlParams['lockdown'] != '1' &&
+		urlParams['stealth'] != '1') ?
+		'https://icons.diagrams.net/iconfinder/data/icons/' : null;
+
+	/**
+	 * Returns the URL of the icon cache route for the given image URL on
+	 * Iconfinder, otherwise the given URL. The cell style keeps the original
+	 * URL. Paths with malformed escapes, empty or dot segments, backslashes or
+	 * control characters (browsers drop tabs and newlines in URLs) are not
+	 * rewritten.
+	 */
+	Editor.getIconfinderCacheUrl = function(url)
+	{
+		if (Editor.iconfinderCacheUrl != null && typeof url === 'string' &&
+			url.indexOf('.iconfinder.com/data/icons/') > 0)
+		{
+			var match = /^https?:\/\/cdn[0-5]?\.iconfinder\.com\/data\/icons\/([^\/?#]+\/[^?#]+)$/.exec(url);
+
+			if (match != null)
+			{
+				var path = null;
+
+				try
+				{
+					path = decodeURIComponent(match[1]);
+				}
+				catch (e)
+				{
+					// Malformed escapes are not rewritten
+				}
+
+				if (path != null && !/(^|\/)\.{0,2}(\/|$)/.test(path) &&
+					!/[\\\x00-\x1f\x7f]/.test(path))
+				{
+					url = Editor.iconfinderCacheUrl + match[1];
+				}
+			}
+		}
+
+		return url;
+	};
+
+	/**
+	 * Folder of the images of the old Arista template in the icon cache: the
+	 * same files as jgraph.github.io/drawio-libs/libs/arista/, which Confluence
+	 * Cloud does not allow. Set to null to load them from jgraph.github.io.
+	 * Lockdown and stealth mode send no requests to draw.io servers.
+	 */
+	Editor.aristaCacheUrl = (urlParams['lockdown'] != '1' &&
+		urlParams['stealth'] != '1') ?
+		'https://icons.diagrams.net/assets/arista/1/' : null;
+
+	/**
+	 * Returns the URL in the icon cache for the given image URL of the old
+	 * Arista template, otherwise the given URL. Only a plain SVG file name
+	 * directly in the folder is rewritten.
+	 */
+	Editor.getAristaCacheUrl = function(url)
+	{
+		if (Editor.aristaCacheUrl != null && typeof url === 'string' &&
+			url.indexOf('jgraph.github.io/drawio-libs/libs/arista/') > 0)
+		{
+			var match = /^https?:\/\/jgraph\.github\.io\/drawio-libs\/libs\/arista\/([A-Za-z0-9_\-.]+\.svg)$/.exec(url);
+
+			if (match != null)
+			{
+				url = Editor.aristaCacheUrl + match[1];
+			}
+		}
+
+		return url;
+	};
+
+	/**
+	 * Returns the URL in the icon cache for the given image URL on Iconfinder or
+	 * of the old Arista template, otherwise the given URL.
+	 */
+	Editor.getIconCacheUrl = function(url)
+	{
+		return Editor.getAristaCacheUrl(Editor.getIconfinderCacheUrl(url));
+	};
+
+	/**
 	 * Returns an URL that is proxied if the given URL is blocked. Uses
 	 * direct URL if no CSP is used as proxy blocks unknown text content.
 	 */
@@ -4489,10 +7374,12 @@
 			this.corsRegExp = new RegExp(decodeURIComponent(urlParams['cors']));
 		}
 		
-		// No access-control-allow-origin for some Iconfinder images, add this when fixed:
-		// /^https?:\/\/[^\/]*\.iconfinder.com\//.test(url) ||
+		// Iconfinder images have CORS headers (only its 404s lack them), but the
+		// CSP does not allow Iconfinder: its image URLs are loaded from the icon
+		// cache (Editor.getIconfinderCacheUrl) or through the proxy
 		return (this.corsRegExp != null && this.corsRegExp.test(url)) ||
 			url.substring(0, 34) === 'https://raw.githubusercontent.com/' ||
+			url.substring(0, 27) === 'https://icons.diagrams.net/' ||
 			url.substring(0, 29) === 'https://fonts.googleapis.com/' ||
 			url.substring(0, 26) === 'https://fonts.gstatic.com/';
 	};
@@ -4538,6 +7425,31 @@
 	Editor.createSvgDataUri = function(svg)
 	{
 		return 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
+	};
+
+	/**
+	 * Glyphs that Fusion shares with the other themes, as the content of an
+	 * SVG on a 24 px grid (Editor.createGlyphImage): the libraries (books on a
+	 * shelf) and the chevron of Libraries at the bottom of the shapes
+	 * (Sidebar.createLibrariesButton), in Fusion SimpleUi.icons.library and
+	 * SimpleUi.icons.chevronRight.
+	 */
+	Editor.glyphs = {
+		library: '<path d="M4.5 4.5h4v15h-4zM10.5 4.5h4v15h-4zM16 6l3.4-.9 3 13.8-3.4.9z"/>',
+		chevronRight: '<path d="M9.5 6l6 6-6 6"/>'
+	};
+
+	/**
+	 * Returns the given glyph (the content of an SVG on a 24 px grid, eg. of
+	 * Editor.glyphs) as a data URI, drawn as Fusion draws its icons (an
+	 * outline with a stroke of 1.8 px and round caps, SimpleUi.createSvgIcon),
+	 * to be used as a mask in the color of the text.
+	 */
+	Editor.createGlyphImage = function(content)
+	{
+		return Editor.createSvgDataUri('<svg xmlns="http://www.w3.org/2000/svg" ' +
+			'viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.8" ' +
+			'stroke-linecap="round" stroke-linejoin="round">' + content + '</svg>');
 	};
 
 	/**
@@ -4756,10 +7668,468 @@
 			}
 		});
 		
+		// Converts SVG images referenced in use tags, eg. for themed images
+		// with cssVars, into local symbols with the theming per use tag
+		var symbolCache = new Object();
+
+		// Adds definitions to the defs of the root, which are not in a page
+		// that is hidden in an SVG of all pages (see Graph.createSvgWithViews)
+		var getDefs = function()
+		{
+			var defs = null;
+
+			for (var node = svgRoot.firstChild; node != null && defs == null; node = node.nextSibling)
+			{
+				if (node.nodeName == 'defs')
+				{
+					defs = node;
+				}
+			}
+
+			if (defs == null)
+			{
+				var doc = svgRoot.ownerDocument;
+				defs = (doc.createElementNS != null) ?
+					doc.createElementNS(mxConstants.NS_SVG, 'defs') :
+					doc.createElement('defs');
+				svgRoot.insertBefore(defs, svgRoot.firstChild);
+			}
+
+			return defs;
+		};
+
+		var convertUses = mxUtils.bind(this, function()
+		{
+			var uses = svgRoot.getElementsByTagName('use');
+
+			for (var i = 0; i < uses.length; i++)
+			{
+				(mxUtils.bind(this, function(use)
+				{
+					pending.push(mxUtils.bind(this, function()
+					{
+						try
+						{
+							var href = use.getAttribute('href');
+
+							if (href == null)
+							{
+								href = use.getAttribute('xlink:href');
+							}
+
+							if (href != null && href.charAt(0) != '#' &&
+								href.substring(0, 5) != 'data:')
+							{
+								var src = converter.convert(href);
+
+								var inlineSymbol = function(uri)
+								{
+									var id = Graph.createSvgImageSymbol(
+										getDefs(), symbolCache, uri, true);
+
+									if (id != null)
+									{
+										use.setAttribute('href', '#' + id);
+										use.setAttribute('xlink:href', '#' + id);
+									}
+
+									next();
+								};
+
+								var tmp = cache[src];
+
+								if (tmp == null)
+								{
+									this.convertImageToDataUri(src, function(uri)
+									{
+										if (uri != null && uri != src)
+										{
+											cache[src] = uri;
+										}
+
+										inlineSymbol(uri);
+									});
+								}
+								else
+								{
+									inlineSymbol(tmp);
+								}
+							}
+							else
+							{
+								next();
+							}
+						}
+						catch (e)
+						{
+							next();
+						}
+					}));
+				}))(uses[i]);
+			}
+		});
+
+		// Collapses images that share the same data so that the data is
+		// stored only once, eg. for images with the same URL that were
+		// embedded at multiple sizes or aspect ratios, including inline
+		// instances. Uses symbols with the intrinsic size of the image so
+		// that use tags can scale the shared content, with one symbol per
+		// aspect mode that reference a shared image for the data. Images
+		// that match the source of an existing symbol for themed images
+		// in their page or in the defs of the root are redirected to that
+		// symbol.
+		var dedupImageDefs = mxUtils.bind(this, function()
+		{
+			pending.push(mxUtils.bind(this, function()
+			{
+				try
+				{
+					var temp = svgRoot.getElementsByTagName('image');
+					var images = [];
+
+					for (var i = 0; i < temp.length; i++)
+					{
+						images.push(temp[i]);
+					}
+
+					var redirects = {};
+					var payloads = {};
+					var keys = [];
+
+					// Returns the page of the given node in an SVG of all pages
+					var getPage = function(node)
+					{
+						while (node.parentNode != null && node.parentNode != svgRoot)
+						{
+							node = node.parentNode;
+						}
+
+						return (node.nodeName == 'svg') ? node : null;
+					};
+
+					var retargetUses = function()
+					{
+						var uses = svgRoot.getElementsByTagName('use');
+
+						for (var i = 0; i < uses.length; i++)
+						{
+							var ref = uses[i].getAttribute('href');
+
+							if (ref == null)
+							{
+								ref = uses[i].getAttribute('xlink:href');
+							}
+
+							if (ref != null && redirects[ref] != null)
+							{
+								uses[i].setAttribute('href', '#' + redirects[ref]);
+								uses[i].setAttribute('xlink:href', '#' + redirects[ref]);
+							}
+						}
+					};
+
+					var replaceWithUse = function(img, id)
+					{
+						var use = (svgRoot.ownerDocument.createElementNS != null) ?
+							svgRoot.ownerDocument.createElementNS(mxConstants.NS_SVG, 'use') :
+							svgRoot.ownerDocument.createElement('use');
+
+						// Copies position and rendering attributes
+						var attrs = img.attributes;
+
+						for (var j = 0; j < attrs.length; j++)
+						{
+							var name = attrs[j].name;
+
+							if (name != 'href' && name != 'xlink:href' &&
+								name != 'preserveAspectRatio')
+							{
+								use.setAttribute(name, attrs[j].value);
+							}
+						}
+
+						use.setAttribute('href', '#' + id);
+						use.setAttribute('xlink:href', '#' + id);
+						img.parentNode.replaceChild(use, img);
+					};
+
+					for (var i = 0; i < images.length; i++)
+					{
+						var img = images[i];
+						var def = img;
+						var inline = true;
+
+						if (img.parentNode.nodeName == 'symbol')
+						{
+							// Accepts images wrapped in a symbol for shared
+							// sizing and ignores other symbol content
+							if (img.getAttribute('id') == null &&
+								String(img.parentNode.getAttribute('id') || '').
+									substring(0, 9) == 'mx-image-')
+							{
+								def = img.parentNode;
+								inline = false;
+							}
+							else
+							{
+								continue;
+							}
+						}
+						else if (String(img.getAttribute('id') || '').
+							substring(0, 9) == 'mx-image-')
+						{
+							inline = false;
+						}
+
+						var href = img.getAttribute('xlink:href');
+
+						if (href != null && href.substring(0, 5) == 'data:')
+						{
+							var par = def.getAttribute('preserveAspectRatio') || '';
+
+							// Redirects to an existing symbol for themed images
+							// with the same source, which have a deterministic ID
+							if (href.substring(0, 18) == 'data:image/svg+xml')
+							{
+								var symbolId = 'mx-symbol-' + mxUtils.hashCode(
+									href + '|' + (par != 'none'));
+								var symbol = svgRoot.querySelector('[id="' + symbolId + '"]');
+
+								if (symbol != null && symbol.nodeName == 'symbol' &&
+									(getPage(symbol) == null || getPage(symbol) == getPage(img)))
+								{
+									if (inline)
+									{
+										replaceWithUse(img, symbolId);
+									}
+									else
+									{
+										redirects['#' + def.getAttribute('id')] = symbolId;
+										def.parentNode.removeChild(def);
+									}
+
+									continue;
+								}
+							}
+
+							if (payloads[href] == null)
+							{
+								payloads[href] = {};
+								keys.push(href);
+							}
+
+							if (payloads[href][par] == null)
+							{
+								payloads[href][par] = [];
+							}
+
+							payloads[href][par].push({node: def, inline: inline});
+						}
+					}
+
+					retargetUses();
+
+					var processNext = function()
+					{
+						var href = null;
+						var work = null;
+
+						// Finds next payload with multiple instances or aspects
+						while (keys.length > 0 && href == null)
+						{
+							href = keys.pop();
+							work = payloads[href];
+							var count = 0;
+							var members = 0;
+
+							for (var par in work)
+							{
+								count++;
+								members = Math.max(members, work[par].length);
+							}
+
+							if (count < 2 && members < 2)
+							{
+								href = null;
+							}
+						}
+
+						if (href == null)
+						{
+							next();
+						}
+						else
+						{
+							var loader = new Image();
+
+							loader.onload = function()
+							{
+								try
+								{
+									var w = loader.naturalWidth;
+									var h = loader.naturalHeight;
+
+									if (w > 0 && h > 0)
+									{
+										var doc = svgRoot.ownerDocument;
+										var aspects = 0;
+
+										for (var par in work)
+										{
+											aspects++;
+										}
+
+										var createElt = function(tag)
+										{
+											return (doc.createElementNS != null) ?
+												doc.createElementNS(mxConstants.NS_SVG, tag) :
+												doc.createElement(tag);
+										};
+
+										var createImage = function()
+										{
+											var inner = createElt('image');
+											inner.setAttribute('width', w);
+											inner.setAttribute('height', h);
+
+											// Workaround for missing namespace support
+											if (inner.setAttributeNS == null)
+											{
+												inner.setAttribute('xlink:href', href);
+											}
+											else
+											{
+												inner.setAttributeNS(mxConstants.NS_XLINK,
+													'xlink:href', href);
+											}
+
+											return inner;
+										};
+
+										var shared = null;
+
+										// Stores the data in a shared image if it is
+										// used with multiple aspect modes
+										if (aspects > 1)
+										{
+											shared = 'mx-data-' + mxUtils.hashCode(href);
+
+											// Resolves collisions with existing IDs
+											while (svgRoot.querySelector('[id="' + shared + '"]') != null)
+											{
+												shared += '-1';
+											}
+
+											var data = createImage();
+											data.setAttribute('id', shared);
+											getDefs().appendChild(data);
+										}
+
+										for (var par in work)
+										{
+											var imgs = work[par];
+											var id = null;
+
+											// Reuses the ID of the first shared definition
+											for (var i = 0; i < imgs.length && id == null; i++)
+											{
+												if (!imgs[i].inline)
+												{
+													id = imgs[i].node.getAttribute('id');
+												}
+											}
+
+											if (id == null)
+											{
+												id = 'mx-image-' + mxUtils.hashCode(href + '|' + par);
+
+												// Resolves collisions with existing IDs
+												while (svgRoot.querySelector('[id="' + id + '"]') != null)
+												{
+													id += '-1';
+												}
+											}
+
+											var symbol = createElt('symbol');
+											symbol.setAttribute('id', id);
+											symbol.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+
+											if (par != '')
+											{
+												symbol.setAttribute('preserveAspectRatio', par);
+											}
+
+											if (shared != null)
+											{
+												var use = createElt('use');
+												use.setAttribute('href', '#' + shared);
+												use.setAttribute('xlink:href', '#' + shared);
+												symbol.appendChild(use);
+											}
+											else
+											{
+												symbol.appendChild(createImage());
+											}
+
+											getDefs().appendChild(symbol);
+
+											// Replaces inline images with use tags and
+											// removes the shared definitions
+											for (var i = 0; i < imgs.length; i++)
+											{
+												var node = imgs[i].node;
+
+												if (imgs[i].inline)
+												{
+													replaceWithUse(node, id);
+												}
+												else
+												{
+													if (node.getAttribute('id') != id)
+													{
+														redirects['#' + node.getAttribute('id')] = id;
+													}
+
+													node.parentNode.removeChild(node);
+												}
+											}
+										}
+
+										retargetUses();
+									}
+								}
+								catch (e)
+								{
+									// ignore
+								}
+
+								processNext();
+							};
+
+							loader.onerror = function()
+							{
+								processNext();
+							};
+
+							loader.src = href;
+						}
+					};
+
+					processNext();
+				}
+				catch (e)
+				{
+					next();
+				}
+			}));
+		});
+
 		// Converts all known image tags in output
 		// LATER: Add support for images in CSS
 		convertImages('image', 'xlink:href');
 		convertImages('img', 'src');
+		convertUses();
+		dedupImageDefs();
 		next();
 	};
 		
@@ -4867,7 +8237,8 @@
 			    {
 				    if (retry && error != null)
 					{
-						error({code: App.ERROR_TIMEOUT, retry: fn});
+						// Value of App.ERROR_TIMEOUT, App is not defined in the viewer
+						error({code: 'timeout', retry: fn});
 					}
 			    }, headers);
 			});
@@ -4974,11 +8345,66 @@
 	};
 	
 	/**
+	 * Returns true if the given font URL can only be loaded through the
+	 * proxy (see mapFontUrl).
+	 */
+	Editor.prototype.isProxyFontUrl = function(url)
+	{
+		return (/^https?:\/\//.test(url)) && !this.isCorsEnabledForUrl(url);
+	};
+
+	/**
+	 * Returns true if the given URL points to the proxy (PROXY_URL) in any
+	 * spelling: resolved against the page (relative URLs, dot segments,
+	 * capitals in the scheme or host), its path compared without doubled
+	 * or trailing slashes, escapes and case. Comparing more paths than the
+	 * server takes is safe, as callers only skip a load. A data URI is
+	 * never the proxy and is not parsed (images and fonts of megabytes).
+	 */
+	Editor.prototype.isProxyUrl = function(url)
+	{
+		if (typeof url === 'string' && typeof PROXY_URL === 'string' &&
+			url.substring(0, 5).toLowerCase() != 'data:')
+		{
+			try
+			{
+				var base = document.baseURI || window.location.href;
+				var proxy = new URL(PROXY_URL, base);
+				var target = new URL(url, base);
+
+				var path = function(value)
+				{
+					try
+					{
+						value = decodeURIComponent(value);
+					}
+					catch (e)
+					{
+						// keeps an escape that does not decode
+					}
+
+					return value.replace(/\/{2,}/g, '/').replace(/\/+$/, '').toLowerCase();
+				};
+
+				return target.origin == proxy.origin &&
+					path(target.pathname) == path(proxy.pathname);
+			}
+			catch (e)
+			{
+				// Without URL (or a URL it cannot read) the prefix
+				return url.substring(0, PROXY_URL.length) == PROXY_URL;
+			}
+		}
+
+		return false;
+	};
+
+	/**
 	 * Returns the URL and mime type to be used for the given font.
 	 */
 	Editor.prototype.mapFontUrl = function(mime, url, fn)
 	{
-		if ((/^https?:\/\//.test(url)) && !this.isCorsEnabledForUrl(url))
+		if (this.isProxyFontUrl(url))
 		{
 			url = PROXY_URL + '?url=' + encodeURIComponent(url);
 		}
@@ -4989,20 +8415,29 @@
 	/**
 	 * For the fonts in CSS to be applied when rendering images on canvas, the actual
 	 * font data must be made available via a data URI encoding of the file.
+	 * If noProxy is a function then a font that is not in the cache and that
+	 * only the proxy could load (see isProxyFontUrl) or whose URL points to
+	 * the proxy already (see isProxyUrl) is not loaded: the CSS keeps its
+	 * URL, nothing is cached for it and noProxy is called with the URL (the
+	 * size estimate of the export dialog, see EditorUi.exportSvg). then is
+	 * called once, after every font of the CSS was seen, also where a load
+	 * ends before it returns (an error of loadUrl).
 	 */
-    Editor.prototype.embedCssFonts = function(fontCss, then)
+    Editor.prototype.embedCssFonts = function(fontCss, then, noProxy)
     {
         var parts = fontCss.split('url(');
         var waiting = 0;
+        var looping = true;
 		
         if (this.cachedFonts == null) 
         {
-        	this.cachedFonts = {};
+        	// Null prototype: keyed by font URLs parsed from the diagram's extFonts
+        	this.cachedFonts = Object.create(null);
         }
 
         var finish = mxUtils.bind(this, function()
         {
-            if (waiting == 0)
+            if (waiting == 0 && !looping)
             {
                 // Constructs string
                 var result = [parts[0]];
@@ -5010,8 +8445,11 @@
                 for (var j = 1; j < parts.length; j++)
                 {
                     var idx = parts[j].indexOf(')');
+                    var key = Editor.trimCssUrl(parts[j].substring(0, idx));
+                    var uri = this.cachedFonts[key];
                     result.push('url("');
-                    result.push(this.cachedFonts[Editor.trimCssUrl(parts[j].substring(0, idx))]);
+                    // A font that was not loaded (noProxy) keeps its URL
+                    result.push((typeof uri === 'string') ? uri : key);
                     result.push('"' + parts[j].substring(idx));
                 }
 				
@@ -5036,10 +8474,19 @@
 
                 (mxUtils.bind(this, function(url)
                 {
-                    if (this.cachedFonts[url] == null)
+                	var cached = this.cachedFonts[url];
+
+                    if (cached == null && typeof noProxy === 'function' &&
+                    	(this.isProxyFontUrl(url) || this.isProxyUrl(url)))
                     {
-                        // Mark font as being fetched and fetch it
-                    	this.cachedFonts[url] = url;
+                    	noProxy(url);
+                    }
+                    else if (cached == null)
+                    {
+                        // Marks font as being fetched, concurrent calls wait
+                        // for the result via the callbacks in the waiters list
+                        var waiters = [];
+                    	this.cachedFonts[url] = waiters;
                         waiting++;
                         
                         var mime = 'application/x-font-ttf';
@@ -5070,26 +8517,47 @@
                             mime = 'application/font-sfnt';
                         }
 
+						var fontDone = mxUtils.bind(this, function(uri)
+						{
+							this.cachedFonts[url] = uri;
+							waiting--;
+							finish();
+
+							for (var k = 0; k < waiters.length; k++)
+							{
+								waiters[k]();
+							}
+						});
+
 						this.mapFontUrl(mime, url, mxUtils.bind(this, function(realMime, realUrl)
 						{
 							// LATER: Remove cache-control header
-							this.loadUrl(realUrl, mxUtils.bind(this, function(uri)
+							this.loadUrl(realUrl, function(uri)
 							{
-								this.cachedFonts[url] = uri;
-								waiting--;
-								finish();
-							}), mxUtils.bind(this, function(err)
+								fontDone(uri);
+							}, function(err)
 							{
-								// LATER: handle error
-								waiting--;
-								finish();
-							}), true, null, 'data:' + realMime + ';charset=utf-8;base64,');
+								// LATER: handle error, keeps external font URL
+								fontDone(url);
+							}, true, null, 'data:' + realMime + ';charset=utf-8;base64,');
 						}));
+                    }
+                    else if (typeof cached != 'string')
+                    {
+                        // Waits for the font that is being fetched in another call
+                        waiting++;
+
+                        cached.push(function()
+                        {
+                            waiting--;
+                            finish();
+                        });
                     }
                 }))(Editor.trimCssUrl(parts[i].substring(0, idx)), format);
             }
             
-            //In case all fonts are cached
+            // In case all fonts are cached or ended before their load returned
+            looping = false;
             finish();
         }
         else
@@ -5142,11 +8610,15 @@
 	};
     
     /**
-     * Embeds external fonts
+     * Embeds the external fonts in the given font lookup. Default lookup
+     * is Graph.customFontElements. The optional graph has the fonts of the
+     * file (extFonts), default is the graph of the editor. The optional
+     * noProxy is passed to embedCssFonts.
      */
-    Editor.prototype.embedExtFonts = function(callback)
+    Editor.prototype.embedExtFonts = function(callback, lookup, graph, noProxy)
     {
-    	var extFonts = this.graph.getCustomFonts();
+		graph = (graph != null) ? graph : this.graph;
+		var extFonts = graph.getCustomFonts(lookup);
 		
 		if (extFonts.length > 0)
 		{
@@ -5162,7 +8634,7 @@
 			{
 				if (waiting == 0)
 	            {
-					this.embedCssFonts(content.join(''), callback);
+					this.embedCssFonts(content.join(''), callback, noProxy);
 	            }
 			});
 			
@@ -5185,7 +8657,7 @@
 		                    }), mxUtils.bind(this, function(err)
 		                    {
 		                        waiting--;
-								content.push('@import url(' + fontUrl + ');\n');
+								content.push('@import url("' + Graph.escapeCssString(fontUrl) + '");\n');
 		                        googleCssDone();
 		                    }));
 						}
@@ -5197,8 +8669,8 @@
 					else
 					{
 						content.push('@font-face {' +
-							'font-family: "' + fontName + '";' + 
-							'src: url("' + fontUrl + '")}\n');
+							'font-family: "' + Graph.escapeCssString(fontName) + '";' +
+							'src: url("' + Graph.escapeCssString(fontUrl) + '")}\n');
 					}
 				}))(extFonts[i].name, extFonts[i].url);
 			}
@@ -5309,6 +8781,588 @@
 	};
 	
 	/**
+	 * Experimental: specifies if canvas exports (PNG, JPEG) of diagrams with
+	 * HTML labels may use the HTML-in-Canvas API of the browser (see
+	 * isHtmlInCanvasExport). Default is false. experimentalHtmlInCanvasExport
+	 * in the configuration or htmlInCanvas=1 in the URL (for testing) switch
+	 * it on, htmlInCanvas=0 in the URL wins over the configuration (other
+	 * values of htmlInCanvas leave it to the configuration).
+	 */
+	Editor.experimentalHtmlInCanvasExport = urlParams['htmlInCanvas'] == '1';
+
+	/**
+	 * Milliseconds to wait for the images, fonts and paint event of the
+	 * HTML-in-Canvas export before it falls back to the SVG image.
+	 */
+	Editor.htmlInCanvasTimeout = 5000;
+
+	/**
+	 * Milliseconds to wait for an animation frame before the HTML-in-Canvas
+	 * export falls back to the SVG image. Documents that are not rendered,
+	 * such as hidden cross-origin frames, report a visible page but have no
+	 * animation frames and paint events.
+	 */
+	Editor.htmlInCanvasFrameTimeout = 250;
+
+	/**
+	 * True if the last HTML-in-Canvas export had no animation frame. Exports
+	 * use the SVG image until the next animation frame (see
+	 * Editor.resetHtmlInCanvasNoFrames).
+	 */
+	Editor.htmlInCanvasNoFrames = false;
+
+	/**
+	 * Animation frame callback that resets Editor.htmlInCanvasNoFrames. It
+	 * holds nothing of the export, as documents that are never rendered keep
+	 * it forever.
+	 */
+	Editor.resetHtmlInCanvasNoFrames = function()
+	{
+		Editor.htmlInCanvasNoFrames = false;
+	};
+
+	/**
+	 * Elements that drawSvgWithHtmlInCanvas removes from the copy of the SVG.
+	 * Scripts created with the DOM run when they are inserted, and iframes
+	 * and objects in a drawable canvas hang the renderer of Chrome 157.
+	 */
+	Editor.htmlInCanvasRemovedTags = {'script': true, 'iframe': true, 'frame': true,
+		'frameset': true, 'object': true, 'embed': true, 'applet': true, 'portal': true,
+		'fencedframe': true, 'link': true, 'meta': true, 'base': true, 'audio': true,
+		'video': true};
+
+	/**
+	 * Returns true if the browser implements the HTML-in-Canvas API as shipped
+	 * in Chrome 157 (https://developer.chrome.com/blog/html-in-canvas): the
+	 * content attribute of canvas elements reflects drawable and maps unknown
+	 * values to fallback, and drawElementImage, requestPaint, the paint event
+	 * and shadow roots exist. Drafts (layoutsubtree, drawElement) and partial
+	 * implementations return false.
+	 */
+	Editor.isHtmlInCanvasSupported = function()
+	{
+		try
+		{
+			var canvas = document.createElement('canvas');
+			canvas.setAttribute('content', 'drawable');
+			var drawable = canvas.content === 'drawable';
+			canvas.setAttribute('content', 'invalid');
+
+			return drawable && canvas.content === 'fallback' &&
+				typeof CanvasRenderingContext2D !== 'undefined' &&
+				typeof CanvasRenderingContext2D.prototype.drawElementImage === 'function' &&
+				typeof HTMLCanvasElement.prototype.requestPaint === 'function' &&
+				'onpaint' in HTMLCanvasElement.prototype &&
+				typeof window.CanvasPaintEvent === 'function' &&
+				typeof Element.prototype.attachShadow === 'function' &&
+				document.fonts != null && document.fonts.ready != null;
+		}
+		catch (e)
+		{
+			return false;
+		}
+	};
+
+	/**
+	 * Writes the arguments to the debug log of the export (EditorUi.debug,
+	 * which logs with test=1 in the URL or debug in the configuration).
+	 */
+	Editor.logHtmlInCanvas = function()
+	{
+		if (typeof EditorUi !== 'undefined' && typeof EditorUi.debug === 'function')
+		{
+			EditorUi.debug.apply(EditorUi, ['HTML-in-Canvas export:'].concat(
+				Array.prototype.slice.call(arguments)));
+		}
+	};
+
+	/**
+	 * Returns true if exportToCanvas paints the given SVG with
+	 * drawSvgWithHtmlInCanvas instead of an SVG image: the experimental switch
+	 * is on (Editor.experimentalHtmlInCanvasExport), the SVG has HTML labels
+	 * (foreignObject), the browser supports the API
+	 * (Editor.isHtmlInCanvasSupported) and the document is rendered (hidden
+	 * pages, frames with display: none, which have no viewport, and documents
+	 * without an animation frame in the last export have no paint events).
+	 * With the switch off nothing is checked or logged. Otherwise the result
+	 * of the capability check is written to the debug log of the export.
+	 */
+	Editor.prototype.isHtmlInCanvasExport = function(svgRoot)
+	{
+		if (!Editor.experimentalHtmlInCanvasExport ||
+			svgRoot.getElementsByTagName('foreignObject').length == 0)
+		{
+			return false;
+		}
+
+		var supported = Editor.isHtmlInCanvasSupported();
+		var rendered = document.visibilityState == 'visible' &&
+			window.innerWidth > 0 && window.innerHeight > 0 &&
+			!Editor.htmlInCanvasNoFrames;
+
+		Editor.logHtmlInCanvas('supported=' + supported, 'rendered=' + rendered);
+
+		return supported && rendered;
+	};
+
+	/**
+	 * Returns the name of the given serialized CSS family name: a string
+	 * without its quotes or identifiers joined by one space, with the escapes
+	 * resolved. Chrome serializes names that are not one identifier, such as
+	 * "Architects Daughter", as strings, and FontFace takes the name as it is.
+	 */
+	Editor.getCssFamilyName = function(value)
+	{
+		var name = String(value).trim();
+		var quote = name.charAt(0);
+		var quoted = (quote == '"' || quote == '\'') && name.length > 1 &&
+			name.charAt(name.length - 1) == quote;
+
+		if (quoted)
+		{
+			name = name.substring(1, name.length - 1);
+		}
+
+		return name.replace(/\\(?:([0-9a-fA-F]{1,6})(?:\r\n|[ \t\r\n\f])?|(\r\n|[\r\n\f])|([\s\S]))|(\s+)/g,
+			function(match, hex, newline, chr, space)
+		{
+			if (hex != null)
+			{
+				var cp = parseInt(hex, 16);
+
+				if (cp == 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff))
+				{
+					return '�';
+				}
+				else if (cp > 0xffff)
+				{
+					cp -= 0x10000;
+
+					return String.fromCharCode(0xd800 + (cp >> 10), 0xdc00 + (cp & 0x3ff));
+				}
+				else
+				{
+					return String.fromCharCode(cp);
+				}
+			}
+			else if (newline != null)
+			{
+				return '';
+			}
+			else if (chr != null)
+			{
+				return chr;
+			}
+			else
+			{
+				return (quoted) ? space : ' ';
+			}
+		});
+	};
+
+	/**
+	 * Adds the fonts of the @font-face rules in the style elements of the
+	 * given SVG to the page and returns them, as Chrome ignores @font-face
+	 * rules in shadow trees. Families with a loaded font in the page keep the
+	 * fonts of the page, so the fonts of the editor do not change, and fonts
+	 * with sources other than data URIs are ignored, as an SVG image loads
+	 * nothing.
+	 */
+	Editor.addHtmlInCanvasFonts = function(svg)
+	{
+		var getKey = function(family)
+		{
+			return Editor.getCssFamilyName(family).toLowerCase();
+		};
+
+		var descriptors = {style: 'font-style', weight: 'font-weight',
+			stretch: 'font-stretch', unicodeRange: 'unicode-range',
+			featureSettings: 'font-feature-settings', display: 'font-display'};
+		var styles = svg.getElementsByTagName('style');
+		var loaded = null;
+		var faces = [];
+
+		for (var i = 0; i < styles.length; i++)
+		{
+			var css = mxUtils.getTextContent(styles[i]);
+
+			if (css.indexOf('@font-face') < 0)
+			{
+				continue;
+			}
+
+			if (loaded == null)
+			{
+				loaded = Object.create(null);
+
+				document.fonts.forEach(function(face)
+				{
+					if (face.status == 'loaded')
+					{
+						loaded[getKey(face.family)] = true;
+					}
+				});
+			}
+
+			try
+			{
+				// Parses the rules without adding them to the page
+				var sheet = new CSSStyleSheet();
+				sheet.replaceSync(css.replace(/@import[^;]*;?/g, ''));
+
+				for (var j = 0; j < sheet.cssRules.length; j++)
+				{
+					var rule = sheet.cssRules[j];
+
+					if (rule instanceof CSSFontFaceRule)
+					{
+						var family = Editor.getCssFamilyName(rule.style.getPropertyValue('font-family'));
+						var src = rule.style.getPropertyValue('src');
+
+						if (family != '' && src != '' && !loaded[family.toLowerCase()] &&
+							!/url\(\s*(?!["']?data:)/i.test(src))
+						{
+							var desc = {};
+
+							for (var key in descriptors)
+							{
+								var value = rule.style.getPropertyValue(descriptors[key]);
+
+								if (value != '')
+								{
+									desc[key] = value;
+								}
+							}
+
+							var face = new FontFace(family, src, desc);
+							document.fonts.add(face);
+							faces.push(face);
+						}
+					}
+				}
+			}
+			catch (e)
+			{
+				// ignores invalid fonts
+			}
+		}
+
+		return faces;
+	};
+
+	/**
+	 * Paints the given SVG into the given canvas with the HTML-in-Canvas API
+	 * and the current transform of ctx. A copy of the SVG is a drawable child
+	 * of the canvas in a closed shadow root, so its styles stay local and the
+	 * fonts of the page apply, and drawElementImage paints it in the first
+	 * paint event after an animation frame and after its images and fonts
+	 * have loaded. The fonts of the SVG are added to the page for the paint
+	 * (see Editor.addHtmlInCanvasFonts). Calls success after painting or
+	 * fallback if that fails, takes longer than Editor.htmlInCanvasTimeout,
+	 * has no animation frame within Editor.htmlInCanvasFrameTimeout or the
+	 * page is hidden. The canvas is detached in all cases and must be
+	 * discarded after fallback.
+	 */
+	Editor.prototype.drawSvgWithHtmlInCanvas = function(svgRoot, canvas, ctx, success, fallback)
+	{
+		var w = parseFloat(svgRoot.getAttribute('width'));
+		var h = parseFloat(svgRoot.getAttribute('height'));
+		var div = document.createElement('div');
+		var finished = false;
+		var pending = 1;
+		var tries = 0;
+		var thread = null;
+		var frame = null;
+		var frameThread = null;
+		var faces = [];
+
+		var finish = function(painted, reason)
+		{
+			if (!finished)
+			{
+				finished = true;
+				Editor.logHtmlInCanvas(painted ? 'painted' : 'fallback=' + reason);
+				window.clearTimeout(thread);
+				window.clearTimeout(frameThread);
+				window.cancelAnimationFrame(frame);
+				canvas.removeEventListener('paint', paint);
+				document.removeEventListener('visibilitychange', visibilityChanged);
+
+				for (var i = 0; i < faces.length; i++)
+				{
+					document.fonts.delete(faces[i]);
+				}
+
+				if (canvas.parentNode != null)
+				{
+					canvas.parentNode.removeChild(canvas);
+				}
+
+				if (div.parentNode != null)
+				{
+					div.parentNode.removeChild(div);
+				}
+
+				canvas.removeAttribute('content');
+				canvas.removeAttribute('inert');
+				canvas.removeAttribute('aria-hidden');
+				canvas.removeAttribute('style');
+
+				if (painted)
+				{
+					success();
+				}
+				else
+				{
+					fallback();
+				}
+			}
+		};
+
+		var paint = function()
+		{
+			if (pending == 0 && !finished)
+			{
+				var painted = false;
+
+				try
+				{
+					// Throws if there is no snapshot of the element yet
+					ctx.drawElementImage(div, 0, 0, w, h, {preserveElementGeometry: true});
+					painted = true;
+				}
+				catch (e)
+				{
+					if (++tries < 10)
+					{
+						canvas.requestPaint();
+					}
+					else
+					{
+						finish(false, 'paint');
+					}
+				}
+
+				if (painted)
+				{
+					finish(true);
+				}
+			}
+		};
+
+		var loaded = function()
+		{
+			if (--pending == 0 && !finished)
+			{
+				canvas.requestPaint();
+			}
+		};
+
+		// Hidden pages have no paint events
+		var visibilityChanged = function()
+		{
+			if (document.visibilityState != 'visible')
+			{
+				finish(false, 'hidden');
+			}
+		};
+
+		try
+		{
+			if (!(w > 0) || !(h > 0))
+			{
+				throw new Error('Invalid size');
+			}
+
+			thread = window.setTimeout(function()
+			{
+				finish(false, 'timeout');
+			}, Editor.htmlInCanvasTimeout);
+
+			document.addEventListener('visibilitychange', visibilityChanged);
+
+			// Waits for an animation frame, which documents that are not
+			// rendered never get
+			pending++;
+
+			frame = window.requestAnimationFrame(function()
+			{
+				window.clearTimeout(frameThread);
+				loaded();
+			});
+
+			// The copy is inserted into the page, which an SVG image never is,
+			// so scripts, event handlers, embedded documents and media (which
+			// an SVG image does not play) are removed even if the labels in it
+			// were sanitized by Graph.sanitizeHtml. The canvas is hidden and
+			// inert and its children are not hit tested.
+			var svg = document.importNode(svgRoot, true);
+			var elts = [svg].concat(Array.prototype.slice.call(svg.getElementsByTagName('*')));
+			var removed = [];
+
+			for (var i = 0; i < elts.length; i++)
+			{
+				var name = String(elts[i].localName || elts[i].nodeName).toLowerCase();
+
+				if (Editor.htmlInCanvasRemovedTags[name])
+				{
+					removed.push(elts[i]);
+				}
+				else
+				{
+					for (var j = elts[i].attributes.length - 1; j >= 0; j--)
+					{
+						var attr = elts[i].attributes[j];
+
+						if (attr.name.toLowerCase().substring(0, 2) == 'on' ||
+							String(attr.localName).toLowerCase().substring(0, 2) == 'on')
+						{
+							elts[i].removeAttributeNode(attr);
+						}
+					}
+				}
+			}
+
+			for (var i = 0; i < removed.length; i++)
+			{
+				if (removed[i].parentNode != null)
+				{
+					removed[i].parentNode.removeChild(removed[i]);
+				}
+			}
+
+			// Waits for the images, which are data URIs after convertImages
+			var waitForImage = function(img)
+			{
+				var done = false;
+
+				var handler = function()
+				{
+					if (!done)
+					{
+						done = true;
+						loaded();
+					}
+				};
+
+				pending++;
+				img.addEventListener('load', handler);
+				img.addEventListener('error', handler);
+			};
+
+			var images = svg.getElementsByTagName('image');
+
+			for (var i = 0; i < images.length; i++)
+			{
+				if (images[i].getAttribute('href') != null ||
+					images[i].getAttributeNS(mxConstants.NS_XLINK, 'href') != null)
+				{
+					waitForImage(images[i]);
+				}
+			}
+
+			images = svg.getElementsByTagName('img');
+
+			for (var i = 0; i < images.length; i++)
+			{
+				if (!images[i].complete)
+				{
+					waitForImage(images[i]);
+				}
+			}
+
+			// all: initial stops the styles of the page from being inherited,
+			// including the visibility of the hidden canvas, except for the
+			// direction and custom properties, such as the colors of the theme
+			// that the SVG uses with fallbacks, which are reset here
+			var vars = [Editor.darkColorVar, Editor.lightColorVar,
+				Graph.svgBackgroundVar, Graph.svgForegroundVar];
+			svg.style.display = 'block';
+			div.setAttribute('drawable', '');
+			div.style.cssText = 'all:initial;display:block;direction:ltr;unicode-bidi:normal;' +
+				'width:' + w + 'px;height:' + h + 'px;';
+
+			for (var i = 0; i < vars.length; i++)
+			{
+				if (vars[i] != null)
+				{
+					div.style.setProperty(vars[i], 'initial');
+				}
+			}
+
+			div.attachShadow({mode: 'closed'}).appendChild(svg);
+			faces = Editor.addHtmlInCanvasFonts(svg);
+
+			canvas.setAttribute('content', 'drawable');
+			canvas.setAttribute('inert', '');
+			canvas.setAttribute('aria-hidden', 'true');
+			canvas.style.cssText = 'position:fixed;left:0;top:0;width:' + w + 'px;height:' + h +
+				'px;visibility:hidden;pointer-events:none;';
+			canvas.addEventListener('paint', paint);
+			canvas.appendChild(div);
+			document.body.appendChild(canvas);
+
+			// Forces the layout so that the fonts of the labels start loading
+			div.getBoundingClientRect();
+
+			for (var i = 0; i < faces.length; i++)
+			{
+				if (faces[i].status == 'loading')
+				{
+					pending++;
+					faces[i].loaded.then(loaded, loaded);
+				}
+			}
+
+			document.fonts.ready.then(loaded, loaded);
+
+			// Started after the copy so that its time does not count
+			frameThread = window.setTimeout(function()
+			{
+				Editor.htmlInCanvasNoFrames = true;
+				window.requestAnimationFrame(Editor.resetHtmlInCanvasNoFrames);
+				finish(false, 'noFrames');
+			}, Editor.htmlInCanvasFrameTimeout);
+		}
+		catch (e)
+		{
+			finish(false, 'error');
+		}
+	};
+
+	/**
+	 * The most images of the grid that a PNG export draws, with the rows and
+	 * the columns at its edges: at small scales a tile of the grid holds more
+	 * tiles of the pattern, so that the export does not freeze the editor (the
+	 * tile of 40 units is 0.4 px at 1 %, 6.25 million images for 1000 x 1000
+	 * px took 25 s; 65,536 take about a quarter of a second in Chrome).
+	 */
+	Editor.exportGridMaxTiles = 65536;
+
+	/**
+	 * Returns the smallest distance in pixels between the images of the grid
+	 * of a PNG export of w x h pixels at which it draws at most
+	 * exportGridMaxTiles images. Each loop starts at most a tile and half a
+	 * pixel before the edge (the rounded phase of the origin) and draws less
+	 * than (w + 0.5) / d + 2 images at a distance of d, so the rows and the
+	 * columns at the edges count too, which a thin image has as many of as
+	 * tiles inside it (16,384 x 1 px at 0.5 px drew 131,080 images where its
+	 * area allowed 65,536, review of jgraph/drawio-dev#2007). Tolerance: half
+	 * a pixel more on each side (w + 1) for the sums of the loops. 0 if the
+	 * maximum is infinite.
+	 */
+	Editor.getExportGridMinStep = function(w, h)
+	{
+		var max = Math.max(16, Editor.exportGridMaxTiles);
+		var a = w + 1;
+		var b = h + 1;
+
+		// The positive root d of (a / d + 2) * (b / d + 2) = max, in the form
+		// that does not subtract two large numbers in its numerator
+		return a * b / (Math.sqrt((a + b) * (a + b) + (max - 4) * a * b) - (a + b));
+	};
+
+	/**
 	 *
 	 */
 	Editor.prototype.exportToCanvas = function(callback, width, imageCache, background, error, limitHeight,
@@ -5321,7 +9375,20 @@
 			ignoreSelection = (ignoreSelection != null) ? ignoreSelection : true;
 			graph = (graph != null) ? graph : this.graph;
 			border = (border != null) ? border : 0;
-			
+
+			// Waits for the outlines of images that edges end on (see Graph.waitForOutlines)
+			if (graph.hasPendingOutlines())
+			{
+				var args = arguments;
+
+				graph.waitForOutlines(mxUtils.bind(this, function()
+				{
+					this.exportToCanvas.apply(this, args);
+				}), 10000);
+
+				return;
+			}
+
 			var bg = (transparentBackground) ? null : graph.background;
 			
 			if (bg == mxConstants.NONE)
@@ -5337,11 +9404,27 @@
 			// Handles special case where background is null but transparent is false
 			if (bg == null && transparentBackground == false)
 			{
-				bg = 'light-dark(#ffffff,' + Editor.darkColor + ')';
+				bg = Editor.getDefaultPageBackgroundColor();
 			}
 
+			// Takes the crisp offset of strokes of Size: Page at the scale of the
+			// image, as the SVG is drawn at scale 1 and enlarged, so that strokes
+			// are where the page and its grid have them [jgraph/drawio-desktop#2614].
+			// The crop of the page is on whole units at its corner. The crop of the
+			// diagram and the selection is on whole units of their bounds, which the
+			// offset at scale 1 extends, so those sizes keep it: with the offset at
+			// the scale of the image, they cut the top and left strokes (B1 of the
+			// release check of 32.7.11, jgraph/drawio-dev#1949), and crops on pixels
+			// cut them at other zooms or did not match the size of the export
+			// dialogs (reviews of jgraph/drawio-dev#1961). With a width, the scale
+			// is not known before the SVG exists and the offset is taken at scale 1;
+			// a scale lowered by getMaxCanvasScale keeps it below half a pixel.
+			var imgExport = graph.createSvgImageExport();
+			imgExport.rasterScale = (width == null && scale != null &&
+				exportType == 'page') ? scale : 1;
+
 			this.convertImages(graph.getSvg(null, null, border, noCrop, null, ignoreSelection,
-				null, null, null, addShadow, null, theme, exportType, cells),
+				null, imgExport, null, addShadow, null, theme, exportType, cells),
 				mxUtils.bind(this, function(svgRoot)
 			{
 				try
@@ -5350,6 +9433,8 @@
 					svgRoot.style.setProperty('-moz-osx-font-smoothing', 'grayscale');
 					
 					var img = new Image();
+					var htmlInCanvas = false;
+					var editor = this;
 					
 					img.onload = mxUtils.bind(this, function()
 					{
@@ -5382,6 +9467,15 @@
 									graph.getAdaptiveColors() != 'none') ?
 									cssBg.dark : cssBg.light;
 								ctx.fill();
+
+								// Adds the gradient of the page background
+								var gradient = graph.getBackgroundGradient(bg);
+
+								if (gradient != null)
+								{
+									Graph.fillBackgroundGradient(ctx, gradient, w, h,
+										theme == 'dark' && graph.getAdaptiveColors() != 'none');
+								}
 					   		}
 		
 					   		if (scale != 1)
@@ -5391,8 +9485,30 @@
 	
 						    function drawImage()
 						    {
+								// Falls back to the SVG image in a new canvas
+								if (htmlInCanvas)
+								{
+									editor.drawSvgWithHtmlInCanvas(svgRoot, canvas, ctx, function()
+									{
+										try
+										{
+											callback(canvas, svgRoot);
+										}
+										catch (e)
+										{
+											if (error != null)
+											{
+												error(e);
+											}
+										}
+									}, function()
+									{
+										htmlInCanvas = false;
+										img.src = Editor.createSvgDataUri(mxUtils.getXml(svgRoot));
+									});
+								}
 						    	// Workaround for broken data URI images in Safari on first export
-						   		if (mxClient.IS_SF)
+						   		else if (mxClient.IS_SF)
 						   		{			   		
 									window.setTimeout(function()
 									{
@@ -5411,32 +9527,61 @@
 						    {
 							    var view = graph.view;
 							    var curViewScale = view.scale;
+								// The grid of before at scale 1 in the color of the grid as it
+								// is, scaled with the image, in every theme and also where the
+								// editor draws the adaptive grid or the colors of its theme, so
+								// that the export does not depend on the theme of the editor
+								// [jgraph/drawio-desktop#2617]
 							    view.scale = 1; //Reset the scale temporary to generate unscaled grid image which is then scaled
-								var gridImage = btoa(unescape(encodeURIComponent(view.createSvgGrid(view.gridColor))));
+								// Steps by the size of the tile, which is the grid size if
+								// it is at least minGridSize (the loop ends as it is positive),
+								// with repeat tiles of the pattern in each direction so that
+								// the loop draws at most exportGridMaxTiles images
+								var tile = view.getGridLineDistance(null, true) * view.gridSteps;
+								var repeat = Math.max(1, Math.ceil(Editor.getExportGridMinStep(w, h) /
+									(tile * scale)));
+								tile *= repeat;
+								// In the colors of the theme of the export, as the background,
+								// not of the system or the editor (the tile is an image of its
+								// own, see createSvgGrid)
+								var gridImage = btoa(unescape(encodeURIComponent(view.createSvgGrid(
+									view.gridColor, null, true, repeat, (theme == 'dark' &&
+									graph.getAdaptiveColors() != 'none') ? 'dark' : 'light'))));
+								var phase = tile * scale;
 								view.scale = curViewScale;
 								gridImage = 'data:image/svg+xml;base64,' + gridImage;
-				                var phase = graph.gridSize * view.gridSteps * scale;
 				                
-				                var b = graph.getGraphBounds();
-								var tx = view.translate.x * curViewScale;
-								var ty = view.translate.y * curViewScale;
-								var x0 = tx + (b.x - tx) / curViewScale - border;
-								var y0 = ty + (b.y - ty) / curViewScale - border;
-								
+								// The tiles start at the origin of the diagram in the image,
+								// which getSvg records, as Size: Page, Selection Only and the
+								// strokes move it away from the corner of the bounds of the
+								// graph [jgraph/drawio-desktop#2611]
+								var origin = svgRoot.diagramOrigin;
+
+								// The corner of the bounds of the graph of before for an SVG
+								// without it (eg. of a getSvg that a plugin replaced)
+								if (origin == null)
+								{
+									var b = graph.getGraphBounds();
+									origin = new mxPoint(view.translate.x - b.x / curViewScale + border,
+										view.translate.y - b.y / curViewScale + border);
+								}
+
 								var background = new Image();
-		
+
 								background.onload = function()
 								{
 									try
 									{
-										var x = -Math.round(phase - mxUtils.mod((tx - x0) * scale, phase));
-										var y = -Math.round(phase - mxUtils.mod((ty - y0) * scale, phase));
+										var x = -Math.round(phase - mxUtils.mod(origin.x * scale, phase));
+										var y = -Math.round(phase - mxUtils.mod(origin.y * scale, phase));
 			
 										for (var i = x; i < w; i += phase)
 										{
 											for (var j = y; j < h; j += phase)
 											{
-												ctx.drawImage(background, i / scale, j / scale);	
+												// With the size of the tile, which Firefox would round
+												// (a tile of 40.5 units at 41, gridSize 10.125)
+												ctx.drawImage(background, i / scale, j / scale, tile, tile);
 											}
 										}
 									
@@ -5504,7 +9649,17 @@
 								this.addFontCss(svgRoot, this.resolvedFontCss);
 							}
 							
-							img.src = Editor.createSvgDataUri(mxUtils.getXml(svgRoot));
+							// Paints HTML labels with the HTML-in-Canvas API, which
+							// runs the image handler without loading the SVG image
+							if (this.isHtmlInCanvasExport(svgRoot))
+							{
+								htmlInCanvas = true;
+								img.onload();
+							}
+							else
+							{
+								img.src = Editor.createSvgDataUri(mxUtils.getXml(svgRoot));
+							}
 						}
 						catch (e)
 						{
@@ -5622,8 +9777,8 @@
 		{
 			var bytes = fread(d, 4);
 			
-			return bytes.charCodeAt(3) + (bytes.charCodeAt(2) << 8) +
-				(bytes.charCodeAt(1) << 16) + (bytes.charCodeAt(0) << 24);
+			return (bytes.charCodeAt(3) + (bytes.charCodeAt(2) << 8) +
+				(bytes.charCodeAt(1) << 16) + (bytes.charCodeAt(0) << 24)) >>> 0;
 		};
 		
 		function writeInt(num)
@@ -5765,7 +9920,7 @@
 		td = document.createElement('td');
 		td.style.fontSize = '10pt';
 		td.style.width = '100px';
-		mxUtils.write(td, mxResources.get('name', null, 'Name') + ':');
+		mxUtils.write(td, mxResources.get('name') + ':');
 		
 		row.appendChild(td);
 		
@@ -5782,7 +9937,7 @@
 		
 		td = document.createElement('td');
 		td.style.fontSize = '10pt';
-		mxUtils.write(td, mxResources.get('type', null, 'Type') + ':');
+		mxUtils.write(td, mxResources.get('type') + ':');
 		
 		row.appendChild(td);
 		
@@ -5791,32 +9946,32 @@
 
 		var boolOption = document.createElement('option');
 		boolOption.setAttribute('value', 'bool');
-		mxUtils.write(boolOption, mxResources.get('bool', null, 'Boolean'));
+		mxUtils.write(boolOption, mxResources.get('bool'));
 		typeSelect.appendChild(boolOption);
 		
 		var clrOption = document.createElement('option');
 		clrOption.setAttribute('value', 'color');
-		mxUtils.write(clrOption, mxResources.get('color', null, 'Color'));
+		mxUtils.write(clrOption, mxResources.get('color'));
 		typeSelect.appendChild(clrOption);
 		
 		var enumOption = document.createElement('option');
 		enumOption.setAttribute('value', 'enum');
-		mxUtils.write(enumOption, mxResources.get('enum', null, 'Enumeration'));
+		mxUtils.write(enumOption, mxResources.get('enum'));
 		typeSelect.appendChild(enumOption);
 
 		var floatOption = document.createElement('option');
 		floatOption.setAttribute('value', 'float');
-		mxUtils.write(floatOption, mxResources.get('float', null, 'Float'));
+		mxUtils.write(floatOption, mxResources.get('float'));
 		typeSelect.appendChild(floatOption);
 
 		var intOption = document.createElement('option');
 		intOption.setAttribute('value', 'int');
-		mxUtils.write(intOption, mxResources.get('int', null, 'Int'));
+		mxUtils.write(intOption, mxResources.get('int'));
 		typeSelect.appendChild(intOption);
 		
 		var strOption = document.createElement('option');
 		strOption.setAttribute('value', 'string');
-		mxUtils.write(strOption, mxResources.get('string', null, 'String'));
+		mxUtils.write(strOption, mxResources.get('string'));
 		typeSelect.appendChild(strOption);
 
 		td = document.createElement('td');
@@ -5829,7 +9984,7 @@
 
 		td = document.createElement('td');
 		td.style.fontSize = '10pt';
-		mxUtils.write(td, mxResources.get('dispName', null, 'Display Name') + ':');
+		mxUtils.write(td, mxResources.get('dispName') + ':');
 		
 		row.appendChild(td);
 		
@@ -5846,7 +10001,7 @@
 
 		td = document.createElement('td');
 		td.style.fontSize = '10pt';
-		mxUtils.write(td, mxResources.get('enumList', null, 'Enum List') + ' (csv):');
+		mxUtils.write(td, mxResources.get('enumList') + ' (csv):');
 		
 		listRow.appendChild(td);
 		
@@ -5885,7 +10040,7 @@
 		td.style.paddingTop = '22px';
 		td.colSpan = 2;
 		
-		var addBtn = mxUtils.button(mxResources.get('add', null, 'Add'), mxUtils.bind(this, function()
+		var addBtn = mxUtils.button(mxResources.get('add'), mxUtils.bind(this, function()
 		{
 	    	var name = nameInput.value;
 
@@ -5981,6 +10136,92 @@
 		};
 
 		/**
+		 * The named themes of the Style tab (the feature namedThemes) as the
+		 * Diagram tab of Fusion names them: Default and the Classic colors
+		 * (Editor.fusionClassicThemes, with their adjusted entries and
+		 * textDefault). With the configuration key styles its entries, each
+		 * with its name (Editor.getStyleThemeName) or Theme n, and one
+		 * Default (DiagramStylePanel.getNamedGraphStyles in Format.js).
+		 */
+		var diagramStylePanelGetNamedGraphStyles = DiagramStylePanel.prototype.getNamedGraphStyles;
+
+		DiagramStylePanel.prototype.getNamedGraphStyles = function()
+		{
+			var result = diagramStylePanelGetNamedGraphStyles.apply(this, arguments);
+
+			if (Editor.config != null && Editor.config.styles != null)
+			{
+				for (var i = 0; i < result.length; i++)
+				{
+					var s = Editor.styles[result[i].index];
+					var name = (s != null) ? Editor.getStyleThemeName(s.name) : null;
+
+					if (name != null)
+					{
+						result[i].name = name;
+					}
+				}
+			}
+			else if (Editor.styles != null && Editor.fusionClassicThemes != null)
+			{
+				result = [{name: mxResources.get('default'), index: 0}];
+
+				for (var i = 0; i < Editor.fusionClassicThemes.length; i++)
+				{
+					var t = Editor.fusionClassicThemes[i];
+
+					if (Editor.styles[t.index] != null)
+					{
+						result.push({name: mxResources.get(t.name), index: t.index,
+							entry: t.entry, textDefault: t.textDefault});
+					}
+				}
+			}
+
+			return result;
+		};
+
+		/**
+		 * The grid of the Style tab of Simple applies and shows a theme as
+		 * the named tiles of Simple did (the row namedThemes, on in Simple
+		 * online until 23 November 2026; Codex, PR 1525): a click is one edit
+		 * with the current styles of new cells (Format.CurrentStyleChange),
+		 * so undo and redo also give new cells the theme they had, a click
+		 * that changes nothing is no undo step and one on an empty page is
+		 * an undo step that does not modify the file; Teal and Navy of the
+		 * default themes give free text the default font color, also in the
+		 * preview, as the grid leaves the page white (textDefault of
+		 * Editor.fusionClassicThemes, not with the configuration key styles).
+		 * Classic, Sketch, Minimal and Atlas keep the grid of before
+		 * (DiagramStylePanel.getGraphStyleGridTheme in Format.js).
+		 */
+		DiagramStylePanel.prototype.getGraphStyleGridTheme = function(index, entry)
+		{
+			var theme = null;
+
+			if (Editor.getFeatureTheme() == 'simple')
+			{
+				theme = {index: index, entry: entry};
+
+				if ((Editor.config == null || Editor.config.styles == null) &&
+					Editor.fusionClassicThemes != null)
+				{
+					for (var i = 0; i < Editor.fusionClassicThemes.length; i++)
+					{
+						var t = Editor.fusionClassicThemes[i];
+
+						if (t.index == index && t.textDefault)
+						{
+							theme.textDefault = true;
+						}
+					}
+				}
+			}
+
+			return theme;
+		};
+
+		/**
 		 * Option is not visible in default theme.
 		 */
 	    DiagramFormatPanel.prototype.isMathOptionVisible = function(div)
@@ -6041,7 +10282,7 @@
 			}
 			
 			// Adds math option
-	        if (this.isMathOptionVisible() && graph.isEnabled() && typeof(MathJax) !== 'undefined')
+	        if (this.isMathOptionVisible() && graph.isEnabled() && typeof(DrawioMathJax) !== 'undefined')
 	        {
 				var option = this.createOption(mxResources.get('mathematicalTypesetting'), function()
 				{
@@ -6081,6 +10322,7 @@
 		mxCellRenderer.prototype.defaultVertexShape.prototype.customProperties = [
 	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
 	        {name: 'absoluteArcSize', dispName: 'Abs. Arc Size', type: 'bool', defVal: false},
+	        Editor.roundedPerimeterProperty,
 	        {name: 'footerSize', dispName: 'Footer Size', type: 'float', min: 0, defVal: 0},
 	        // primary shows the color in the style panel (see getCustomColors)
 	        // for cells that actually have a footer
@@ -6116,12 +10358,21 @@
 	        {name: 'endWidth', dispName: 'End Width', type: 'float', min:0, defVal: 20}
 		];
 
+		mxCellRenderer.defaultShapes['taperedArrow'].prototype.customProperties = [
+	        {name: 'startWidth', dispName: 'Start Width', type: 'float', min:0,
+	        	defVal: mxCellRenderer.defaultShapes['taperedArrow'].prototype.defaultStartWidth},
+	        {name: 'endWidth', dispName: 'End Width', type: 'float', min:0,
+	        	defVal: mxCellRenderer.defaultShapes['taperedArrow'].prototype.defaultEndWidth}
+		];
+
 		mxCellRenderer.defaultShapes['process'].prototype.customProperties = [
-			{name: 'size', dispName: 'Indent', type: 'float', min: 0, max: 0.5, defVal: 0.1}
+			{name: 'size', dispName: 'Indent', type: 'float', min: 0, max: 0.5, defVal: 0.1},
+			Editor.roundedPerimeterProperty
 		];
 
 		mxCellRenderer.defaultShapes['rhombus'].prototype.customProperties = [
 	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, max: 50, defVal: mxConstants.LINE_ARCSIZE},
+	        Editor.roundedPerimeterProperty,
 	        {name: 'double', dispName: 'Double', type: 'bool', defVal: false}
 		];
 		
@@ -6134,6 +10385,7 @@
 		
 		mxCellRenderer.defaultShapes['parallelogram'].prototype.customProperties = [
 	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
+	        Editor.roundedPerimeterProperty,
 			{name: 'size', dispName: 'Slope Angle', type: 'float', min:0, max: 1, defVal: 0.2, isVisible: function(state)
 			{
 				return mxUtils.getValue(state.style, 'fixedSize', '0') == '0';
@@ -6146,6 +10398,7 @@
 		
 		mxCellRenderer.defaultShapes['hexagon'].prototype.customProperties = [
 	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
+	        Editor.roundedPerimeterProperty,
 			{name: 'size', dispName: 'Slope Angle', type: 'float', min:0, max: 1, defVal: 0.25, isVisible: function(state)
 			{
 				return mxUtils.getValue(state.style, 'fixedSize', '0') == '0';
@@ -6157,15 +10410,19 @@
 		];
 		
 		mxCellRenderer.defaultShapes['triangle'].prototype.customProperties = [
-	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE}
+	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
+	        Editor.roundedPerimeterProperty
 		];
 		
 		mxCellRenderer.defaultShapes['document'].prototype.customProperties = [
-	        {name: 'size', dispName: 'Size', type: 'float', defVal: 0.3, min:0, max:1}
+	        {name: 'size', dispName: 'Size', type: 'float', defVal: 0.3, min:0, max:1},
+	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
+	        {name: 'boundedLbl', dispName: 'Bounded Label', type: 'bool', defVal: false}
 		];
 		
 		mxCellRenderer.defaultShapes['internalStorage'].prototype.customProperties = [
 	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
+	        Editor.roundedPerimeterProperty,
 	        {name: 'dx', dispName: 'Left Line', type: 'float', min:0, defVal: 20},
 	        {name: 'dy', dispName: 'Top Line', type: 'float', min:0, defVal: 20}
 		];
@@ -6173,28 +10430,49 @@
 		mxCellRenderer.defaultShapes['cube'].prototype.customProperties = [
 	        {name: 'size', dispName: 'Size', type: 'float', min:0, defVal:20 },
 	        {name: 'darkOpacity', dispName: 'Dark Opacity', type: 'float', min:-1, max:1, defVal:0 },
-	        {name: 'darkOpacity2', dispName: 'Dark Opacity 2', type: 'float', min:-1, max:1, defVal:0 }
+	        {name: 'darkOpacity2', dispName: 'Dark Opacity 2', type: 'float', min:-1, max:1, defVal:0 },
+	        {name: 'boundedLbl', dispName: 'Bounded Label', type: 'bool', defVal: false}
+		];
+
+		mxCellRenderer.defaultShapes['cylinder'].prototype.customProperties = [
+	        {name: 'boundedLbl', dispName: 'Bounded Label', type: 'bool', defVal: false}
+		];
+
+		mxCellRenderer.defaultShapes['cylinder3'].prototype.customProperties = [
+	        {name: 'boundedLbl', dispName: 'Bounded Label', type: 'bool', defVal: false}
+		];
+
+		mxCellRenderer.defaultShapes['umlState'].prototype.customProperties = [
+	        {name: 'boundedLbl', dispName: 'Bounded Label', type: 'bool', defVal: false}
 		];
 		
 		mxCellRenderer.defaultShapes['step'].prototype.customProperties = [
 			{name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
+			Editor.roundedPerimeterProperty,
 	        {name: 'size', dispName: 'Notch Size', type: 'float', min:0, defVal:20},
 	        {name: 'fixedSize', dispName: 'Fixed Size', type: 'bool', defVal:true}
 		];
 		
 		mxCellRenderer.defaultShapes['trapezoid'].prototype.customProperties = [
 	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
+	        Editor.roundedPerimeterProperty,
 	        {name: 'size', dispName: 'Slope Angle', type: 'float', min:0, max: 1, defVal: 0.2}
 		];
 		
 		mxCellRenderer.defaultShapes['tape'].prototype.customProperties = [
-	        {name: 'size', dispName: 'Size', type: 'float', min:0, max:1, defVal:0.4 }
+	        {name: 'size', dispName: 'Size', type: 'float', min:0, max:1, defVal:0.4 },
+	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
+	        {name: 'boundedLbl', dispName: 'Bounded Label', type: 'bool', defVal: false}
 		];
 		
 		mxCellRenderer.defaultShapes['note'].prototype.customProperties = [
 	        {name: 'size', dispName: 'Fold Size', type: 'float', min:0, defVal: 30},
 	        {name: 'darkOpacity', dispName: 'Dark Opacity', type: 'float', min:-1, max:1, defVal:0 },
 	    ];
+
+		mxCellRenderer.defaultShapes['note2'].prototype.customProperties = [
+	        {name: 'boundedLbl', dispName: 'Bounded Label', type: 'bool', defVal: false}
+		];
 		
 		mxCellRenderer.defaultShapes['card'].prototype.customProperties = [
 	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
@@ -6208,13 +10486,21 @@
 	        {name: 'position', dispName: 'Callout Position', type: 'float', min:0, max:1, defVal: 0.5},
 	        {name: 'position2', dispName: 'Callout Tip Position', type: 'float', min:0, max:1, defVal: 0.5}
 	    ];
-		
+
+		mxCellRenderer.defaultShapes['wedgeCallout'].prototype.customProperties = [
+	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE},
+	        {name: 'tipX', dispName: 'Tip X', type: 'float', min:-100, max:100, defVal: -0.25},
+	        {name: 'tipY', dispName: 'Tip Y', type: 'float', min:-100, max:100, defVal: 1},
+	        {name: 'base', dispName: 'Callout Width', type: 'float', min:0, defVal: 20}
+	    ];
+
 		mxCellRenderer.defaultShapes['folder'].prototype.customProperties = [
 	        {name: 'tabWidth', dispName: 'Tab Width', type: 'float'},
 	        {name: 'tabHeight', dispName: 'Tab Height', type: 'float'},
 	        {name: 'tabPosition', dispName: 'Tap Position', type: 'enum',
 	        	enumList: [{val: 'left', dispName: 'Left'}, {val: 'right', dispName: 'Right'}]
-	        }
+	        },
+	        {name: 'boundedLbl', dispName: 'Bounded Label', type: 'bool', defVal: false}
 	    ];
 		
 		mxCellRenderer.defaultShapes['swimlane'].prototype.customProperties = [
@@ -6240,7 +10526,9 @@
 			{name: 'columnLines', dispName: 'Column Lines', type: 'bool', defVal: true},
 			{name: 'fixedRows', dispName: 'Fixed Rows', type: 'bool', defVal: false},
 			{name: 'resizeLast', dispName: 'Resize Last Column', type: 'bool', defVal: false},
-			{name: 'resizeLastRow', dispName: 'Resize Last Row', type: 'bool', defVal: false}].
+			{name: 'resizeLastRow', dispName: 'Resize Last Row', type: 'bool', defVal: false},
+			{name: 'tableRender', dispName: 'Borders', type: 'enum', defVal: 'separate',
+				enumList: [{val: 'separate', dispName: 'Separate'}, {val: 'collapsed', dispName: 'Collapsed'}]}].
 			concat(mxCellRenderer.defaultShapes['swimlane'].prototype.customProperties).
 			concat(mxCellRenderer.defaultShapes['partialRectangle'].prototype.customProperties);
 
@@ -6281,6 +10569,7 @@
 	        {name: 'imageHeight', dispName: 'Image Height', type: 'float', min:0, defVal: 24},
 	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: 12},
 	        {name: 'absoluteArcSize', dispName: 'Abs. Arc Size', type: 'bool', defVal: false},
+	        Editor.roundedPerimeterProperty,
 	        {name: 'footerSize', dispName: 'Footer Size', type: 'float', min: 0, defVal: 0},
 	        // primary shows the color in the style panel (see getCustomColors)
 	        // for cells that actually have a footer
@@ -6292,12 +10581,22 @@
 	    ];
 		
 		mxCellRenderer.defaultShapes['dataStorage'].prototype.customProperties = [
-	        {name: 'size', dispName: 'Size', type: 'float', min:0, max:1, defVal:0.1 }
+	        {name: 'size', dispName: 'Size', type: 'float', min:0, max:1, defVal:0.1 },
+	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE}
+		];
+		
+		mxCellRenderer.defaultShapes['or'].prototype.customProperties = [
+	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE}
+		];
+		
+		mxCellRenderer.defaultShapes['xor'].prototype.customProperties = [
+	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: mxConstants.LINE_ARCSIZE}
 		];
 		
 		mxCellRenderer.defaultShapes['manualInput'].prototype.customProperties = [
 	        {name: 'size', dispName: 'Size', type: 'float', min:0, defVal:30 },
-	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: 20}
+	        {name: 'arcSize', dispName: 'Arc Size', type: 'float', min:0, defVal: 20},
+	        {name: 'boundedLbl', dispName: 'Bounded Label', type: 'bool', defVal: false}
 		];
 		
 		mxCellRenderer.defaultShapes['loopLimit'].prototype.customProperties = [
@@ -6340,20 +10639,27 @@
 		
 		mxCellRenderer.defaultShapes['umlLifeline'].prototype.customProperties = [
 			{name: 'participant', dispName:'Participant', type:'enum', defVal:'none', enumList:[
-				{val:'none', dispName: 'Default'},	
-				{val:'umlActor', dispName: 'Actor'},	
-				{val:'umlBoundary', dispName: 'Boundary'},	
-				{val:'umlEntity', dispName: 'Entity'},	
-				{val:'umlControl', dispName: 'Control'},	
+				{val:'none', dispName: 'Default'},
+				{val:'umlActor', dispName: 'Actor'},
+				{val:'umlBoundary', dispName: 'Boundary'},
+				{val:'umlEntity', dispName: 'Entity'},
+				{val:'umlControl', dispName: 'Control'},
 				]},
-			{name: 'size', dispName:'Height', type:'float', defVal:40, min:0}
+			{name: 'size', dispName:'Height', type:'float', defVal:40, min:0},
+			{name: 'lifelineMirror', dispName:'Mirror Head', type:'bool', defVal:false}
 		];
 		
 		mxCellRenderer.defaultShapes['umlFrame'].prototype.customProperties = [
 			{name: 'width', dispName:'Title Width', type:'float', defVal:60, min:0},
 			{name: 'height', dispName:'Title Height', type:'float', defVal:30, min:0}
 		];
-		
+
+		// Space between the lanes of a tie (see mxGraphView.updateTieLayout)
+		mxCellRenderer.defaultShapes['tie'].prototype.customProperties = [
+			{name: 'tieSpacing', dispName: 'Spacing', type: 'float', min: 0,
+				max: Graph.prototype.maxTieSpacing, defVal: Graph.prototype.defaultTieSpacing}
+		];
+
 		/**
 		 * Configures global color schemes.
 		 */
@@ -6454,18 +10760,6 @@
 			var graph = this.editorUi.editor.graph;
 			var secondLevel = [];
 
-			function safeDecodeURIComponent(value)
-			{
-				try
-				{
-					return decodeURIComponent(value);
-				}
-				catch (e)
-				{
-					return value;
-				}
-			};
-			
 			function insertAfter(newElem, curElem)
 			{
 				curElem.parentNode.insertBefore(newElem, curElem.nextSibling);
@@ -6619,14 +10913,17 @@
 						}
 						else
 						{
-							clrDiv.style.background = color;
+							// Uses the longhand as the shorthand also loads
+							// images from the style
+							clrDiv.style.background = '';
+							clrDiv.style.backgroundColor = color;
 						}
 					}
 				};
 				
 				updateBackground(pValue);
 
-				btn = mxUtils.button('', mxUtils.bind(that, function(evt)
+				var btn = mxUtils.button('', mxUtils.bind(that, function(evt)
 				{
 					this.editorUi.pickColor(pValue, function(color)
 					{
@@ -6657,7 +10954,7 @@
 						parentRow: myRow, isDeletable: true, flipBkg: flipBkg});
 				}
 				
-				btn = mxUtils.button('+', mxUtils.bind(that, function(evt)
+				var btn = mxUtils.button('+', mxUtils.bind(that, function(evt)
 				{
 					var beforeElem = myRow;
 					var index = 0;
@@ -6748,6 +11045,10 @@
 				var label = mxResources.get(pDiplayName, null, pDiplayName);
 				mxUtils.write(td, label);
 				td.setAttribute('title', label);
+
+				// Array items use the text of their parent row for filtering
+				row.filterText = (prop.parentRow != null && prop.parentRow.filterText != null) ?
+					prop.parentRow.filterText : (pName + ' ' + label).toLowerCase();
 				
 				if (rightAlig)
 				{
@@ -6758,7 +11059,7 @@
 				td = document.createElement('td');
 				td.className = 'gePropRowCell';
 				td.setAttribute('title', (pValue != null) ?
-					safeDecodeURIComponent(pValue) : mxResources.get('none'));
+					mxUtils.safeDecodeURIComponent(pValue) : mxResources.get('none'));
 
 				mxEvent.addListener(td, 'click', mxUtils.bind(that, function(e)
 				{
@@ -6913,6 +11214,9 @@
 
 						div.appendChild(inp);
 						row.firstChild.appendChild(div);
+
+						// Always shows id and shape
+						row.filterText = null;
 					}
 					else
 					{
@@ -6926,7 +11230,7 @@
 					let valueDiv = document.createElement('div');
 					valueDiv.className = 'gePropValue';
 					td.appendChild(valueDiv);
-					valueDiv.innerHTML = mxUtils.htmlEntities(safeDecodeURIComponent(pValue));
+					valueDiv.innerHTML = mxUtils.htmlEntities(mxUtils.safeDecodeURIComponent(pValue));
 
 					mxEvent.addListener(td, 'click', mxUtils.bind(that, function(e)
 					{
@@ -6942,7 +11246,7 @@
 						valueDiv.innerHTML = '';
 						var input = document.createElement('input');
 						setElementPos(valueDiv, input);
-						input.value = safeDecodeURIComponent(pValue);
+						input.value = mxUtils.safeDecodeURIComponent(pValue);
 						input.className = 'gePropEditor';
 						
 						if ((pType == 'int' || pType == 'float') && !prop.allowAuto)
@@ -6966,16 +11270,25 @@
 						function setInputVal()
 						{
 							var inputVal = input.value;
-							inputVal = inputVal.length == 0 && pType != 'string' &&
-								pType != 'numbers'? 0 : inputVal;
-							
+							// LOCAL type: setInputVal can run twice for one edit
+							// (enter-commit + the blur listener) — mutating the
+							// row's pType would make the second run misparse the
+							// value (an empty value came back as 0, not auto).
+							var type = pType;
+
+							// A cleared value means AUTO for auto-capable properties
+							// (jettySize) — only an explicitly entered 0 means 0 —
+							// and 0 for the other numeric types.
+							inputVal = inputVal.trim().length == 0 && type != 'string' &&
+								type != 'numbers'? ((prop.allowAuto) ? 'auto' : 0) : inputVal;
+
 							if (prop.allowAuto)
 							{
 								if (inputVal.trim != null && inputVal.trim().
 									toLowerCase() == 'auto')
 								{
 									inputVal = 'auto';
-									pType = 'string';
+									type = 'string';
 								}
 								else
 								{
@@ -6983,11 +11296,11 @@
 									inputVal = isNaN(inputVal)? 0 : inputVal;
 								}
 							}
-							
+
 							if (prop.min != null && inputVal < prop.min)
 							{
 								inputVal = prop.min;
-							} 
+							}
 							else if (prop.max != null && inputVal > prop.max)
 							{
 								inputVal = prop.max;
@@ -6997,32 +11310,63 @@
 
 							try
 							{
-								newVal = (pType == 'numbers') ? inputVal.match(/\d+/g).map(Number).join(' ') :
-									encodeURIComponent((pType == 'int'? parseInt(inputVal) : inputVal) + '');
+								// Auto is the property's default: REMOVE the key
+								// (null unsets it in setCellStyles) instead of
+								// writing jettySize=auto into the style.
+								newVal = (type == 'numbers') ? inputVal.match(/\d*\.?\d+/g).map(Number).join(' ') :
+									(inputVal === 'auto' && prop.allowAuto && prop.defVal == 'auto') ? null :
+									encodeURIComponent((type == 'int'? parseInt(inputVal) : inputVal) + '');
 							}
 							catch(e)
 							{
 								// ignores parsing errors
 							}
-							
+
 							applyStyleVal(pName, newVal, prop, null, input);
 						}
 						
 						mxEvent.addListener(input, 'keypress', function(e)
 						{
-							if (e.keyCode == 13) 
+							if (e.keyCode == 13)
 							{
 								setInputVal();
 								//set value triggers a redraw of the panel which removes the input
 							}
 						});
-						
-						input.focus();
-						
-						//FF calls blur on focus! so set the event after focusing
-						mxEvent.addListener(input, 'blur', function() 
+
+						// Escape cancels the edit before the focus goes back to the
+						// diagram, which would apply the value (see EditorUi.keydownHandler)
+						var cancelled = false;
+
+						mxEvent.addListener(input, 'keydown', function(e)
 						{
-							setInputVal();
+							if (e.keyCode == 27)
+							{
+								input.value = mxUtils.safeDecodeURIComponent(pValue);
+								cancelled = true;
+							}
+						});
+
+						mxEvent.addListener(input, 'input', function()
+						{
+							cancelled = false;
+						});
+
+						input.focus();
+
+						//FF calls blur on focus! so set the event after focusing
+						mxEvent.addListener(input, 'blur', function()
+						{
+							if (!cancelled)
+							{
+								setInputVal();
+							}
+							else
+							{
+								// Shows the value without the input as before the click
+								valueDiv.innerHTML = mxUtils.htmlEntities(
+									mxUtils.safeDecodeURIComponent(pValue));
+							}
 						});
 					}));
 				}
@@ -7061,12 +11405,16 @@
 			th.style.backgroundSize = '20px';
 			mxUtils.write(th, mxResources.get('property'));
 			hrow.style.cursor = 'pointer';
-			
+
+			// Expands and collapses with the keyboard (click on the row below)
+			that.editorUi.initKeyboardButton(th);
+
 			var onFold = function()
 			{
 				var rows = grid.querySelectorAll('.gePropNonHeaderRow');
 				var display;
-				
+				th.setAttribute('aria-expanded', (that.editorUi.propertiesCollapsed) ? 'false' : 'true');
+
 				if (!that.editorUi.propertiesCollapsed)
 				{
 					th.style.backgroundImage = 'url(\'' + Editor.arrowDownImage + '\')';
@@ -7098,7 +11446,60 @@
 				{
 					rows[r].style.display = display;
 				}
+
+				if (display == '')
+				{
+					applyFilter();
+				}
 			};
+
+			// Filters the property rows by name
+			var filterRow = document.createElement('tr');
+			filterRow.className = 'gePropRow gePropNonHeaderRow';
+			var filterCell = document.createElement('td');
+			filterCell.className = 'gePropRowCell';
+			filterCell.setAttribute('colspan', '2');
+			var filterInput = document.createElement('input');
+			filterInput.setAttribute('type', 'text');
+			filterInput.setAttribute('placeholder', mxResources.get('search'));
+			filterInput.style.boxSizing = 'border-box';
+			filterInput.style.width = '100%';
+			filterInput.value = (this.editorUi.propertiesFilter != null) ?
+				this.editorUi.propertiesFilter : '';
+			filterCell.appendChild(filterInput);
+			filterRow.appendChild(filterCell);
+
+			function applyFilter()
+			{
+				var search = mxUtils.trim(filterInput.value).toLowerCase();
+				var rows = grid.querySelectorAll('.gePropNonHeaderRow');
+
+				for (var r = 0; r < rows.length; r++)
+				{
+					if (rows[r].filterText != null)
+					{
+						rows[r].style.display = (search.length == 0 ||
+							rows[r].filterText.indexOf(search) >= 0) ? '' : 'none';
+					}
+				}
+			};
+
+			mxEvent.addListener(filterInput, 'input', function()
+			{
+				that.editorUi.propertiesFilter = filterInput.value;
+				applyFilter();
+			});
+
+			mxEvent.addListener(filterInput, 'keydown', function(evt)
+			{
+				if (evt.keyCode == 27 /* Escape */)
+				{
+					filterInput.value = '';
+					that.editorUi.propertiesFilter = '';
+					applyFilter();
+					mxEvent.consume(evt);
+				}
+			});
 
 			mxEvent.addListener(hrow, 'click', function()
 			{
@@ -7113,7 +11514,17 @@
 			mxUtils.write(th2, mxResources.get('value'));
 			hrow.appendChild(th2);
 			grid.appendChild(hrow);
-			
+
+			// Filter is only used in the main properties panel
+			if (!hideId)
+			{
+				grid.appendChild(filterRow);
+			}
+			else
+			{
+				filterInput.value = '';
+			}
+
 			var isOdd = false;
 			var flipBkg = false;
 			
@@ -7248,6 +11659,8 @@
 						}));
 					}))(i);
 					
+					ui.initKeyboardButton(dot);
+					dot.setAttribute('aria-label', String(i + 1));
 					dots.push(dot);
 					switcher.appendChild(dot);
 				}
@@ -7278,7 +11691,7 @@
 						defaults[mxConstants.STYLE_FONTCOLOR] : 'default';
 					graph.replaceDefaultColors(new mxCell(), defaults);
 
-					var addButton = mxUtils.bind(this, function(colorset)
+					var addButton = mxUtils.bind(this, function(colorset, index)
 					{
 						var btn = mxUtils.button('', mxUtils.bind(this, function(evt)
 						{
@@ -7286,114 +11699,14 @@
 							try
 							{
 								var cells = ui.getSelectionState().cells;
-								var model = graph.getModel();
-								var cellMeta = [];
-								var labelOnly = cells.length > 0;
+								var styles = this.getColorSchemeStyles(cells, colorset, evt);
 
-								for (var i = 0; i < cells.length; i++)
+								for (var i = 0; i < styles.length; i++)
 								{
-									var isEdgeLabel = model.isVertex(cells[i]) &&
-										model.isEdge(model.getParent(cells[i]));
-									var cellStyle = graph.getCellStyle(cells[i]);
-									var isImage = cellStyle != null && cellStyle.shape == 'image';
-									cellMeta.push({isEdgeLabel: isEdgeLabel, isImage: isImage});
-
-									if (!isEdgeLabel && !isImage)
-									{
-										labelOnly = false;
-									}
+									graph.getModel().setStyle(styles[i].cell, styles[i].style);
 								}
 
-								var fillKey = labelOnly ? mxConstants.STYLE_LABEL_BACKGROUNDCOLOR :
-									mxConstants.STYLE_FILLCOLOR;
-								var strokeKey = labelOnly ? mxConstants.STYLE_LABEL_BORDERCOLOR :
-									mxConstants.STYLE_STROKECOLOR;
-
-								for (var i = 0; i < cells.length; i++)
-								{
-									var meta = cellMeta[i];
-
-									if (!labelOnly && (meta.isEdgeLabel || meta.isImage))
-									{
-										continue;
-									}
-
-									var style = model.getStyle(cells[i]);
-
-									if (style != null && typeof style !== 'string')
-									{
-										style = String(style);
-									}
-
-									if (colorset != null)
-									{
-										if (!mxEvent.isShiftDown(evt))
-										{
-											if (colorset['fill'] == '' || colorset['fill'] == null)
-											{
-												style = mxUtils.setStyle(style, fillKey, null);
-											}
-											else
-											{
-												style = mxUtils.setStyle(style, fillKey, colorset['fill']);
-											}
-
-											if (!labelOnly)
-											{
-												if (colorset['gradient'] == '' || colorset['gradient'] == null)
-												{
-													style = mxUtils.setStyle(style, mxConstants.STYLE_GRADIENTCOLOR, null);
-												}
-												else
-												{
-													style = mxUtils.setStyle(style, mxConstants.STYLE_GRADIENTCOLOR, colorset['gradient']);
-												}
-											}
-
-											if (!mxEvent.isControlDown(evt) && (!mxClient.IS_MAC || !mxEvent.isMetaDown(evt)) &&
-												model.isVertex(cells[i]))
-											{
-												if (colorset['font'] == '' || colorset['font'] == null)
-												{
-													style = mxUtils.setStyle(style, mxConstants.STYLE_FONTCOLOR, null);
-												}
-												else
-												{
-													style = mxUtils.setStyle(style, mxConstants.STYLE_FONTCOLOR, colorset['font']);
-												}
-											}
-										}
-
-										if (!mxEvent.isAltDown(evt))
-										{
-											if (colorset['stroke'] == '' || colorset['stroke'] == null)
-											{
-												style = mxUtils.setStyle(style, strokeKey, null);
-											}
-											else
-											{
-												style = mxUtils.setStyle(style, strokeKey, colorset['stroke']);
-											}
-										}
-									}
-									else
-									{
-										style = mxUtils.setStyle(style, fillKey, null);
-										style = mxUtils.setStyle(style, strokeKey, null);
-
-										if (!labelOnly)
-										{
-											style = mxUtils.setStyle(style, mxConstants.STYLE_GRADIENTCOLOR, null);
-										}
-
-										if (model.isVertex(cells[i]))
-										{
-											style = mxUtils.setStyle(style, mxConstants.STYLE_FONTCOLOR, null);
-										}
-									}
-
-									model.setStyle(cells[i], style);
-								}
+								graph.updateInheritedLabelValuesOfEdges(cells);
 							}
 							finally
 							{
@@ -7402,6 +11715,9 @@
 						}));
 		
 						btn.className = 'geStyleButton';
+						btn.setAttribute('aria-label', (colorset == null) ? mxResources.get('default') :
+							((colorset['title'] != null) ? colorset['title'] :
+							mxResources.get('style') + ' ' + (index + 1)));
 						btn.style.width = '36px';
 						btn.style.height = (this.defaultColorSchemes.length <= maxEntries) ? '24px' : '30px';
 						btn.style.margin = '0px 6px 6px 0px';
@@ -7472,6 +11788,7 @@
 
 						btn.style.borderRadius = '0';
 						picker.appendChild(btn);
+						this.initColorSchemeButton(btn, colorset);
 
 						if (colorset != null && colorset['gradient'] != null)
 						{
@@ -7482,13 +11799,24 @@
 										colorset['gradient']).light + ') 100%)';
 							lightBtn.style.clipPath = 'polygon(0 100%, 100% 0, 100% 100%)';
 							lightBtn.style.backgroundColor = 'transparent';
+
+							// Overlay of the button, which takes the keyboard focus
+							lightBtn.setAttribute('tabindex', '-1');
+							lightBtn.setAttribute('aria-hidden', 'true');
 							picker.appendChild(lightBtn);
 							lightBtn.style.marginLeft = '-42px';
 
-							mxEvent.addListener(lightBtn, 'click', function()
+							// The click of the button has the modifier keys of the
+							// click (getColorSchemeStyles), which btn.click() drops
+							mxEvent.addListener(lightBtn, 'click', function(evt)
 							{
-								btn.click();
+								btn.dispatchEvent(new MouseEvent('click', {bubbles: true,
+									cancelable: true, shiftKey: mxEvent.isShiftDown(evt),
+									ctrlKey: mxEvent.isControlDown(evt), metaKey: mxEvent.isMetaDown(evt),
+									altKey: mxEvent.isAltDown(evt)}));
 							});
+
+							this.initColorSchemeButton(lightBtn, colorset);
 						}
 					});
 					
@@ -7503,7 +11831,7 @@
 								mxUtils.br(picker);
 							}
 							
-							addButton(colorsets[i]);
+							addButton(colorsets[i], i);
 						}
 					}
 				});
@@ -7535,9 +11863,15 @@
 				right.style.cssText = 'position:absolute;left:186px;bottom:' + bottom + 'px;width:20px;' +
 					'background-image:url(' + Editor.chevronRightImage + ');';
 
+				ui.initKeyboardButton(left);
+				left.setAttribute('aria-label', mxResources.get('left'));
+				ui.initKeyboardButton(right);
+				right.setAttribute('aria-label', mxResources.get('right'));
+
+				// The buttons are absolute, so the left one comes first in the order of Tab
 				if (this.defaultColorSchemes.length > 1)
 				{
-					div.appendChild(left);
+					div.insertBefore(left, picker);
 					div.appendChild(right);
 				}
 				
@@ -7556,6 +11890,162 @@
 			
 			return div;
 		};
+
+		/**
+		 * Returns the styles that the given color set of the predefined styles
+		 * (addStyles, null for Default) gives the given cells as an array of
+		 * {cell, style}, with the modifier keys of the given event: Shift keeps
+		 * the fill, gradient and font colors, Ctrl or Cmd the font color and Alt
+		 * the stroke color. Changes nothing, so it also gives the previews of
+		 * the color sets.
+		 */
+		StyleFormatPanel.prototype.getColorSchemeStyles = function(cells, colorset, evt)
+		{
+			var graph = this.editorUi.editor.graph;
+			var model = graph.getModel();
+			var result = [];
+			var cellMeta = [];
+			var labelOnly = cells.length > 0;
+
+			for (var i = 0; i < cells.length; i++)
+			{
+				var isEdgeLabel = model.isVertex(cells[i]) &&
+					model.isEdge(model.getParent(cells[i]));
+				var cellStyle = graph.getCellStyle(cells[i]);
+				var isImage = cellStyle != null && cellStyle.shape == 'image';
+				var geo = graph.getCellGeometry(cells[i]);
+
+				// Edge labels with a size are shapes that use the fill and
+				// stroke colors (see updateEdgeLabelShape) while zero-size
+				// edge labels and images use the label background and
+				// border colors
+				cellMeta.push({isLabel: isImage || (isEdgeLabel &&
+					(geo == null || geo.width <= 0 || geo.height <= 0))});
+
+				if (!isEdgeLabel && !isImage)
+				{
+					labelOnly = false;
+				}
+			}
+
+			for (var i = 0; i < cells.length; i++)
+			{
+				var meta = cellMeta[i];
+
+				if (!labelOnly && meta.isLabel)
+				{
+					continue;
+				}
+
+				// Tables and rows without a title are filled with the lane color
+				var fillKey = (meta.isLabel) ? mxConstants.STYLE_LABEL_BACKGROUNDCOLOR :
+					graph.getFillColorKey(cells[i]);
+				var strokeKey = (meta.isLabel) ? mxConstants.STYLE_LABEL_BORDERCOLOR :
+					mxConstants.STYLE_STROKECOLOR;
+
+				var style = model.getStyle(cells[i]);
+				var fontUpdated = false;
+
+				if (style != null && typeof style !== 'string')
+				{
+					style = String(style);
+				}
+
+				if (colorset != null)
+				{
+					if (!mxEvent.isShiftDown(evt))
+					{
+						if (colorset['fill'] == '' || colorset['fill'] == null)
+						{
+							style = mxUtils.setStyle(style, fillKey, null);
+						}
+						else
+						{
+							style = mxUtils.setStyle(style, fillKey, colorset['fill']);
+						}
+
+						if (!meta.isLabel)
+						{
+							if (colorset['gradient'] == '' || colorset['gradient'] == null)
+							{
+								style = mxUtils.setStyle(style, mxConstants.STYLE_GRADIENTCOLOR, null);
+							}
+							else
+							{
+								style = mxUtils.setStyle(style, mxConstants.STYLE_GRADIENTCOLOR, colorset['gradient']);
+							}
+						}
+
+						if (!mxEvent.isControlDown(evt) && (!mxClient.IS_MAC || !mxEvent.isMetaDown(evt)) &&
+							model.isVertex(cells[i]))
+						{
+							fontUpdated = true;
+
+							if (colorset['font'] == '' || colorset['font'] == null)
+							{
+								style = mxUtils.setStyle(style, mxConstants.STYLE_FONTCOLOR, null);
+							}
+							else
+							{
+								style = mxUtils.setStyle(style, mxConstants.STYLE_FONTCOLOR, colorset['font']);
+							}
+						}
+					}
+
+					if (!mxEvent.isAltDown(evt))
+					{
+						if (colorset['stroke'] == '' || colorset['stroke'] == null)
+						{
+							style = mxUtils.setStyle(style, strokeKey, null);
+						}
+						else
+						{
+							style = mxUtils.setStyle(style, strokeKey, colorset['stroke']);
+						}
+					}
+				}
+				else
+				{
+					style = mxUtils.setStyle(style, fillKey, null);
+					style = mxUtils.setStyle(style, strokeKey, null);
+
+					if (!meta.isLabel)
+					{
+						style = mxUtils.setStyle(style, mxConstants.STYLE_GRADIENTCOLOR, null);
+					}
+
+					if (model.isVertex(cells[i]))
+					{
+						fontUpdated = true;
+						style = mxUtils.setStyle(style, mxConstants.STYLE_FONTCOLOR, null);
+					}
+				}
+
+				// Disabling the font color in the Text tab also sets noLabel=1,
+				// which must be removed if the font color is enabled again here
+				// or the label stays hidden while the font color is checked.
+				// Uses the unresolved style as resolving removes none values.
+				if (fontUpdated && mxUtils.getValue(graph.getCellStyle(cells[i], false),
+					mxConstants.STYLE_FONTCOLOR, null) == mxConstants.NONE &&
+					(colorset == null || colorset['font'] != mxConstants.NONE))
+				{
+					style = mxUtils.setStyle(style, mxConstants.STYLE_NOLABEL, null);
+				}
+
+				// The colors are own values of labels of edges that inherit
+				// the text styles of the edge (see Graph.inheritedLabelStyles)
+				result.push({cell: cells[i], style: graph.removeChangedInheritedLabelKeys(cells[i], style)});
+			}
+
+			return result;
+		};
+
+		/**
+		 * Hook for the given button of the given color set of the predefined
+		 * styles (addStyles; also the overlay of the light colors of gradients).
+		 * This implementation does nothing.
+		 */
+		StyleFormatPanel.prototype.initColorSchemeButton = function(btn, colorset) { };
 	}
 	
 	/**
@@ -7568,7 +12058,57 @@
 	/**
 	 * Lookup table for mapping from font URL and name to elements in the DOM.
 	 */
-	Graph.customFontElements = {};
+	// Uses a null prototype as the keys are untrusted, lowercased font
+	// names so that names such as __proto__ or constructor are stored as
+	// regular entries instead of resolving to inherited object members
+	Graph.customFontElements = Object.create(null);
+
+	/**
+	 * Font URLs that are allowed to point at the local filesystem. Populated
+	 * from the configuration (customFonts, defaultFonts, fontCss) by
+	 * Editor.addAllowedFontUrl. Null prototype as the keys are URLs.
+	 */
+	Graph.allowedFontUrls = Object.create(null);
+
+	/**
+	 * Returns true if the given font URL may be loaded. Font URLs come from
+	 * untrusted diagram content: a cell style's fontSource, a label's
+	 * data-font-src attribute and the file's extFonts attribute all end up
+	 * here. The desktop app resolves file:// URLs and absolute paths through
+	 * the main process, so an unchecked font URL is a read of an arbitrary
+	 * local file whose bytes are then embedded in the export. Only http(s),
+	 * data: and relative URLs are accepted, plus the local paths named in the
+	 * configuration.
+	 */
+	Graph.isValidFontUrl = function(url)
+	{
+		if (typeof url !== 'string' || url.length == 0)
+		{
+			return false;
+		}
+
+		if (Graph.allowedFontUrls[url])
+		{
+			return true;
+		}
+
+		// The check must run on the string the URL parser will see, not the
+		// raw one: leading and trailing C0 controls and spaces are stripped
+		// and tab, LF and CR are removed anywhere in the URL, so " file:..."
+		// and "file<tab>:..." would otherwise read as relative URLs here and
+		// still be fetched as file: URLs. Spaces inside the URL are kept as
+		// they are legal in a relative path.
+		var test = url.replace(/^[\x00-\x20]+/, '').replace(
+			/[\x00-\x20]+$/, '').replace(/[\t\n\r]/g, '');
+
+		// Anything with a scheme other than http(s) and data: is refused,
+		// which covers file: and Windows drive letters (C:\...), and so is
+		// anything starting with a slash or backslash, which covers absolute
+		// paths (/etc/passwd), UNC paths and protocol-relative URLs. What is
+		// left is relative URLs, which resolve against the app itself.
+		return /^https?:\/\//i.test(test) || /^data:/i.test(test) ||
+			(!/^[a-zA-Z][a-zA-Z0-9+.\-]*:/.test(test) && !/^[\\\/]/.test(test));
+	};
 
 	/**
 	 * Returns true if the given font URL references a Google font.
@@ -7591,15 +12131,42 @@
 	 * Uses CSS2 for Google fonts to support bold font style eg.
 	 * https://fonts.googleapis.com/css?family=IBM+Plex+Sans is rewritten as
 	 * https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500
+	 *
+	 * Only a single plain family name is rewritten. Anything else, such as a
+	 * CSS1 weight list (Roboto:400,700), multiple families (Roboto|Lato) or
+	 * extra parameters (&display=swap), raw or percent-encoded, is returned
+	 * unchanged as the CSS1 API still serves it and appending the CSS2 axis
+	 * to it gives an invalid request (HTTP 400).
 	 */
 	Graph.rewriteGoogleFontUrl = function(url)
 	{
 		if (url != null && url.substring(0, Editor.GOOGLE_FONTS.length) == Editor.GOOGLE_FONTS)
 		{
-			url = Editor.GOOGLE_FONTS_CSS2 + url.substring(Editor.GOOGLE_FONTS.length) + ':wght@400;500';
+			var family = url.substring(Editor.GOOGLE_FONTS.length);
+
+			if (/^(?:[\w+ \-]|%20)+$/.test(family))
+			{
+				url = Editor.GOOGLE_FONTS_CSS2 + family + ':wght@400;500';
+			}
 		}
 
 		return url;
+	};
+
+	/**
+	 * Escapes the given value for use inside a double-quoted CSS string,
+	 * such as a font-family name or a url(...) target. Font names and URLs
+	 * come from untrusted cell styles, so escaping the quote, backslash and
+	 * control characters (including newlines) keeps them inside the string
+	 * and prevents breaking out to inject CSS rules into exports or the
+	 * document stylesheet.
+	 */
+	Graph.escapeCssString = function(value)
+	{
+		return (value != null) ? String(value).replace(/[\x00-\x1f\x7f"\\]/g, function(chr)
+		{
+			return '\\' + chr.charCodeAt(0).toString(16) + ' ';
+		}) : value;
 	};
 
 	/**
@@ -7622,9 +12189,9 @@
 		{
 			if (style == null)
 			{
-				style = '@font-face {\n' +	
-					'font-family: "' + name + '";\n' + 	
-					'src: url("' + url + '");\n}'
+				style = '@font-face {\n' +
+					'font-family: "' + Graph.escapeCssString(name) + '";\n' +
+					'src: url("' + Graph.escapeCssString(url) + '");\n}'
 			}
 
 			elt = document.createElement('style');
@@ -7647,7 +12214,7 @@
 	 */
 	Graph.addFont = function(name, url, callback, elementLookup)
 	{
-		if (name != null && name.length > 0 && url != null && url.length > 0)
+		if (name != null && name.length > 0 && Graph.isValidFontUrl(url))
 		{
 			elementLookup = (elementLookup != null) ?
 				elementLookup : Graph.customFontElements;
@@ -7658,10 +12225,15 @@
 			{
 				var entry = elementLookup[key];
 				
-				// Replaces element if URL has changed
+				// Replaces element if URL has changed, element is not
+				// in the document for temporary font lookups
 				if (entry != null && entry.url != url)
 				{
-					entry.elt.parentNode.removeChild(entry.elt);
+					if (entry.elt.parentNode != null)
+					{
+						entry.elt.parentNode.removeChild(entry.elt);
+					}
+
 					entry = null;
 				}
 				
@@ -7745,7 +12317,8 @@
 			
 			if (url != null)
 			{
-				var name = (elts[i].nodeName == 'FONT') ?
+				// Node name is lowercase in XML documents (eg. SVG export)
+				var name = (elts[i].nodeName.toUpperCase() == 'FONT') ?
 					elts[i].getAttribute('face') :
 					elts[i].style.fontFamily;
 	
@@ -7812,6 +12385,12 @@
 	 * Specifies if the page should be visible for new files. Default is true.
 	 */
 	Graph.prototype.defaultPageVisible = urlParams['pv'] != '0';
+
+	/**
+	 * Copy on connect is enabled by default in the sketch theme. Use the
+	 * copyOnConnect configuration key to override.
+	 */
+	mxConnectionHandler.prototype.createTarget = urlParams['sketch'] == '1';
 
 	/**
 	 * Properties for the SVG shadow effect.
@@ -7899,23 +12478,19 @@
 		this.layoutManager.getLayout = function(cell)
 		{
 			// Workaround for possible invalid style after change and before view validation
-			var style = this.graph.getCellStyle(cell);
+			var style = this.graph.getChildLayoutStyle(cell);
 			
-			// mxRackContainer may be undefined as it is dynamically loaded at render time
 			if (style != null)
 			{
 				if (style['childLayout'] == 'rack')
 				{
 					var rackLayout = new mxStackLayout(this.graph, false);
-					var unitSize = 20;
 					
+					// Snaps to rack units only with rackUnitSize. Racks without it have not
+					// been snapped since 2021 and keep their device positions and sizes.
 					if (style['rackUnitSize'] != null)
 					{
 						rackLayout.gridSize = parseFloat(style['rackUnitSize']);
-					}
-					else
-					{
-						rackLayout.gridSize = (typeof mxRackContainer !== 'undefined') ? mxRackContainer.unitSize : unitSize;
 					}
 					
 					rackLayout.marginLeft = style['marginLeft'] || 0;
@@ -7938,12 +12513,21 @@
 	};
 
 	/**
-	 * Adds support for custom fonts in cell styles.
+	 * Adds support for custom fonts in cell styles and loads images on
+	 * Iconfinder and of the old Arista template from the icon cache.
 	 */
 	var graphPostProcessCellStyle = Graph.prototype.postProcessCellStyle;
 	Graph.prototype.postProcessCellStyle = function(cell, style)
 	{
-		return Graph.processFontStyle(graphPostProcessCellStyle.apply(this, arguments));
+		style = Graph.processFontStyle(graphPostProcessCellStyle.apply(this, arguments));
+
+		if (style != null && style[mxConstants.STYLE_IMAGE] != null)
+		{
+			style[mxConstants.STYLE_IMAGE] = Editor.getIconCacheUrl(
+				style[mxConstants.STYLE_IMAGE]);
+		}
+
+		return style;
 	};
 
 	/**
@@ -7997,6 +12581,10 @@
 		tagCloud.style.bottom = '0px';
 		div.appendChild(tagCloud);
 
+		// The tags with their buttons are one tab stop for the keyboard
+		// (see Editor.createKeyboardGrid)
+		var keyboardGrid = Editor.createKeyboardGrid(tagCloud);
+
 		function removeInvisibleSelectionCells()
 		{
 			var cells = graph.getSelectionCells();
@@ -8017,7 +12605,7 @@
 		{
 			graph.setHiddenTags(visible ? [] : allTags.slice());
 			removeInvisibleSelectionCells();
-			graph.refresh();
+			graph.refreshHiddenTags();
 		};
 		
 		graph.addListener(mxEvent.ROOT, function()
@@ -8027,11 +12615,13 @@
 	
 		function refreshTags(tags, selected)
 		{
+			keyboardGrid.begin();
 			tagCloud.innerText = '';
 	
 			if (tags.length > 0)
 			{
 				var table = document.createElement('table');
+				table.setAttribute('role', 'presentation');
 				table.setAttribute('cellpadding', '2');
 				table.style.boxSizing = 'border-box';
 				table.style.tableLayout = 'fixed';
@@ -8052,7 +12642,7 @@
 								temp.splice(index, 1);
 								graph.setHiddenTags(temp);
 								removeInvisibleSelectionCells();
-								graph.refresh();
+								graph.refreshHiddenTags();
 							};
 
 							function selectCells()
@@ -8076,10 +12666,15 @@
 							td.style.align = 'center';
 							td.style.width = '16px';
 
+							var controls = [];
 							var img = document.createElement('img');
 							img.setAttribute('src', visible ? Editor.visibleImage : Editor.hiddenImage);
 							img.setAttribute('title', mxResources.get(visible ? 'hideIt' : 'show', [tag]) +
 								'\n' + mxResources.get('shiftClickShowOnly', [tag]));
+							img.setAttribute('aria-label', (visible) ? mxResources.get('hideIt', [tag]) :
+								mxResources.get('show') + ' ' + tag);
+							img.setAttribute('role', 'button');
+							controls.push(img);
 							mxUtils.setOpacity(img, visible ? 75 : 25);
 							img.className = 'geAdaptiveAsset';
 							img.style.verticalAlign = 'middle';
@@ -8129,13 +12724,13 @@
 									}
 
 									removeInvisibleSelectionCells();
-									graph.refresh();
+									graph.refreshHiddenTags();
 								}
 								else
 								{
 									graph.toggleHiddenTag(tag);
 									removeInvisibleSelectionCells();
-									graph.refresh();
+									graph.refreshHiddenTags();
 								}
 
 								mxEvent.consume(evt);
@@ -8150,6 +12745,9 @@
 							var img = document.createElement('img');
 							img.setAttribute('src', Editor.selectImage);
 							img.setAttribute('title', mxResources.get('select'));
+							img.setAttribute('aria-label', mxResources.get('select') + ' ' + tag);
+							img.setAttribute('role', 'button');
+							controls.push(img);
 							mxUtils.setOpacity(img, visible ? 75 : 25);
 							img.className = 'geAdaptiveAsset';
 							img.style.verticalAlign = 'middle';
@@ -8178,8 +12776,10 @@
 							td.style.verticalAlign = 'middle';
 							td.style.cursor = 'pointer';
 							td.setAttribute('title', tag);
+							td.setAttribute('role', 'button');
+							controls.push(td);
 	
-							a = document.createElement('a');
+							var a = document.createElement('a');
 							mxUtils.write(a, tag);
 							a.style.textOverflow = 'ellipsis';
 							a.style.position = 'relative';
@@ -8225,6 +12825,9 @@
 									var img = document.createElement('img');
 									img.setAttribute('src', Editor.trashImage);
 									img.setAttribute('title', mxResources.get('removeIt', [tag]));
+									img.setAttribute('aria-label', mxResources.get('removeIt', [tag]));
+									img.setAttribute('role', 'button');
+									controls.push(img);
 									mxUtils.setOpacity(img, visible ? 75 : 25);
 									img.className = 'geAdaptiveAsset';
 									img.style.verticalAlign = 'middle';
@@ -8268,6 +12871,8 @@
 									cb2.setAttribute('title', mxResources.get(
 										cb2.defaultChecked ?
 										'removeIt' : 'add', [tag]));
+									cb2.setAttribute('aria-label', tag);
+									controls.push(cb2);
 		
 									mxEvent.addListener(cb2, 'change', function(evt)
 									{
@@ -8289,6 +12894,7 @@
 								row.appendChild(td);
 							}
 	
+							keyboardGrid.addRow(tag, controls);
 							tbody.appendChild(row);
 						})(tags[i]);
 					}
@@ -8297,6 +12903,8 @@
 				table.appendChild(tbody);
 				tagCloud.appendChild(table);
 			}
+
+			keyboardGrid.end();
 		};
 	
 		var refreshUi = mxUtils.bind(this, function(sender, evt)
@@ -8355,6 +12963,7 @@
 			var resetLink = link.cloneNode(false);
 			resetLink.style.backgroundImage = 'url(' + Editor.visibleImage + ')';
 			resetLink.setAttribute('title', mxResources.get('reset'));
+			Editor.initKeyboardButton(resetLink);
 
 			mxEvent.addListener(resetLink, 'click', function(evt)
 			{
@@ -8366,7 +12975,7 @@
 				}
 	
 				removeInvisibleSelectionCells();
-				graph.refresh();
+				graph.refreshHiddenTags();
 				mxEvent.consume(evt);
 			});
 
@@ -8377,6 +12986,7 @@
 				var addLink = link.cloneNode(false);
 				addLink.style.backgroundImage = 'url(' + Editor.plusImage + ')';
 				addLink.setAttribute('title', mxResources.get('add'));
+				Editor.initKeyboardButton(addLink);
 			
 				mxEvent.addListener(addLink, 'click', function(evt)
 				{
@@ -8405,30 +13015,71 @@
 	};
 	
 	/**
-	 * Returns all custom fonts (old and new).
+	 * Returns all custom fonts (old and new) in the given font lookup.
+	 * Default lookup is Graph.customFontElements.
 	 */
-	Graph.prototype.getCustomFonts = function()
+	Graph.prototype.getCustomFonts = function(lookup)
 	{
-		var fonts = this.extFonts;
-		
-		if (fonts != null)
+		lookup = (lookup != null) ? lookup : Graph.customFontElements;
+		var fonts = [];
+
+		// This is the single funnel for embedExtFonts and getExtFontCss, which
+		// fetch the font and inline it in the export, so the fonts that came
+		// from the file (extFonts) are filtered here too
+		if (this.extFonts != null)
 		{
-			fonts = fonts.slice();
+			for (var i = 0; i < this.extFonts.length; i++)
+			{
+				if (Graph.isValidFontUrl(this.extFonts[i].url))
+				{
+					fonts.push(this.extFonts[i]);
+				}
+			}
 		}
-		else
+
+		for (var key in lookup)
 		{
-			fonts = [];
+			var font = lookup[key];
+
+			if (Graph.isValidFontUrl(font.url))
+			{
+				fonts.push({name: font.name, url: font.url});
+			}
 		}
-		
-		for (var key in Graph.customFontElements)
-		{
-			var font = Graph.customFontElements[key];
-			fonts.push({name: font.name, url: font.url});
-		}
-		
+
 		return fonts;
 	};
-	
+
+	/**
+	 * Returns the CSS with external references for the custom fonts in
+	 * the given font lookup. Default lookup is Graph.customFontElements.
+	 */
+	Graph.prototype.getExtFontCss = function(lookup)
+	{
+		var extFonts = this.getCustomFonts(lookup);
+		var prefix = '';
+		var postfix = '';
+
+		for (var i = 0; i < extFonts.length; i++)
+		{
+			var fontName = extFonts[i].name, fontUrl = extFonts[i].url;
+
+			if (Graph.isCssFontUrl(fontUrl))
+			{
+				prefix += '@import url("' + Graph.escapeCssString(
+					Graph.rewriteGoogleFontUrl(fontUrl)) + '");\n';
+			}
+			else
+			{
+				postfix += '@font-face {\n' +
+					'font-family: "' + Graph.escapeCssString(fontName) + '";\n' +
+					'src: url("' + Graph.escapeCssString(fontUrl) + '");\n}\n';
+			}
+		}
+
+		return prefix + postfix;
+	};
+
 	/**
 	 * Assigns the given custom font to the selected text.
 	 */
@@ -8572,7 +13223,8 @@
 	
 	Graph.prototype.getSvg = function(background, scale, border, nocrop, crisp,
 		ignoreSelection, showText, imgExport, linkTarget, hasShadow,
-		incExtFonts, theme, exportType, cells, noCssClass, disableLinks)
+		incExtFonts, theme, exportType, cells, noCssClass, disableLinks, grid,
+		optimize)
 	{
 		// Sizes the export crop to the rendered MathJax output rather than the
 		// raw formula source. Export paths that build a temporary graph (and the
@@ -8584,13 +13236,13 @@
 		// [jgraph/drawio#5564]
 		if (Editor.mathOutputSize && this.mathEnabled &&
 			this.container != null && document.body.contains(this.container) &&
-			typeof MathJax !== 'undefined' && typeof MathJax.typeset === 'function')
+			typeof DrawioMathJax !== 'undefined' && typeof DrawioMathJax.typeset === 'function')
 		{
 			if (this.container.getElementsByTagName('mjx-container').length == 0)
 			{
 				try
 				{
-					MathJax.typeset([this.container]);
+					DrawioMathJax.typeset([this.container]);
 				}
 				catch (e)
 				{
@@ -8613,52 +13265,38 @@
 				style = '';
 			}
 
-			var theme = (theme == 'auto' || this.getAdaptiveColors() == 'none') ?
-				((this.getAdaptiveColors() == 'none') ?
-					'light' : 'light dark') : theme;
+			// Writes only known themes into the style as the theme can come from
+			// the embed protocol or the export request (auto for other values)
+			theme = (this.getAdaptiveColors() == 'none') ? 'light' :
+				((theme == 'light' || theme == 'dark') ? theme : 'light dark');
 			style += ' color-scheme: ' + theme + ';';
 			result.setAttribute('style', style);
 		}
 		
-		var extFonts = this.getCustomFonts();
-		
+		var extFontCss = (incExtFonts) ? this.getExtFontCss() : '';
+
 		// Adds external fonts
-		if (incExtFonts && extFonts.length > 0)
+		if (extFontCss.length > 0)
 		{
 			var svgDoc = result.ownerDocument;
 			var style = (svgDoc.createElementNS != null) ?
 		    	svgDoc.createElementNS(mxConstants.NS_SVG, 'style') : svgDoc.createElement('style');
 			(svgDoc.setAttributeNS != null) ? style.setAttributeNS('type', 'text/css') :
 				style.setAttribute('type', 'text/css');
-			
-			var prefix = '';
-			var postfix = '';
-			    	
-			for (var i = 0; i < extFonts.length; i++)
-			{
-				var fontName = extFonts[i].name, fontUrl = extFonts[i].url;
-				
-				if (Graph.isCssFontUrl(fontUrl))
-				{
-					prefix += '@import url(' + Graph.rewriteGoogleFontUrl(fontUrl) + ');\n';
-				}
-				else
-				{
-					postfix += '@font-face {\n' +
-			            'font-family: "' + fontName + '";\n' + 
-			            'src: url("' + fontUrl + '");\n}\n';
-				}				
-			}
-			
-			style.appendChild(svgDoc.createTextNode(prefix + postfix));
+
+			style.appendChild(svgDoc.createTextNode(extFontCss));
 			result.getElementsByTagName('defs')[0].appendChild(style);
 		}
 
-		// Converts background pages to subtrees
+		// Converts background pages to subtrees. This inlines every SVG image
+		// of the page before the export does, so the images rename their tags
+		// and layers here if the export writes those of the diagram (Tags and
+		// Layers, see createSvgImageExport; Claude on jgraph/drawio-dev#1962)
 		if (Editor.replaceSvgDataUris && this.backgroundImage != null &&
 			this.backgroundImage.originalSrc != null)
 		{
-			EditorUi.embedSvgImages(result);
+			EditorUi.embedSvgImages(result, imgExport != null && imgExport.addTags == true);
+			this.updateFileBaseLinks(result);
 		}
 
 		// SVG element must be added to DOM for MathJax to work
@@ -8667,6 +13305,7 @@
 			document.body.appendChild(result);
 			Editor.MathJaxRender(result);
 			result.parentNode.removeChild(result);
+			this.updateFileBaseLinks(result);
 
 			// Copies MathJax CSS to output
 			var style = result.ownerDocument.getElementById('MJX-SVG-styles');
@@ -8734,7 +13373,7 @@
 	 */
 	mxGraphView.prototype.createEnumerationValue = function(state)
 	{
-		var value = decodeURIComponent(mxUtils.getValue(state.style, 'enumerateValue', ''));
+		var value = mxUtils.safeDecodeURIComponent(mxUtils.getValue(state.style, 'enumerateValue', ''));
 
 		if (value == '')
 		{
@@ -8746,11 +13385,29 @@
 	};
 
 	/**
-	 * Adds drawing and update of the shape number.
+	 * Returns true if the given state shows a shape number. This implementation
+	 * returns true if enumerate is 1 in the style of the state.
 	 */
-	mxGraphView.prototype.redrawEnumerationState = function(state)
+	mxGraphView.prototype.isEnumerated = function(state)
 	{
-		var enumerate = mxUtils.getValue(state.style, 'enumerate', 0) == '1';
+		return mxUtils.getValue(state.style, 'enumerate', 0) == '1';
+	};
+
+	/**
+	 * Adds drawing and update of the shape number. If keepValue is true then
+	 * an existing number is kept (eg. in exports, which do not number the
+	 * cells in a validation).
+	 */
+	mxGraphView.prototype.redrawEnumerationState = function(state, keepValue)
+	{
+		var enumerate = this.isEnumerated(state);
+
+		// The numbers depend on the order of the walk over all cells (see
+		// mxGraphView.validateInvalidCells)
+		if (enumerate)
+		{
+			this.fullValidationRequired = true;
+		}
 
 		if (enumerate && state.secondLabel == null)
 		{
@@ -8773,7 +13430,8 @@
 		if (shape != null)
 		{
 			var s = state.view.scale;
-			var value = this.createEnumerationValue(state);
+			var value = (keepValue && shape.value != null) ? shape.value :
+				this.createEnumerationValue(state);
 			var bounds = this.graph.model.isVertex(state.cell) ?
 				new mxRectangle(state.x + state.width - 4 * s, state.y + 4 * s, 0, 0) :
 				mxRectangle.fromPoint(state.view.getPoint(state));
@@ -8809,7 +13467,56 @@
 			this.view.validateBackgroundImage();
 		}
 	};
-	
+
+	/**
+	 * Updates the SVG for the background image if the data of the current
+	 * page is not the backgroundPageData that was used to create it.
+	 */
+	Graph.prototype.validateBackgroundPageData = function()
+	{
+		if (this.backgroundPageData !== this.model.getValue(this.model.getRoot()))
+		{
+			this.refreshBackgroundImage();
+		}
+	};
+
+	/**
+	 * Looks up placeholders in the given root of another page after the
+	 * layers and before the root of this graph, so that the data of the
+	 * page that shows this graph as its background page overrides the
+	 * data of the background page. Labels are created when the root of
+	 * the model is set, so this must be called before that.
+	 */
+	Graph.prototype.addPlaceholderRoot = function(root)
+	{
+		if (root != null)
+		{
+			var graphGetPlaceholderParent = this.getPlaceholderParent;
+
+			this.getPlaceholderParent = function(cell)
+			{
+				var modelRoot = this.model.getRoot();
+				var parent = graphGetPlaceholderParent.apply(this, arguments);
+
+				// Ignores the root if it is the root of this graph, for
+				// example for a page that is its own background page
+				if (root != modelRoot)
+				{
+					if (cell == root)
+					{
+						parent = modelRoot;
+					}
+					else if (parent == modelRoot)
+					{
+						parent = root;
+					}
+				}
+
+				return parent;
+			};
+		}
+	};
+
 	/**
 	 * Sets default style (used in editor.get/setGraphXml below)
 	 */
@@ -8819,6 +13526,88 @@
 	{
 		graphLoadStylesheet.apply(this, arguments);
 		this.currentStyle = 'default-style2';
+	};
+
+	/**
+	 * Returns a readable title for the given custom link (see
+	 * EditorUi.getLinkTitle). Page links are resolved by the caller.
+	 */
+	Graph.prototype.getCustomLinkTitle = function(href)
+	{
+		var generic = mxResources.get('action', null, 'Action');
+		var result = generic;
+
+		if (href.substring(0, 17) == 'data:action/json,')
+		{
+			try
+			{
+				var link = JSON.parse(href.substring(17));
+
+				// Mirrors LinkDialog.updateActionSummary so the link
+				// hint, link-icon tooltip, and Edit Link dialog all
+				// agree on the visible label. Resolution order:
+				//   1. User-supplied `title` on the custom action.
+				//   2. "Effects (N)" for animation-wrapper payloads.
+				//   3. Localized label of the first action key via
+				//      `CustomActionDialog.SCHEMAS[key]`.
+				//   4. Fallback to the generic "Action" string.
+				if (link != null &&
+					typeof link.title == 'string' &&
+					link.title.trim() != '')
+				{
+					result = link.title.trim();
+				}
+				else if (link != null && Array.isArray(link.actions) &&
+					link.actions.length > 0)
+				{
+					var first = Object.keys(link.actions[0])[0] || '';
+
+					if (first == 'animation' &&
+						link.actions[0].animation != null &&
+						Array.isArray(link.actions[0].animation.steps))
+					{
+						var sc = link.actions[0].animation.steps.length;
+						result = mxResources.get('effects', null, 'Effects') + ' (' + sc + ')';
+					}
+					else if (first != '')
+					{
+						var schema = (typeof CustomActionDialog !=
+							'undefined' && CustomActionDialog != null) ?
+							CustomActionDialog.SCHEMAS[first] : null;
+						var fallback = (schema != null) ?
+							schema.label : first;
+						var resKey = (schema != null && schema.labelKey) ?
+							schema.labelKey : first;
+						result = mxResources.get(resKey, null, fallback);
+					}
+				}
+			}
+			catch (e)
+			{
+				// ignore
+			}
+		}
+
+		// Action keys are untrusted and may resolve to inherited
+		// properties of the resources object such as constructor
+		return (typeof result == 'string') ? result : generic;
+	};
+
+	/**
+	 * Returns the custom link title for custom links so that link
+	 * tooltips in the viewer do not show the raw JSON of an action.
+	 */
+	var graphGetLinkTitle = Graph.prototype.getLinkTitle;
+
+	Graph.prototype.getLinkTitle = function(href)
+	{
+		// Also called with an EditorUi as this in EditorUi.getLinkTitle
+		if (Graph.prototype.isCustomLink(href) && !Graph.isPageLink(href))
+		{
+			return this.getCustomLinkTitle(href);
+		}
+
+		return graphGetLinkTitle.apply(this, arguments);
 	};
 
 	/**
@@ -8919,40 +13708,95 @@
 	};
 
 	/**
-	 * Sets a CSS `transition: transform …` on the SVG group used in
-	 * chromeless mode. The next change to the group's `transform`
-	 * attribute (driven by updateCssTransform) will animate. The
-	 * transition is auto-cleared on `transitionend` and via a
-	 * setTimeout fail-safe (in case the new transform equals the old
-	 * and `transitionend` never fires).
+	 * Animates the view from the given previous scale and translate to the
+	 * current ones in the given duration (default 600 ms). The panes are
+	 * painted for the current view state, and a CSS transform that maps them
+	 * to the previous view state transitions to the identity, so the
+	 * background, the cells and the overlays move together. The transform is
+	 * on the SVG element if it is in a positioned container, so that the
+	 * browser does not repaint the cells in every frame, and an invisible
+	 * element keeps the scroll size of the container. Otherwise it is on the
+	 * canvas. Any other change of the view state stops the transition, so
+	 * user-driven zoom and pan snap instantly.
 	 */
-	Graph.applyTransformTransition = function(graph, duration)
+	Graph.prototype.transitionViewState = function(scale, translate, duration)
 	{
-		duration = duration || 600;
-		var pane = graph.view.getDrawPane();
-		var node = (pane != null) ? pane.parentNode : null;
-		if (node == null) return;
+		duration = (duration != null) ? duration : 600;
+		var view = this.view;
+		var node = view.getCanvas();
+		var svg = (node != null) ? node.ownerSVGElement : null;
+		var sizer = null;
 
-		var prev = node.style.transition;
-		node.style.transition = 'transform ' + duration +
-			'ms cubic-bezier(0.16, 1, 0.3, 1)';
-
-		// Mark that the *next* transform change (the one this smooth step
-		// is about to make via updateCssTransform) is the intended one to
-		// animate. updateCssTransform consumes this flag; any other
-		// transform update (toolbar zoom/fit, wheel zoom, …) finds it unset
-		// and strips the transition so the viewport snaps instantly — the
-		// easing must not bleed onto user-driven viewport changes.
-		graph.armTransformTransition = true;
-
-		var clear = function()
+		if (this.stopViewStateTransition != null)
 		{
-			node.style.transition = prev || '';
-			graph.armTransformTransition = false;
-			node.removeEventListener('transitionend', clear);
-		};
-		node.addEventListener('transitionend', clear);
-		window.setTimeout(clear, duration + 100);
+			this.stopViewStateTransition();
+		}
+
+		// Maps (m + t) * s for the current view state to the previous one
+		var k = scale / view.scale;
+		var dx = scale * (translate.x - view.translate.x);
+		var dy = scale * (translate.y - view.translate.y);
+
+		if (node != null && (k != 1 || dx != 0 || dy != 0))
+		{
+			var thread = null;
+
+			if (svg != null && svg.parentNode == this.container &&
+				mxUtils.getCurrentStyle(this.container).position != 'static')
+			{
+				sizer = document.createElement('div');
+				sizer.style.cssText = 'position:absolute;left:0;top:0;' +
+					'visibility:hidden;pointer-events:none;' +
+					'width:' + this.container.scrollWidth + 'px;' +
+					'height:' + this.container.scrollHeight + 'px;';
+				this.container.appendChild(sizer);
+				node = svg;
+			}
+
+			var stop = mxUtils.bind(this, function()
+			{
+				node.style.transition = '';
+				node.style.transform = '';
+				node.style.transformOrigin = '';
+				node.style.willChange = '';
+
+				if (sizer != null && sizer.parentNode != null)
+				{
+					sizer.parentNode.removeChild(sizer);
+				}
+
+				node.removeEventListener('transitionend', transitionEnd);
+				view.removeListener(stop);
+				window.clearTimeout(thread);
+				this.stopViewStateTransition = null;
+			});
+
+			// Ignores transitions of descendants, eg. fading highlights
+			var transitionEnd = function(evt)
+			{
+				if (evt.target == node)
+				{
+					stop();
+				}
+			};
+
+			node.style.transition = 'none';
+			node.style.willChange = 'transform';
+			node.style.transformOrigin = '0 0';
+			node.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + k + ')';
+
+			// Forces the start state to be applied before the transition
+			node.getBoundingClientRect();
+			node.style.transition = 'transform ' + duration + 'ms cubic-bezier(0.16, 1, 0.3, 1)';
+			node.style.transform = 'translate(0px,0px) scale(1)';
+
+			node.addEventListener('transitionend', transitionEnd);
+			view.addListener(mxEvent.SCALE, stop);
+			view.addListener(mxEvent.TRANSLATE, stop);
+			view.addListener(mxEvent.SCALE_AND_TRANSLATE, stop);
+			thread = window.setTimeout(stop, duration + 100);
+			this.stopViewStateTransition = stop;
+		}
 	};
 
 	/**
@@ -8964,20 +13808,18 @@
 	 *
 	 * Why scale-only:
 	 *   • `view.translate` defines what graph point lives at the SVG
-	 *     element's (0, 0). Changing it shifts the "scroll origin",
-	 *     so the diagram's top-left would no longer correspond to
-	 *     scrollLeft=0. Users expect the scrollbars' top-left to
-	 *     always show the top-left of the diagram, regardless of
-	 *     where the viewbox is centered.
-	 *   • Scale changes via CSS transform are visually instant and
-	 *     don't require re-rendering cells.
+	 *     element's (0, 0) (see `getChromelessTranslate`). Changing it
+	 *     shifts the "scroll origin", so the scrollbars would no longer
+	 *     show the same part of the diagram and its padding,
+	 *     regardless of where the viewbox is centered.
+	 *   • Scale changes with model coordinates are visually instant
+	 *     and don't require re-rendering cells.
 	 *
 	 * `view.setScale` routes through `viewStateChanged → validate +
 	 * sizeDidChange`. The latter resizes the SVG root's
-	 * `minWidth/minHeight` based on `getGraphBounds()` (which, in
-	 * useCssTransforms mode, returns `(graphBounds + currentTranslate)
-	 * * currentScale`). So the container's scrollable area grows /
-	 * shrinks with the scale, and the existing `currentTranslate`
+	 * `minWidth/minHeight` based on `getGraphBounds()`, which is
+	 * `(bounds in model units + translate) * scale`. So the container's
+	 * scrollable area grows / shrinks with the scale, and the translate
 	 * keeps the diagram's top-left anchored to the same SVG point.
 	 */
 	Graph.prototype.fitBoundsCssTransform = function(bounds, border)
@@ -8989,7 +13831,7 @@
 		// scroll into, so they'd just leave the viewbox off-centre at
 		// the edges. Intersecting with the diagram gives a viewbox we
 		// can actually position.
-		var gb = this.view.graphBounds;
+		var gb = this.view.getModelGraphBounds();
 		var areaLeft = gb.x;
 		var areaTop = gb.y;
 		var areaRight = gb.x + gb.width;
@@ -9004,58 +13846,54 @@
 
 		var cw = this.container.clientWidth - b;
 		var ch = this.container.clientHeight - b;
-		var scale = Math.floor(20 * Math.min(
-			cw / vbWidth, ch / vbHeight)) / 20;
+		var scale = this.getFitScale(Math.min(cw / vbWidth, ch / vbHeight));
 
-		// Editor-style layout for the lightbox: translate so the
-		// diagram's top-left maps to SVG (0, 0). After `sizeDidChange`
-		// runs from `viewStateChanged`, the SVG element's `minWidth/
-		// minHeight` becomes `(gb.width * scale + 2 * getBorder())` —
-		// exactly the diagram at the current scale plus the graph's
-		// border. From the user's perspective:
-		//   • `scrollLeft = 0` → top-left of the diagram (not the
-		//     centred-with-padding layout `chromelessResize` sets up).
-		//   • Scrollable extent = diagram size at current scale.
-		//   • Panning happens entirely via `container.scrollLeft/Top`.
-		//
-		// The translate becomes a stable, scale-independent value
-		// across viewbox actions (always `-gb.x`, `-gb.y`), so repeated
+		// Editor-style layout for the lightbox: the translate of
+		// `getChromelessTranslate` maps the diagram's top-left to SVG
+		// (0, 0), or to the padding around the diagram in views that
+		// pad it like the editor (EditorUi). It is a stable,
+		// scale-independent value across viewbox actions, so repeated
 		// viewbox clicks at different zoom levels don't shift the
-		// scroll-origin's meaning.
-		this.view.scaleAndTranslate(scale, -gb.x, -gb.y);
+		// scroll-origin's meaning. Panning happens entirely via
+		// `container.scrollLeft/Top`.
+		var tr = this.getChromelessTranslate(scale);
+		this.view.scaleAndTranslate(scale, tr.x, tr.y);
+		this.fitScale = this.view.scale;
 
 		// With the new translate, graph (gx, gy) renders at SVG position
-		// `(gx - gb.x) * scale`. Centre the clamped viewbox in the
+		// `ox + (gx - gb.x) * scale`. Centre the clamped viewbox in the
 		// viewport using the same math as `mxGraph.fitWindow`'s
 		// hasScrollbars branch.
+		var ox = (gb.x + tr.x) * scale;
+		var oy = (gb.y + tr.y) * scale;
 		var idealLeft = (vbLeft - gb.x) * scale -
 			Math.max((cw - vbWidth * scale) / 2 + b / 2, 0);
 		var idealTop = (vbTop - gb.y) * scale -
 			Math.max((ch - vbHeight * scale) / 2 + b / 2, 0);
 
-		// Scrollable extent: SVG element's minWidth is
-		// `gb.width * scale + 2 * graphBorder`. Clamp to [0, max] so
-		// the visible viewport stays within the diagram + border area.
+		// Clamps to the diagram + border area, which is
+		// `gb.width * scale + 2 * graphBorder` wide, so the visible
+		// viewport stays within it (the padding is only for panning).
 		var graphBorder = this.getBorder();
 		var svgWidth = gb.width * scale + 2 * graphBorder;
 		var svgHeight = gb.height * scale + 2 * graphBorder;
 		var maxLeft = svgWidth - this.container.clientWidth;
 		var maxTop = svgHeight - this.container.clientHeight;
 
-		this.container.scrollLeft = (maxLeft < 0) ? 0 :
-			Math.max(0, Math.min(idealLeft, maxLeft));
-		this.container.scrollTop = (maxTop < 0) ? 0 :
-			Math.max(0, Math.min(idealTop, maxTop));
+		this.container.scrollLeft = ox + ((maxLeft < 0) ? 0 :
+			Math.max(0, Math.min(idealLeft, maxLeft)));
+		this.container.scrollTop = oy + ((maxTop < 0) ? 0 :
+			Math.max(0, Math.min(idealTop, maxTop)));
 	};
 
 	/**
 	 * Smooth variant of `fitWindow`.
 	 *
-	 *   • Chromeless — `fitBoundsCssTransform` changes scale via CSS
-	 *     transform and snaps scrollLeft/scrollTop to centre the
-	 *     bounds. We arm a CSS `transition: transform` so the scale
-	 *     animation is visually smooth, and tween scrollLeft/scrollTop
-	 *     in parallel with `smoothScrollContainer`.
+	 *   • Chromeless — `fitBoundsCssTransform` changes the scale and
+	 *     snaps scrollLeft/scrollTop to centre the bounds.
+	 *     `transitionViewState` animates the canvas from the previous
+	 *     scale, and `smoothScrollContainer` tweens scrollLeft/scrollTop
+	 *     in parallel.
 	 *
 	 *   • Editor — mxGraphView re-renders at each scale change, so we
 	 *     can't tween scale visually. Snap the zoom via fitWindow, then
@@ -9091,10 +13929,12 @@
 		var startLeft = container.scrollLeft;
 		var startTop = container.scrollTop;
 
-		if (this.useCssTransforms)
+		if (this.chromeless)
 		{
-			Graph.applyTransformTransition(this, duration);
+			var scale = this.view.scale;
+			var translate = this.view.translate.clone();
 			this.fitBoundsCssTransform(bounds, border);
+			this.transitionViewState(scale, translate, duration);
 		}
 		else
 		{
@@ -9102,13 +13942,12 @@
 		}
 
 		// Capture target scroll set by fitBoundsCssTransform / fitWindow,
-		// then animate from start → target in parallel with the CSS
-		// transform transition (chromeless) or with the snapped zoom
-		// (editor).
+		// then animate from start → target in parallel with the canvas
+		// transition (chromeless) or with the snapped zoom (editor).
 		Graph.smoothScrollContainer(container, startLeft, startTop,
 			container.scrollLeft, container.scrollTop, duration);
 
-		// The scroll tween and the CSS transform transition both run for
+		// The scroll tween and the canvas transition both run for
 		// `duration` ms, so the transition is complete after `duration`.
 		if (done != null)
 		{
@@ -9121,11 +13960,11 @@
 	 * chromeless mode. Equivalent to `scrollCellToVisible(cell, true)`
 	 * for the lightbox case.
 	 *
-	 * Normalizes `view.translate` to `(-gb.x, -gb.y)` so the
-	 * scrollable area equals the diagram at the current scale and
-	 * `scrollLeft = 0` maps to the diagram's top-left — same editor-
-	 * style layout that `fitBoundsCssTransform` produces. Without this,
-	 * if a viewbox action ran before, the translate was already
+	 * Normalizes `view.translate` to `getChromelessTranslate` so the
+	 * diagram is at the same place in the scrollable area as after
+	 * `fitBoundsCssTransform` (its top-left at `scrollLeft = 0`, or
+	 * after the padding in views that pad it like the editor). Without
+	 * this, if a viewbox action ran before, the translate was already
 	 * normalized; if the user clicked scroll right after lightbox
 	 * load, the translate was still the `chromelessResize` centred
 	 * value and the math would put the scroll target in the wrong
@@ -9138,21 +13977,25 @@
 
 		if (state == null) return;
 
-		var gb = this.view.graphBounds;
+		var gb = this.view.getModelGraphBounds();
 		var s = this.view.scale;
 
 		// Normalize translate (no scale change). `scaleAndTranslate`
 		// routes through `viewStateChanged → validate + sizeDidChange`
-		// so the SVG element resizes to `gb.width * s + 2 * border`.
-		if (this.view.translate.x !== -gb.x ||
-			this.view.translate.y !== -gb.y)
+		// so the SVG element resizes to `gb.width * s + 2 * border`
+		// plus the padding.
+		var tr = this.getChromelessTranslate(s);
+
+		if (this.view.translate.x !== tr.x ||
+			this.view.translate.y !== tr.y)
 		{
-			this.view.scaleAndTranslate(s, -gb.x, -gb.y);
+			this.view.scaleAndTranslate(s, tr.x, tr.y);
 		}
 
-		// state.x/y/w/h are in graph coords (validate runs at scale=1,
-		// translate=0 in useCssTransforms mode). With translate now
-		// `-gb`, screen position of graph (gx, gy) = `(gx - gb.x) * s`.
+		// With translate now `tr`, the screen position of the cell state,
+		// `(gx + translate) * s`, is `ox + (gx - gb.x) * s` for graph (gx, gy).
+		var ox = (gb.x + tr.x) * s;
+		var oy = (gb.y + tr.y) * s;
 		var cw = this.container.clientWidth;
 		var ch = this.container.clientHeight;
 
@@ -9167,10 +14010,10 @@
 			// Bring the cell into view with `border` px of breathing room
 			// on every side, scrolling the minimum needed instead of
 			// centring. `border` is in screen px (like the viewbox border).
-			var cellLeft = (state.x - gb.x) * s;
-			var cellTop = (state.y - gb.y) * s;
-			var cellRight = (state.x + state.width - gb.x) * s;
-			var cellBottom = (state.y + state.height - gb.y) * s;
+			var cellLeft = state.x;
+			var cellTop = state.y;
+			var cellRight = state.x + state.width;
+			var cellBottom = state.y + state.height;
 
 			left = this.container.scrollLeft;
 			top = this.container.scrollTop;
@@ -9196,14 +14039,14 @@
 		else
 		{
 			// Centre the cell (default behaviour).
-			left = (state.x + state.width / 2 - gb.x) * s - cw / 2;
-			top = (state.y + state.height / 2 - gb.y) * s - ch / 2;
+			left = state.getCenterX() - cw / 2;
+			top = state.getCenterY() - ch / 2;
 		}
 
-		this.container.scrollLeft = (maxLeft < 0) ? 0 :
-			Math.max(0, Math.min(left, maxLeft));
-		this.container.scrollTop = (maxTop < 0) ? 0 :
-			Math.max(0, Math.min(top, maxTop));
+		this.container.scrollLeft = ox + ((maxLeft < 0) ? 0 :
+			Math.max(0, Math.min(left - ox, maxLeft)));
+		this.container.scrollTop = oy + ((maxTop < 0) ? 0 :
+			Math.max(0, Math.min(top - oy, maxTop)));
 	};
 
 	/**
@@ -9263,7 +14106,7 @@
 		var startLeft = container.scrollLeft;
 		var startTop = container.scrollTop;
 
-		if (this.useCssTransforms)
+		if (this.chromeless)
 		{
 			this.scrollCellToVisibleCssTransform(cell, border);
 		}
@@ -9279,6 +14122,222 @@
 		{
 			window.setTimeout(done, duration);
 		}
+	};
+
+	/**
+	 * Moves the given cell to the center of the view, eg. after it was
+	 * explored in a read-only view (see animateViewToCell).
+	 */
+	Graph.prototype.focusCell = function(cell)
+	{
+		this.animateViewToCell(cell);
+	};
+
+	/**
+	 * Returns the scale for showing the given cell state in the center of the
+	 * container: zooms out by at most 30 % if the cell does not fit into 60 %
+	 * of the container, and zooms in by at most 30 % if it is smaller than 40
+	 * pixels. Returns the current scale otherwise.
+	 */
+	Graph.prototype.getFocusScale = function(state)
+	{
+		var s = this.view.scale;
+		var w = Math.max(1, state.width / s);
+		var h = Math.max(1, state.height / s);
+		var fit = Math.min(this.container.clientWidth * 0.6 / w,
+			this.container.clientHeight * 0.6 / h);
+		var result = s;
+
+		if (s > fit)
+		{
+			result = Math.max(fit, s / 1.3);
+		}
+		else if (Math.max(w, h) * s < 40)
+		{
+			result = Math.min(fit, s * 1.3);
+		}
+
+		return result;
+	};
+
+	/**
+	 * Scrolls the given cell to the center of the container with a transition
+	 * of the view state (see transitionViewState) and the scale of
+	 * getFocusScale. The translate is kept, so the browser limits the scroll
+	 * position to the scrollable area. The optional clamp function returns
+	 * the scroll position to use for the given one.
+	 */
+	Graph.prototype.animateViewToCell = function(cell, duration, clamp)
+	{
+		var view = this.view;
+		var state = view.getState(cell);
+
+		if (state != null)
+		{
+			this.animateView(new mxPoint(state.getCenterX() / view.scale - view.translate.x,
+				state.getCenterY() / view.scale - view.translate.y),
+				this.getFocusScale(state), duration, clamp);
+		}
+	};
+
+	/**
+	 * Scrolls the given point in model units to the center of the container
+	 * with the given scale and a transition of the view state (see
+	 * transitionViewState). The optional clamp function returns the scroll
+	 * position to use for the given one.
+	 */
+	Graph.prototype.animateView = function(center, scale, duration, clamp)
+	{
+		var view = this.view;
+		var container = this.container;
+		var s0 = view.scale;
+		var tr0 = view.translate.clone();
+		var left = container.scrollLeft;
+		var top = container.scrollTop;
+
+		if (scale != s0)
+		{
+			view.setScale(scale);
+		}
+
+		var tr = view.translate;
+		var pt = new mxPoint((center.x + tr.x) * scale - container.clientWidth / 2,
+			(center.y + tr.y) * scale - container.clientHeight / 2);
+
+		if (clamp != null)
+		{
+			pt = clamp(pt.x, pt.y);
+		}
+
+		container.scrollLeft = pt.x;
+		container.scrollTop = pt.y;
+
+		// The change of the scroll position is part of the previous translate
+		this.transitionViewState(s0, new mxPoint(
+			tr0.x + (container.scrollLeft - left) / s0,
+			tr0.y + (container.scrollTop - top) / s0), duration);
+	};
+
+	/**
+	 * Duration in ms of the zoom transitions of the buttons of presentation
+	 * mode, the new Lightbox and the new Viewer (see animateViewChange).
+	 */
+	Graph.zoomTransitionDuration = 300;
+
+	/**
+	 * Returns the scale and translate of the view that is shown: those of the
+	 * view, or during a transition of the view state (see
+	 * transitionViewState) those of its current frame, which the CSS
+	 * transform of the canvas or its SVG element maps to the view.
+	 */
+	Graph.prototype.getShownViewState = function()
+	{
+		var view = this.view;
+		var result = {scale: view.scale, translate: view.translate.clone()};
+		var node = view.getCanvas();
+
+		if (this.stopViewStateTransition != null && node != null)
+		{
+			var svg = node.ownerSVGElement;
+
+			if (svg != null && svg.style.transform != '')
+			{
+				node = svg;
+			}
+
+			// The computed transform is the one of the current frame
+			var m = /^matrix\(([^)]*)\)$/.exec(mxUtils.getCurrentStyle(node).transform);
+			var v = (m != null) ? m[1].split(',') : [];
+
+			if (v.length == 6)
+			{
+				var k = parseFloat(v[0]);
+				var s = k * view.scale;
+				var dx = parseFloat(v[4]);
+				var dy = parseFloat(v[5]);
+
+				if (s > 0 && isFinite(s) && isFinite(dx) && isFinite(dy))
+				{
+					result = {scale: s, translate: new mxPoint(
+						view.translate.x + dx / s, view.translate.y + dy / s)};
+				}
+			}
+		}
+
+		return result;
+	};
+
+	/**
+	 * Applies the given change of the view at once and transitions from the
+	 * previous view with an ease-out (see transitionViewState), as the zoom
+	 * buttons of presentation mode: the change of the scroll position of the
+	 * container is part of the previous translate. During a transition the
+	 * previous view is its current frame (see getShownViewState), so a
+	 * change that reverses it does not jump to its end first. The duration
+	 * is zoomTransitionDuration by default; with prefers-reduced-motion, or a
+	 * duration of 0, the change has no transition.
+	 */
+	Graph.prototype.animateViewChange = function(change, duration)
+	{
+		var container = this.container;
+		var shown = this.getShownViewState();
+		var s0 = shown.scale;
+		var tr0 = shown.translate;
+		var left = container.scrollLeft;
+		var top = container.scrollTop;
+		change();
+
+		duration = (duration != null) ? duration : Graph.zoomTransitionDuration;
+
+		if (duration > 0 && !(window.matchMedia != null &&
+			window.matchMedia('(prefers-reduced-motion: reduce)').matches))
+		{
+			this.transitionViewState(s0, new mxPoint(
+				tr0.x + (container.scrollLeft - left) / s0,
+				tr0.y + (container.scrollTop - top) / s0), duration);
+		}
+	};
+
+	/**
+	 * Returns true if the view is at actual size (100 %). A Fit button that
+	 * toggles between actual size and fit, as the one of presentation mode,
+	 * fits the diagram next if this returns true and zooms to 100 %
+	 * otherwise, and its icon and tooltip say which (see toggleActualSize).
+	 */
+	Graph.prototype.isActualSize = function()
+	{
+		return Math.abs(this.view.scale - 1) < 1e-4;
+	};
+
+	/**
+	 * Toggles the view between actual size and the given fit with the
+	 * transition of animateViewChange: fit is called at actual size (see
+	 * isActualSize), actualSize otherwise (default zoomTo(1)), then the
+	 * optional done function inside the same change, eg. to update the
+	 * scrollbars.
+	 */
+	Graph.prototype.toggleActualSize = function(fit, actualSize, done, duration)
+	{
+		this.animateViewChange(mxUtils.bind(this, function()
+		{
+			if (this.isActualSize())
+			{
+				fit();
+			}
+			else if (actualSize != null)
+			{
+				actualSize();
+			}
+			else
+			{
+				this.zoomTo(1);
+			}
+
+			if (done != null)
+			{
+				done();
+			}
+		}), duration);
 	};
 
 	/**
@@ -9299,6 +14358,73 @@
 			var visible = (cur === '' || cur === null ||
 				parseFloat(cur) > 0);
 			nodes[i].style.opacity = visible ? 0 : 1;
+		}
+	};
+
+	/**
+	 * Transient counterpart of mxGraph's rule that an edge is not rendered
+	 * while one of its terminals is hidden. Called after a transient
+	 * `toggle` / `show` / `hide` changed the DOM opacity of the given cells:
+	 * every edge connected to them or to their descendants is hidden while
+	 * a terminal is transiently hidden, and an edge hidden this way gets its
+	 * previous opacity back once both terminals are visible again. Without
+	 * this, hiding cells transiently (animation steps, dialog preview) left
+	 * their connectors floating, while the model path and the Tags action
+	 * (`isCellVisible`) hide them.
+	 */
+	Graph.prototype.updateTransientTerminalEdges = function(cells)
+	{
+		var isHidden = mxUtils.bind(this, function(terminal)
+		{
+			var nodes = this.getNodesForCells([terminal]);
+
+			return nodes.length > 0 && nodes[0].style.opacity !== '' &&
+				!(parseFloat(nodes[0].style.opacity) > 0);
+		});
+
+		var listed = new Set(cells);
+		var edges = this.addAllEdges(cells);
+
+		for (var i = 0; i < edges.length; i++)
+		{
+			var state = this.view.getState(edges[i]);
+
+			if (state == null || !this.model.isEdge(state.cell))
+			{
+				continue;
+			}
+
+			var source = state.getVisibleTerminalState(true);
+			var target = state.getVisibleTerminalState(false);
+			var hidden = (source != null && isHidden(source.cell)) ||
+				(target != null && isHidden(target.cell));
+			var nodes = this.getNodesForCells([state.cell]);
+
+			for (var j = 0; j < nodes.length; j++)
+			{
+				var node = nodes[j];
+
+				if (hidden)
+				{
+					if (node.terminalHiddenOpacity == null)
+					{
+						node.terminalHiddenOpacity = node.style.opacity;
+					}
+
+					node.style.opacity = 0;
+				}
+				else if (node.terminalHiddenOpacity != null)
+				{
+					// An edge that is itself a target keeps the opacity the
+					// action gave it.
+					if (!listed.has(state.cell))
+					{
+						node.style.opacity = node.terminalHiddenOpacity;
+					}
+
+					delete node.terminalHiddenOpacity;
+				}
+			}
 		}
 	};
 
@@ -9326,65 +14452,143 @@
 					state.style[key] = value;
 				}
 
-				// `apply` reads styled props into the shape's cached
-				// fields; `redraw` repaints. Same pair the regular
-				// `setCellStyles` path uses inside its endUpdate hook.
-				if (state.shape != null)
-				{
-					state.shape.apply(state);
-					state.shape.redraw();
-				}
+				this.redrawTransientStyle(state);
+			}
+		}
+	};
 
-				if (state.text != null)
+	/**
+	 * Repaints a state after its state.style was mutated transiently — the
+	 * same resetStyles + configure + redraw sequence mxCellRenderer runs for
+	 * a model style change, so a removed key falls back to its default (a
+	 * bare shape.apply keeps the previously painted field value, e.g. a
+	 * toggled-off strokeWidth stayed at 10). The label is repainted with
+	 * mxCellRenderer.redrawLabel, which derives the value again with
+	 * getLabelValue and creates a new text shape if the dialect changed:
+	 * html and whiteSpace decide if the label is HTML, and the escaping and
+	 * sanitizing in getLabelValue depend on it. Repainting the old text
+	 * kept the value of the old style, ie. a step that wrapped a plain
+	 * text label rendered its unescaped label as HTML.
+	 */
+	Graph.prototype.redrawTransientStyle = function(state)
+	{
+		if (state.shape != null)
+		{
+			state.shape.resetStyles();
+			this.cellRenderer.configureShape(state);
+			state.shape.redraw();
+		}
+
+		var text = state.text;
+		var prev = (text != null) ? text.node : null;
+		this.cellRenderer.redrawLabel(state, true);
+
+		// A new text shape is appended to the pane, so it is moved back
+		// behind the shape and keeps the transient opacity of the old one
+		if (state.text != null && state.text != text && state.text.node != null)
+		{
+			var node = state.text.node;
+
+			if (state.shape != null && state.shape.node != null &&
+				state.shape.node.parentNode == node.parentNode)
+			{
+				node.parentNode.insertBefore(node, state.shape.node.nextSibling);
+			}
+
+			if (prev != null)
+			{
+				node.style.opacity = prev.style.opacity;
+
+				if (prev.terminalHiddenOpacity != null)
 				{
-					state.text.apply(state);
-					state.text.redraw();
+					node.terminalHiddenOpacity = prev.terminalHiddenOpacity;
 				}
 			}
 		}
 	};
 
 	/**
-	 * Transient style toggle — flips a key between `defaultValue` and its
-	 * opposite (typically '0' ↔ '1') on each cell's state.style without
-	 * model mutation. Same revert-on-refresh semantics as
-	 * setCellStylesTransient.
+	 * Returns the next style value for a toggleStyle step. With an explicit
+	 * `value` the key flips between `value` and `defaultValue` (null removes
+	 * the key so the stylesheet default applies — "strokeWidth 10" toggles
+	 * 10 ↔ default, "fontStyle 2" italic ↔ plain). Without `value` it is the
+	 * legacy boolean toggle: anything but a missing, empty, zero or 'false'
+	 * value counts as on and flips to '0', otherwise '1'. (The old
+	 * `truthy ? 0 : 1` test treated the string '0' as on, so a toggle on a
+	 * missing key wrote 0 and never turned anything on.)
 	 */
-	Graph.prototype.toggleCellStylesTransient = function(key, defaultValue, cells)
+	Graph.nextToggleStyleValue = function(current, value, defaultValue)
 	{
-		if (defaultValue == null) defaultValue = '0';
+		if (value != null && value !== '')
+		{
+			return (current != null && String(current) == String(value)) ?
+				defaultValue : value;
+		}
 
+		return (current != null && current !== '' && current != 0 &&
+			current !== 'false') ? '0' : '1';
+	};
+
+	/**
+	 * Model-mutating toggle for the toggleStyle action — see
+	 * Graph.nextToggleStyleValue for the value semantics. Like
+	 * mxGraph.toggleCellStyles, the first cell decides the target state for
+	 * all cells so a toggle link moves every cell in lockstep; `defaultValue`
+	 * is what a missing key counts as. If inView is true then the style is
+	 * changed only in this view (see Graph.setCellStylesInView).
+	 */
+	Graph.prototype.toggleCellStyleValues = function(key, value, defaultValue, cells, inView)
+	{
+		if (cells != null && cells.length > 0)
+		{
+			var current = mxUtils.getValue(this.getCurrentCellStyle(cells[0]),
+				key, defaultValue);
+			var next = Graph.nextToggleStyleValue(current, value, defaultValue);
+
+			if (inView)
+			{
+				this.setCellStylesInView(key, next, cells);
+			}
+			else
+			{
+				this.setCellStyles(key, next, cells);
+			}
+		}
+	};
+
+	/**
+	 * Transient style toggle — flips a key between `value` and
+	 * `defaultValue` (or '0' ↔ '1' without a value, see
+	 * Graph.nextToggleStyleValue) on each cell's state.style without model
+	 * mutation. Same revert-on-refresh semantics as setCellStylesTransient.
+	 */
+	Graph.prototype.toggleCellStylesTransient = function(key, defaultValue, cells, value)
+	{
 		for (var i = 0; i < cells.length; i++)
 		{
 			var state = this.view.getState(cells[i]);
 
 			if (state != null && state.style != null)
 			{
-				// Match the model-mutating mxGraph.toggleCellStyles
-				// semantics: truthy current → 0, falsy → 1 (so the key
-				// flips between '0' and '1' across repeated calls).
 				// Unlike the model path — which reads the first cell's
 				// style and applies the same value to all cells — this
 				// path toggles each cell independently, which matches
 				// what users intuitively expect from a multi-select
 				// toggle. The model path keeps its legacy semantics
 				// when invoked via `transient: false`.
-				var next = (mxUtils.getValue(state.style, key,
-					defaultValue)) ? '0' : '1';
+				var next = Graph.nextToggleStyleValue(mxUtils.getValue(
+					state.style, key, defaultValue), value, defaultValue);
 
-				state.style[key] = next;
-
-				if (state.shape != null)
+				if (next == null || next === '')
 				{
-					state.shape.apply(state);
-					state.shape.redraw();
+					delete state.style[key];
+				}
+				else
+				{
+					state.style[key] = next;
 				}
 
-				if (state.text != null)
-				{
-					state.text.apply(state);
-					state.text.redraw();
-				}
+				this.redrawTransientStyle(state);
 			}
 		}
 	};
@@ -9394,6 +14598,12 @@
 	 * When adding new actions that reference cell IDs support for updating
 	 * those cell IDs must be handled in Graph.updateCustomLinkActions
 	 */
+	/**
+	 * Hook for selecting the next or previous page with wrap around in the
+	 * page custom action. This implementation does nothing.
+	 */
+	Graph.prototype.selectNextPage = function(forward) { };
+
 	Graph.prototype.executeCustomActions = function(actions, done, cell)
 	{
 		if (!this.executingCustomActions)
@@ -9421,6 +14631,36 @@
 				}
 			});
 
+			// Model path of the show, hide and toggle steps (toggle if visible
+			// is null). In a diagram that cannot be edited (a locked file or a
+			// read-only window, see isCellViewLocal) the cells are shown and
+			// hidden only in this view, as the layers in the Layers window: a
+			// model change would mark the file as modified, save and sync it.
+			// The style and toggleStyle steps below do the same. The changes
+			// of earlier steps are ended first, so that the view applies the
+			// steps in order.
+			var setVisible = mxUtils.bind(this, function(cells, visible)
+			{
+				if (this.isCellViewLocal())
+				{
+					endUpdate();
+					this.setCellsVisibleInView(cells, visible);
+				}
+				else
+				{
+					beginUpdate();
+
+					if (visible == null)
+					{
+						this.toggleCells(cells);
+					}
+					else
+					{
+						this.setCellsVisible(cells, visible);
+					}
+				}
+			});
+
 			// Custom-link actions (a user clicking a cell link — `cell` is the
 			// clicked cell) default to the legacy model-mutating visibility
 			// behavior so they can reveal model-hidden cells/layers/groups, the
@@ -9437,6 +14677,25 @@
 				return (params.transient != null) ? params.transient : defaultTransient;
 			};
 
+			// Actions that resolve cells through their view states (DOM
+			// nodes, bounds) rather than the model.
+			var viewKeys = ['opacity', 'fadeIn', 'fadeOut', 'fadeTo', 'flow',
+				'wipeIn', 'wipeOut', 'popIn', 'popOut', 'select', 'highlight',
+				'scroll', 'viewbox'];
+
+			var needsView = function(action)
+			{
+				for (var i = 0; i < viewKeys.length; i++)
+				{
+					if (action[viewKeys[i]] != null)
+					{
+						return true;
+					}
+				}
+
+				return false;
+			};
+
 			var waitAndExecute = mxUtils.bind(this, function()
 			{
 				if (waitCounter > 0)
@@ -9450,7 +14709,7 @@
 				}
 			});
 
-			var executeNextAction = mxUtils.bind(this, function()
+			var dispatchNextAction = mxUtils.bind(this, function()
 			{
 				// Bail out if the graph was torn down (e.g. presentation /
 				// lightbox view closed) mid-animation — a deferred step must
@@ -9486,6 +14745,18 @@
 					var action = actions[index++];
 					var animations = [];
 
+					// The model path of an earlier step (e.g. a custom-link
+					// `show` of a hidden cell) is still inside the open
+					// transaction, so the view has not validated yet and a
+					// cell it revealed has no state. Effects that paint on
+					// cell states would silently skip that cell, while the
+					// transient preview (no transaction) paints it. Ends the
+					// transaction first so the step sees the current model.
+					if (updatingModel && needsView(action))
+					{
+						endUpdate();
+					}
+
 					// Executes open actions before starting transaction
 					if (action.open != null)
 					{
@@ -9493,8 +14764,27 @@
 
 						if (this.isCustomLink(action.open))
 						{
+							// A failed link (customLinkClicked shows the error
+							// dialog and returns false, e.g. pageNotFound)
+							// aborts the chain. The abort must reset the
+							// execution flags like the teardown guard above —
+							// leaving executingCustomActions latched sends
+							// every later call into the already-executing
+							// branch, silently disabling all custom links
+							// until the page is reloaded
+							// [jgraph/drawio-desktop#2161]. done() still fires
+							// so a waiting animation player unwinds instead of
+							// hanging on a step that never completes.
 							if (!this.customLinkClicked(action.open, cell))
 							{
+								this.executingCustomActions = false;
+								this.stoppingCustomActions = false;
+
+								if (done != null)
+								{
+									done();
+								}
+
 								return;
 							}
 						}
@@ -9502,6 +14792,13 @@
 						{
 							this.openLink(action.open);
 						}
+					}
+
+					// Selects the next or previous page with wrap around
+					if (action.page == 'next' || action.page == 'previous')
+					{
+						endUpdate();
+						this.selectNextPage(action.page == 'next');
 					}
 
 					if (action.wait != null && !stop)
@@ -9615,17 +14912,17 @@
 					{
 						if (!isTransient(action.toggle))
 						{
-							beginUpdate();
 							// Model path: resolve layers to the layer cell
 							// itself so its `visible` is toggled (cascading
 							// to descendants), not each child's flag.
-							this.toggleCells(this.getCellsForAction(
-								action.toggle, true, true));
+							setVisible(this.getCellsForAction(
+								action.toggle, true, true), null);
 						}
 						else
 						{
-							this.toggleCellsTransient(
-								this.getCellsForAction(action.toggle, true));
+							var toggleCells = this.getCellsForAction(action.toggle, true);
+							this.toggleCellsTransient(toggleCells);
+							this.updateTransientTerminalEdges(toggleCells);
 						}
 					}
 
@@ -9634,13 +14931,16 @@
 						var temp = this.getCellsForAction(action.show, true);
 						Graph.setOpacityForNodes(this.getNodesForCells(temp), 1);
 
-						if (!isTransient(action.show))
+						if (isTransient(action.show))
 						{
-							beginUpdate();
+							this.updateTransientTerminalEdges(temp);
+						}
+						else
+						{
 							// Layers → the layer cell itself, so its `visible`
 							// is set (cascading to children) instead of each
 							// descendant's flag.
-							this.setCellsVisible(this.getCellsForAction(
+							setVisible(this.getCellsForAction(
 								action.show, true, true), true);
 						}
 					}
@@ -9650,10 +14950,13 @@
 						var temp = this.getCellsForAction(action.hide, true);
 						Graph.setOpacityForNodes(this.getNodesForCells(temp), 0);
 
-						if (!isTransient(action.hide))
+						if (isTransient(action.hide))
 						{
-							beginUpdate();
-							this.setCellsVisible(this.getCellsForAction(
+							this.updateTransientTerminalEdges(temp);
+						}
+						else
+						{
+							setVisible(this.getCellsForAction(
 								action.hide, true, true), false);
 						}
 					}
@@ -9661,19 +14964,35 @@
 					if (action.toggleStyle != null && action.toggleStyle.key != null)
 					{
 						var toggleStyleCells = this.getCellsForAction(action.toggleStyle, true);
-						var defValue = (action.toggleStyle.defaultValue != null) ?
-							action.toggleStyle.defaultValue : '0';
+						// `value` toggles key ↔ value/defaultValue, without it the
+						// legacy boolean toggle runs (Graph.nextToggleStyleValue).
+						var toggleValue = action.toggleStyle.value;
+						var defValue = (action.toggleStyle.defaultValue !== '') ?
+							action.toggleStyle.defaultValue : null;
 
 						if (!isTransient(action.toggleStyle))
 						{
-							beginUpdate();
-							this.toggleCellStyles(action.toggleStyle.key,
-								defValue, toggleStyleCells);
+							// Only in this view if the diagram cannot be
+							// edited (see setVisible above)
+							var toggleInView = this.isCellViewLocal();
+
+							if (toggleInView)
+							{
+								endUpdate();
+							}
+							else
+							{
+								beginUpdate();
+							}
+
+							this.toggleCellStyleValues(action.toggleStyle.key,
+								toggleValue, defValue, toggleStyleCells,
+								toggleInView);
 						}
 						else
 						{
 							this.toggleCellStylesTransient(action.toggleStyle.key,
-								defValue, toggleStyleCells);
+								defValue, toggleStyleCells, toggleValue);
 						}
 					}
 
@@ -9683,9 +15002,20 @@
 
 						if (!isTransient(action.style))
 						{
-							beginUpdate();
-							this.setCellStyles(action.style.key,
-								action.style.value, styleCells);
+							// Only in this view if the diagram cannot be
+							// edited (see setVisible above)
+							if (this.isCellViewLocal())
+							{
+								endUpdate();
+								this.setCellStylesInView(action.style.key,
+									action.style.value, styleCells);
+							}
+							else
+							{
+								beginUpdate();
+								this.setCellStyles(action.style.key,
+									action.style.value, styleCells);
+							}
 						}
 						else
 						{
@@ -9694,8 +15024,15 @@
 						}
 					}
 
-					// Executes stateless actions on cells
+					// Executes stateless actions on cells. Validates the view
+					// first for a model-path show/hide in the same step (see
+					// needsView above).
 					var cells = [];
+
+					if (updatingModel && needsView(action))
+					{
+						endUpdate();
+					}
 						
 					if (action.select != null && this.isEnabled())
 					{
@@ -9718,26 +15055,72 @@
 
 					if (action.viewbox != null)
 					{
-						if (action.viewbox.smooth === true && !stop)
+						var vb = action.viewbox;
+
+						// Dynamic cell-bound viewbox: with a cells/tags/layers
+						// selector present, the box derives from the union of
+						// the resolved cells' bounds at execution time — the
+						// link follows the cells as the diagram evolves — and
+						// any static x/y/width/height is ignored. An
+						// unresolvable selector (e.g. only hidden cells, no
+						// state) skips the action, like scroll does.
+						if (vb.cells != null || vb.tags != null || vb.layers != null)
 						{
-							// Block the action chain until the smooth
-							// transition finishes so consecutive viewbox /
-							// scroll steps don't overrun each other. During
-							// stop we fall through to the instant snap below.
-							waitCounter++;
-							this.smoothFitWindow(action.viewbox,
-								action.viewbox.border, waitAndExecute);
+							var vbBounds = this.getBoundingBox(
+								this.getCellsForAction(vb));
+
+							if (vbBounds != null)
+							{
+								// State bounds are screen coords — same
+								// normalization as fitDiagramToWindow.
+								var vbScale = this.view.scale;
+								var vbTrans = this.view.translate;
+
+								// Dynamic border is breathing room per side
+								// (screen px, like scroll's border). The fit
+								// implementations reserve the border once
+								// across the axis (clientWidth - border) and
+								// centre, which yields border/2 per side —
+								// invisible for typical values after scale
+								// quantization — so double it here.
+								var vbBorder = (vb.border != null && vb.border !== '' &&
+									!isNaN(parseFloat(vb.border))) ?
+									2 * parseFloat(vb.border) : null;
+
+								vb = {x: vbBounds.x / vbScale - vbTrans.x,
+									y: vbBounds.y / vbScale - vbTrans.y,
+									width: Math.max(1, vbBounds.width / vbScale),
+									height: Math.max(1, vbBounds.height / vbScale),
+									border: vbBorder, smooth: vb.smooth};
+							}
+							else
+							{
+								vb = null;
+							}
 						}
-						else if (this.useCssTransforms)
+
+						if (vb != null)
 						{
-							// Regular fitWindow only zooms in chromeless mode
-							// (no scrollbars to pan), so we recreate the pan
-							// ourselves via fitBoundsCssTransform.
-							this.fitBoundsCssTransform(action.viewbox, action.viewbox.border);
-						}
-						else
-						{
-							this.fitWindow(action.viewbox, action.viewbox.border);
+							if (vb.smooth === true && !stop)
+							{
+								// Block the action chain until the smooth
+								// transition finishes so consecutive viewbox /
+								// scroll steps don't overrun each other. During
+								// stop we fall through to the instant snap below.
+								waitCounter++;
+								this.smoothFitWindow(vb, vb.border, waitAndExecute);
+							}
+							else if (this.chromeless)
+							{
+								// Regular fitWindow only zooms in chromeless mode
+								// (no scrollbars to pan), so we recreate the pan
+								// ourselves via fitBoundsCssTransform.
+								this.fitBoundsCssTransform(vb, vb.border);
+							}
+							else
+							{
+								this.fitWindow(vb, vb.border);
+							}
 						}
 					}
 
@@ -9762,14 +15145,13 @@
 							waitCounter++;
 							this.smoothScrollCellToVisible(cells[0], scrollBorder, waitAndExecute);
 						}
-						else if (this.useCssTransforms)
+						else if (this.chromeless)
 						{
-							// Chromeless: use the CSS-transforms-aware
-							// helper that updates view.translate AND
-							// calls sizeDidChange (so the SVG element
-							// resizes to fit the panned region — without
-							// this the cell scrolls off-screen at
-							// high-zoom levels).
+							// Chromeless: use the helper that updates
+							// view.translate AND calls sizeDidChange (so
+							// the SVG element resizes to fit the panned
+							// region — without this the cell scrolls
+							// off-screen at high-zoom levels).
 							this.scrollCellToVisibleCssTransform(cells[0], scrollBorder);
 						}
 						else
@@ -9836,7 +15218,7 @@
 							this.setHiddenTags(hidden);
 						}
 
-						this.refresh();
+						this.refreshHiddenTags();
 					}
 
 					if (animations.length > 0)
@@ -9900,6 +15282,29 @@
 					{
 						done();
 					}
+				}
+			});
+
+			// An action that throws (e.g. a broken action body) must not
+			// leave executingCustomActions latched — that silently disables
+			// all custom links until the page is reloaded — nor leave the
+			// model transaction open. Wraps every dispatch entry (initial,
+			// recursive and the async waitAndExecute continuations) and
+			// rethrows so a synchronous caller still surfaces the error
+			// dialog (graph.customLinkClicked catches via handleError).
+			var executeNextAction = mxUtils.bind(this, function()
+			{
+				try
+				{
+					dispatchNextAction();
+				}
+				catch (e)
+				{
+					this.executingCustomActions = false;
+					this.stoppingCustomActions = false;
+					endUpdate();
+
+					throw e;
 				}
 			});
 
@@ -10055,7 +15460,7 @@
 		// Union of cells from `cells` and `tags`. De-dup by id so a
 		// cell that matches both selectors doesn't get the action
 		// applied twice.
-		var seen = {};
+		var seen = Object.create(null);
 		var union = [];
 		var merge = function(cells)
 		{
@@ -10080,13 +15485,30 @@
 		merge(layerCells ? this.getLayerCells(action.layers) :
 			this.getCellsForLayers(action.layers));
 
+		// `descendants` adds every descendant of the resolved cells, looked
+		// up at execution time like `layers`, so an effect on a group or
+		// container reaches its contents — a group's own shape is invisible,
+		// so without it the effect shows nothing — including children added
+		// after the action was written, which an explicit list cannot
+		// follow. Without the flag only the listed cells are affected, so a
+		// container's frame can still be faded on its own.
+		if (action.descendants === true)
+		{
+			var listed = union.slice();
+
+			for (var i = 0; i < listed.length; i++)
+			{
+				merge(this.model.getDescendants(listed[i]));
+			}
+		}
+
 		// Final step: subtract every cell in `excludeCells` from the
 		// union. `'*'` in the exclude list means "exclude everything",
 		// which collapses the result to []. This mirrors the wildcard
 		// semantics on `cells`.
 		if (action.excludeCells != null && action.excludeCells.length > 0)
 		{
-			var excludeIds = {};
+			var excludeIds = Object.create(null);
 			var excludeAll = false;
 
 			for (var i = 0; i < action.excludeCells.length; i++)
@@ -10200,10 +15622,46 @@
 	var graphIsCellVisible = Graph.prototype.isCellVisible;
 	Graph.prototype.isCellVisible = function(cell)
 	{
+		// The tags of the page (on the root) filter nothing, as the root
+		// would hide all cells of the page
 		return graphIsCellVisible.apply(this, arguments) &&
-			!this.isAllTagsHidden(this.getTagsForCell(cell));
+			(cell == this.model.getRoot() ||
+			!this.isAllTagsHidden(this.getTagsForCell(cell)));
 	};
-  
+
+	/**
+	 * Invalidates a cell whose tags change its visibility with its
+	 * descendants and the edges connected to these, as for a cell that is
+	 * hidden or shown in the model (see mxGraph.removeStateForCell). The
+	 * validation then removes or creates their states and updates the edges
+	 * that end at them or at a visible ancestor or collapsed cell above them
+	 * (see mxGraphView.getVisibleTerminal). A change of the value only
+	 * invalidates the cell itself.
+	 */
+	var graphProcessChange = Graph.prototype.processChange;
+	Graph.prototype.processChange = function(change)
+	{
+		graphProcessChange.apply(this, arguments);
+
+		if (change instanceof mxValueChange && this.hiddenTags.length > 0)
+		{
+			// The previous value is the value that the change replaced
+			var prev = change.previous;
+			var tags = (prev != null && typeof prev === 'object' &&
+				typeof prev.getAttribute === 'function') ?
+				prev.getAttribute('tags') : null;
+
+			// Cells outside of the model need no check, which would walk all
+			// ancestors of each cell, as their descendants are not validated
+			// (see mxGraphView.getValidationVisibility)
+			if (this.isAllTagsHidden(tags || '') !=
+				this.isAllTagsHidden(this.getTagsForCell(change.cell)))
+			{
+				this.view.invalidate(change.cell, true, true);
+			}
+		}
+	};
+
 	/**
 	 * Returns the tags for the given cell as a string.
 	 */
@@ -10211,6 +15669,18 @@
 	{
 		this.hiddenTags = tags;
 		this.fireEvent(new mxEventObject('hiddenTagsChanged'));
+	};
+
+	/**
+	 * Updates the view after the hidden tags changed. Unlike <refresh>, this
+	 * only creates and removes the states of the cells whose visibility
+	 * changed instead of repainting all cells.
+	 */
+	Graph.prototype.refreshHiddenTags = function()
+	{
+		this.view.revalidate();
+		this.sizeDidChange();
+		this.fireEvent(new mxEventObject(mxEvent.REFRESH));
 	};
 
 	/**
@@ -10280,7 +15750,9 @@
 			cells = (cells != null) ? cells : this.model.getDescendants(this.model.getRoot());
 
 			var tagCount = 0;
-			var lookup = {};
+
+			// Tags such as constructor or __proto__ are no names of Object.prototype
+			var lookup = Object.create(null);
 
 			for (var i = 0; i < tagList.length; i++)
 			{
@@ -10360,7 +15832,7 @@
 			if (tags.length > 0)
 			{
 				var tokens = tags.split(' ');
-				var temp = {};
+				var temp = Object.create(null);
 				 
 				for (var j = 0; j < tokens.length; j++)
 				{
@@ -10388,7 +15860,7 @@
 	Graph.prototype.getTagsForCells = function(cells)
 	{
 		var tokens = [];
-		var temp = {};
+		var temp = Object.create(null);
 		
 		for (var i = 0; i < cells.length; i++)
 		{
@@ -10631,8 +16103,8 @@
 						
 						if (tokens.length > 3)
 						{
-							w = parseFloat(tokens[2]) + size;
-							h = parseFloat(tokens[3]) + size;
+							var w = parseFloat(tokens[2]) + size;
+							var h = parseFloat(tokens[3]) + size;
 							
 							svgRoot.setAttribute('viewBox', tokens[0] + ' ' + tokens[1] + ' ' + w + ' ' + h);
 						}
@@ -10654,6 +16126,7 @@
 		{
 			if (visible)
 			{
+				// Scales with the zoom if the draw pane is in model coordinates
 				var cssColor = mxUtils.getLightDarkColor(
 					this.svgShadowColor, this.svgShadowOpacity);
 				elt.style.filter = 'drop-shadow(' +
@@ -10682,6 +16155,8 @@
 		{
 			this.fireEvent(new mxEventObject('shadowVisibleChanged'));
 		}
+		
+		return Math.ceil(this.svgShadowSize * this.svgShadowBlur);
 	};
 	
 	/**
@@ -10771,15 +16246,18 @@
 	mxStencilRegistry.libraries['bootstrap'] = [SHAPES_PATH + '/mxBootstrap.js', SHAPES_PATH + '/mxBasic.js', STENCIL_PATH + '/bootstrap.xml'];
 	mxStencilRegistry.libraries['gmdl'] = [SHAPES_PATH + '/mxGmdl.js', STENCIL_PATH + '/gmdl.xml'];
 	mxStencilRegistry.libraries['gcp2'] = [SHAPES_PATH + '/mxGCP2.js', STENCIL_PATH + '/gcp2.xml'];
+	mxStencilRegistry.libraries['cloudflare'] = [SHAPES_PATH + '/mxCloudflare.js', STENCIL_PATH + '/cloudflare.xml'];
 	mxStencilRegistry.libraries['ibm'] = [SHAPES_PATH + '/mxIBM.js', STENCIL_PATH + '/ibm.xml'];
 	mxStencilRegistry.libraries['ibmcloud'] = [STENCIL_PATH + '/ibm_cloud.xml'];
 	mxStencilRegistry.libraries['cabinets'] = [SHAPES_PATH + '/mxCabinets.js', STENCIL_PATH + '/cabinets.xml'];
 	mxStencilRegistry.libraries['archimate'] = [SHAPES_PATH + '/mxArchiMate.js'];
+	mxStencilRegistry.libraries['archimate4'] = [SHAPES_PATH + '/mxArchiMate3.js', SHAPES_PATH + '/mxArchiMate4.js'];
 	mxStencilRegistry.libraries['archimate3'] = [SHAPES_PATH + '/mxArchiMate3.js'];
 	mxStencilRegistry.libraries['sysml'] = [SHAPES_PATH + '/mxSysML.js'];
 	mxStencilRegistry.libraries['eip'] = [SHAPES_PATH + '/mxEip.js', STENCIL_PATH + '/eip.xml'];
 	mxStencilRegistry.libraries['networks'] = [SHAPES_PATH + '/mxNetworks.js', STENCIL_PATH + '/networks.xml'];
 	mxStencilRegistry.libraries['networks2'] = [SHAPES_PATH + '/mxNetworks2.js', STENCIL_PATH + '/networks2.xml'];
+	mxStencilRegistry.libraries['atlassian2'] = [SHAPES_PATH + '/mxAtlassian2.js', STENCIL_PATH + '/atlassian2.xml'];
 	mxStencilRegistry.libraries['aws3d'] = [SHAPES_PATH + '/mxAWS3D.js', STENCIL_PATH + '/aws3d.xml'];
 	mxStencilRegistry.libraries['aws4'] = [SHAPES_PATH + '/mxAWS4.js', STENCIL_PATH + '/aws4.xml'];
 	mxStencilRegistry.libraries['aws4b'] = [SHAPES_PATH + '/mxAWS4.js', STENCIL_PATH + '/aws4.xml'];
@@ -10859,6 +16337,10 @@
 	{
 		var graph = editorUi.editor.graph;
 		var div = document.createElement('div');
+		// The PDF of the Export dialog (see showExportFormatDialog in
+		// PreviewDialog.js), which stores its settings as the last export
+		var exportPdf = typeof editorUi.isExportPending === 'function' &&
+			editorUi.isExportPending('pdf');
 		// Flex column so the footer buttons stay pinned at the bottom and the
 		// content area scrolls if the dialog is capped by viewport max-height.
 		div.style.display = 'flex';
@@ -10872,10 +16354,6 @@
 		div.appendChild(scrollWrapper);
 
 		var title = document.createElement('h3');
-		title.style.width = '100%';
-		title.style.textAlign = 'center';
-		title.style.marginTop = '0px';
-		title.style.marginBottom = '10px';
 		mxUtils.write(title, titleText || mxResources.get('print'));
 		scrollWrapper.appendChild(title);
 
@@ -10933,15 +16411,8 @@
 		var pagesToInput = pagesFromInput.cloneNode(true);
 		pagesRow.appendChild(pagesToInput);
 
-		mxEvent.addListener(pagesFromInput, 'focus', function()
-		{
-			pagesRadio.checked = true;
-		});
-		
-		mxEvent.addListener(pagesToInput, 'focus', function()
-		{
-			pagesRadio.checked = true;
-		});
+		Dialog.checkRadioOnInput(pagesFromInput, pagesRadio);
+		Dialog.checkRadioOnInput(pagesToInput, pagesRadio);
 		
 		function validatePageRange()
 		{
@@ -10995,12 +16466,10 @@
 			pagesRadio.checked = true;
 		});
 
+		currPage.className = 'geBtn';
 		currPage.setAttribute('title', mxResources.get('currentPage'));
 		currPage.style.marginLeft = '4px';
 		currPage.style.maxWidth = '100px';
-		currPage.style.overflow = 'hidden';
-		currPage.style.textOverflow = 'ellipsis';
-		currPage.style.whiteSpace = 'nowrap';
 
 		pagesRow.appendChild(currPage);
 		pagesSection.appendChild(pagesRow);
@@ -11063,9 +16532,13 @@
 			allPagesRadio.checked = true;
 		}
 
+		// Less common options live in a collapsed Advanced section. The size
+		// section is the helper's content card, the options section is a
+		// second card appended to the collapsible wrapper.
+		var advanced = editorUi.addAdvancedSection(scrollWrapper);
+
 		// --- Size section ---
-		var sizeSection = document.createElement('div');
-		sizeSection.className = 'geDialogSection';
+		var sizeSection = advanced.content;
 
 		// Page view
 		var pageViewSection = document.createElement('div');
@@ -11212,7 +16685,6 @@
 		fitSection.appendChild(table);
 		
 		sizeSection.appendChild(fitSection);
-		scrollWrapper.appendChild(sizeSection);
 
 		// Border and zoom
 		var optionsSection = document.createElement('div');
@@ -11232,8 +16704,12 @@
 		borderInput.setAttribute('min', '0');
 		borderInput.setAttribute('id', 'gePrintDlgBorder');
 		borderInput.style.width = '40px';
+		// PDF export (fn != null) defaults to no border, printing keeps the page
+		// margin. The shared lastPrintBorder only stores a value that differs
+		// from the default so an untouched print does not pin 27 for exports.
+		var defaultBorder = (fn != null) ? 0 : mxPrintPreview.prototype.pageMargin;
 		borderInput.value = (editorUi.lastPrintBorder != null) ?
-			editorUi.lastPrintBorder : mxPrintPreview.prototype.pageMargin;
+			editorUi.lastPrintBorder : defaultBorder;
 		borderZoomRow.appendChild(borderInput);
 
 		var zoomLabel = document.createElement('label');
@@ -11291,7 +16767,7 @@
 		if (!editorUi.isOffline() || mxClient.IS_CHROMEAPP)
 		{
 			shadowsRow.appendChild(editorUi.createHelpIcon(
-				'https://github.com/jgraph/drawio/discussions/5136'));
+				'https://www.drawio.com/docs/manual/export/print-diagram/#shadows-in-print-and-pdf-export'));
 		}
 
 		// Hides shadows option if not supported
@@ -11348,8 +16824,32 @@
 			optionsSection.appendChild(includeRow);
 		}
 
+		// Notes as sticky note annotations, added by the local export
+		// pipeline which only exists in the desktop app (tooltips and
+		// links are always exported)
+		var iconsInput = document.createElement('input');
+		iconsInput.setAttribute('type', 'checkbox');
+		iconsInput.setAttribute('id', 'gePrintDlgIcons');
+		iconsInput.style.marginRight = '8px';
+		iconsInput.checked = (editorUi.lastPrintIcons != null) ?
+			editorUi.lastPrintIcons : false;
 
-		scrollWrapper.appendChild(optionsSection);
+		if (fn != null && EditorUi.isElectronApp)
+		{
+			var iconsRow = document.createElement('div');
+			iconsRow.className = 'geDialogCheckRow';
+			iconsRow.appendChild(iconsInput);
+
+			var span = document.createElement('label');
+			span.setAttribute('for', 'gePrintDlgIcons');
+			mxUtils.write(span, mxResources.get('notes'));
+			iconsRow.appendChild(span);
+
+			optionsSection.appendChild(iconsRow);
+		}
+
+
+		advanced.wrapper.appendChild(optionsSection);
 
 		// Buttons
 		var buttons = document.createElement('div');
@@ -11379,12 +16879,23 @@
 
 			zoomInput.value = Math.max(1, Math.min(1600, parseInt(zoomInput.value))) + '%';
 			editorUi.lastPrintZoom = zoomInput.value;
-			editorUi.lastPrintBorder = borderInput.value;
+			editorUi.lastPrintBorder = (parseInt(borderInput.value) !=
+				defaultBorder) ? borderInput.value : null;
 			editorUi.lastPrintGrid = gridInput.checked;
+			editorUi.lastPrintShadow = shadowsInput.checked;
 			editorUi.lastPrintTransparent = transparentInput.checked;
 			editorUi.lastPrintInclude = includeInput.checked;
+			editorUi.lastPrintIcons = iconsInput.checked;
 			editorUi.lastPrintSheetsAcross = sheetsAcrossInput.value;
 			editorUi.lastPrintSheetsDown = sheetsDownInput.value;
+
+			// The PDF of the Export dialog stores its format and settings as the
+			// last export once they are written here, as printing without an
+			// export service (fn == null) calls this after the click (doPreview)
+			if (print && exportPdf && typeof editorUi.storeLastExport === 'function')
+			{
+				editorUi.storeLastExport('pdf');
+			}
 
 			var args = {};
 			args.border = parseInt(borderInput.value);
@@ -11393,6 +16904,7 @@
 			args.shadows = shadowsInput.checked;
 			args.transparent = transparentInput.checked;
 			args.includeCopy = includeInput.checked;
+			args.icons = iconsInput.checked && EditorUi.isElectronApp;
 			args.sheetsAcross = parseInt(sheetsAcrossInput.value);
 			args.sheetsDown = parseInt(sheetsDownInput.value);
 			args.pagesFrom = parseInt(pagesFromInput.value);
@@ -11423,20 +16935,50 @@
 		{
 			buttons.appendChild(cancelBtn);
 		}
+
+		// Async preview or print with spinner
+		function doPreview(print)
+		{
+			try
+			{
+				editorUi.hideDialog();
+
+				// Only the print/preview path (fn == null) renders synchronously
+				// here and needs the spinner. The export path (fn != null) issues
+				// its own request with its own spinner (e.g. saveRequest), which
+				// no-ops and silently drops the request if a spinner is already
+				// active, so it must not run under updatingPreview
+				if (fn != null)
+				{
+					preview(print);
+				}
+				else if (editorUi.spinner.spin(document.body, mxResources.get('updatingPreview')))
+				{
+					window.setTimeout(function()
+					{
+						try
+						{
+							preview(print);
+							editorUi.spinner.stop();
+						}
+						catch (e)
+						{
+							editorUi.handleError(e);
+						}
+					}, 0);
+				}
+			}
+			catch (e)
+			{
+				editorUi.handleError(e);
+			}
+		};
 		
 		if (PrintDialog.previewEnabled && fn == null)
 		{
 			var previewBtn = mxUtils.button(mxResources.get('preview'), function()
 			{
-				try
-				{
-					editorUi.hideDialog();
-					preview(false);
-				}
-				catch (e)
-				{
-					editorUi.handleError(e);
-				}
+				doPreview(false);
 			});
 
 			previewBtn.className = 'geBtn';
@@ -11447,15 +16989,7 @@
 			(!PrintDialog.previewEnabled) ? 'ok' : 'print';
 		var printBtn = mxUtils.button(mxResources.get(btnTitle), function()
 		{
-			try
-			{
-				editorUi.hideDialog();
-				preview(true);
-			}
-			catch (e)
-			{
-				editorUi.handleError(e);
-			}
+			doPreview(true);
 		});
 
 		printBtn.className = 'geBtn gePrimaryBtn';
@@ -11501,6 +17035,19 @@
 			};
 
 			editorUi.editor.addListener('hideDialog', removeListener);
+		}
+
+		// Print with a preview of the sheets and the paper on the Preview
+		// template in Classic, Simple, Sketch, Minimal and Atlas (Fusion has
+		// its own layout, see createSimplePrintLayout), also for the PDF of the
+		// Export dialog (see createExportLayout), else the PDF export keeps
+		// this dialog
+		if (((fn == null && Editor.isPrintPreviewEnabled()) || exportPdf) && !editorUi.editor.isChromelessView() &&
+			typeof PreviewDialog !== 'undefined' && typeof editorUi.createPrintLayout === 'function' &&
+			PreviewDialog.getSkin() == PreviewDialog.skins.classic &&
+			editorUi.createPrintLayout(div, fn != null) != null)
+		{
+			this.width = PreviewDialog.printWidth;
 		}
 
 		this.container = div;
@@ -11557,6 +17104,26 @@
             	{
             		this.page.viewState.shadowVisible = this.shadowVisible;
             	}
+
+				// Swaps the measure scale for undo like on the current page
+				if (this.measureScale != null)
+				{
+					var tmp = Graph.parseMeasureScale(this.page.viewState.measureScale);
+					this.page.viewState.measureScale = this.measureScale;
+					this.measureScale = tmp;
+				}
+
+				// Swaps the gradient of the background for undo like on the current page
+				if (this.gradient != null)
+				{
+					var gradient = Graph.parseBackgroundGradient(
+						this.gradient.color, this.gradient.direction);
+					var tmp = {color: this.page.viewState.backgroundGradient,
+						direction: this.page.viewState.backgroundGradientDirection};
+					this.page.viewState.backgroundGradient = gradient.color;
+					this.page.viewState.backgroundGradientDirection = gradient.direction;
+					this.gradient = tmp;
+				}
             }   
         }
         else
@@ -12030,9 +17597,10 @@
 	 * Walks every step in this.data.steps and returns the union of cells they
 	 * touch (resolving wildcard / tag / excludeCells via getCellsForAction).
 	 * Used to snapshot DOM opacity before play so the diagram can be restored
-	 * cleanly on stop or between loop iterations.
+	 * cleanly on stop or between loop iterations. With terminalEdges, the
+	 * edges connected to the targets of toggle / show / hide are added.
 	 */
-	Editor.AnimationPlayer.prototype.collectReferencedCells = function()
+	Editor.AnimationPlayer.prototype.collectReferencedCells = function(terminalEdges)
 	{
 		var steps = this.data.steps || [];
 		var seen = {};
@@ -12056,6 +17624,15 @@
 				{
 					var refs = this.graph.getCellsForAction(sel, true);
 
+					// Transient visibility steps also hide the connected
+					// edges (updateTransientTerminalEdges), so the opacity
+					// snapshot must cover those as well.
+					if (terminalEdges && (key == 'toggle' ||
+						key == 'show' || key == 'hide'))
+					{
+						refs = this.graph.addAllEdges(refs);
+					}
+
 					for (var j = 0; j < refs.length; j++)
 					{
 						if (!seen[refs[j].id])
@@ -12073,20 +17650,40 @@
 
 	/**
 	 * Snapshots the DOM opacity of every cell referenced by any step so
-	 * stop() and the next loop iteration can restore it exactly.
+	 * stop() and the next loop iteration can restore it exactly. An existing
+	 * snapshot is extended, not replaced: nodes already recorded keep their
+	 * first value, so a dialog preview session that snapshots again for
+	 * steps added or retargeted since it started restores those cells too
+	 * instead of leaving them faded (Kym, 2026-09-02).
 	 */
 	Editor.AnimationPlayer.prototype.snapshotOpacity = function()
 	{
-		var cells = this.collectReferencedCells();
+		var cells = this.collectReferencedCells(true);
 		var nodes = this.graph.getNodesForCells(cells);
-		this.snapshot = [];
+		var recorded = new Set();
+
+		if (this.snapshot == null)
+		{
+			this.snapshot = [];
+		}
+		else
+		{
+			for (var i = 0; i < this.snapshot.length; i++)
+			{
+				recorded.add(this.snapshot[i].node);
+			}
+		}
 
 		for (var i = 0; i < nodes.length; i++)
 		{
-			this.snapshot.push({
-				node: nodes[i],
-				opacity: nodes[i].style.opacity
-			});
+			if (!recorded.has(nodes[i]))
+			{
+				recorded.add(nodes[i]);
+				this.snapshot.push({
+					node: nodes[i],
+					opacity: nodes[i].style.opacity
+				});
+			}
 		}
 	};
 
@@ -12102,6 +17699,7 @@
 		{
 			Graph.setTransitionForNodes([this.snapshot[i].node], null);
 			this.snapshot[i].node.style.opacity = this.snapshot[i].opacity;
+			delete this.snapshot[i].node.terminalHiddenOpacity;
 		}
 
 		this.snapshot = null;
@@ -12131,7 +17729,18 @@
 		opts = opts || {};
 		this.running = true;
 		this.cancelled = false;
-		this.graph.stoppingCustomActions = false;
+
+		// A chain still executing here belongs to a player that was just
+		// stopped (e.g. the previous page's animation on a page switch) and
+		// unwinds on its pending fade/wait timer. Clearing the stop flag
+		// would let it play its remaining steps, and the first step below would hit
+		// the "already executing" branch of executeCustomActions, which
+		// drops the call without calling done, leaving this player hung
+		// forever. iter() waits for that chain to finish instead.
+		if (!this.graph.executingCustomActions)
+		{
+			this.graph.stoppingCustomActions = false;
+		}
 
 		// Make sure cell states exist before we touch their DOM. In
 		// chromeless autoplay, `mxEvent.ROOT` fires synchronously when
@@ -12216,7 +17825,25 @@
 				return;
 			}
 
-			self.snapshotOpacity();
+			// Waits for a previous chain to finish unwinding (see above).
+			// It resets both flags when it ends.
+			if (self.graph.executingCustomActions)
+			{
+				window.setTimeout(iter, 20);
+				return;
+			}
+
+			// A caller that seeded a snapshot owns the restore: the dialog's
+			// Preview button seeds an empty one so the restore-on-done below
+			// is a no-op and the canvas stays at the final state until Reset
+			// (the session snapshot restores it). Snapshotting here anyway
+			// undid every opacity effect the moment the last step finished.
+			// The loop restore nulls the snapshot, so a looping player still
+			// snapshots afresh on each pass.
+			if (self.snapshot == null)
+			{
+				self.snapshotOpacity();
+			}
 
 			runStep(0, function()
 			{
@@ -12325,14 +17952,19 @@
 				continue;
 			}
 
-			var paths = state.shape.node.getElementsByTagName('path');
+			// Shape-aware path selection (skips the hidden hit/tolerance
+			// paths, finds the rough.js stroke of sketch=1 edges and honors
+			// shape overrides like PipeShape) - the previous hardcoded
+			// paths[1] hit the invisible plain hit path on sketch edges.
+			var path = (state.shape.getFlowAnimationPath != null) ?
+				state.shape.getFlowAnimationPath() : null;
 
-			if (paths.length <= 1)
+			if (path == null)
 			{
 				continue;
 			}
 
-			var hasFlow = paths[1].getAttribute('class') == 'mxEdgeFlow';
+			var hasFlow = path.getAttribute('class') == 'mxEdgeFlow';
 			var enable = (status == 'start') ||
 				(status == 'toggle' && !hasFlow);
 			var disable = (status == 'stop') ||
@@ -12342,20 +17974,20 @@
 
 			if (disable)
 			{
-				paths[1].removeAttribute('class');
+				path.removeAttribute('class');
 
 				if (!dashed)
 				{
-					paths[1].removeAttribute('stroke-dasharray');
+					path.removeAttribute('stroke-dasharray');
 				}
 			}
 			else if (enable)
 			{
-				paths[1].setAttribute('class', 'mxEdgeFlow');
+				path.setAttribute('class', 'mxEdgeFlow');
 
 				if (!dashed)
 				{
-					paths[1].setAttribute('stroke-dasharray', '8');
+					path.setAttribute('stroke-dasharray', '8');
 				}
 			}
 		}

@@ -48,6 +48,16 @@
 	Sidebar.prototype.gcp2 = ['Paths', 'Zones', 'Service Cards', 'Compute', 'API Management', 'Security', 'Data Analytics', 'Data Transfer', 'Cloud AI', 'Internet of Things', 'Databases', 'Storage', 'Management Tools', 'Networking', 'Developer Tools', 'Expanded Product Cards', 'User Device Cards', 'Product Cards', 'General Icons', 'Icons AI and Machine Learning', 'Icons Compute', 'Icons Serverless', 'Icons Data Analytics', 'Icons Operations', 'Icons Networking', 'Icons CI CD', 'Icons Integration Services', 'Icons API Management', 'Icons Internet of Things', 'Icons Databases', 'Icons Storage', 'Icons Security', 'Icons Migration', 'Icons Hybrid and Multi Cloud', 'Icons Open Source Icons'];
 
 	Sidebar.prototype.gcp3 = ['Categories', 'Core Products'];
+	Sidebar.prototype.cloudflare = ['Groups', 'General', 'Elements', 'Connectors', 'Compute', 'Storage', 'Integration', 'AI', 'Media', 'Application Performance', 'Application Security', 'Cloudflare One', 'Network Services', 'Observability', 'Platform', 'Product Icons'];
+
+	/**
+	 * The Cloudflare shapes stay hidden until Cloudflare has given permission
+	 * to use its icons: no palettes, no entry in More Shapes or in the
+	 * configuration of the libraries, nothing in the search. cloudflare=1 in
+	 * the URL shows them. Their stencils stay registered (Editor.js), so
+	 * diagrams that use them still render.
+	 */
+	Sidebar.prototype.cloudflareEnabled = urlParams['cloudflare'] == '1';
 	
 	Sidebar.prototype.gcpicons = ['AI and Machine Learning', 'API Management', 'Compute', 'Data Analytics', 'Databases', 'Developer Tools', 'Expanded Product Card Icons', 'Generic', 'Hybrid and Multi Cloud', 'Security', 'Internet of Things', 'Management Tools', 'Migration', 'Networking', 'Open Source Icons', 'Storage'];
 	
@@ -86,10 +96,10 @@
 							  'Database', 'Desktop App Streaming', 'Developer Tools', 'Game Development', 'Internet of Things', 'IoT Things', 'IoT Resources', 'Machine Learning', 'Management Tools',
 							  'Media Services', 'Migration', 'Mobile Services', 'Network Content Delivery', 'Security Identity Compliance', 'Storage'];
 	
-	Sidebar.prototype.aws4 = ['Arrows', 'General Resources', 'Illustrations', 'Groups', 'Analytics', 'Application Integration', 'AR VR', 'Artificial Intelligence', 'Cloud Financial Management', 'Blockchain', 
+	Sidebar.prototype.aws4 = ['Arrows', 'General Resources', 'Illustrations', 'Groups', 'Analytics', 'Application Integration', 'Artificial Intelligence', 'Cloud Financial Management', 'Blockchain',
 							  'Business Applications', 'Compute', 'Contact Center', 'Containers', 'Customer Enablement', 'Customer Engagement',
-							  'Database', 'Developer Tools', 'End User Computing', 'Front End Web Mobile', 'Games', 'Internet of Things', 'IoT Things', 'IoT Resources', 'Management Governance',
-							  'Media Services', 'Migration Modernization', 'Network Content Delivery', 'Quantum Technologies', 'Robotics', 'Satellite', 'Serverless', 'Security Identity Compliance', 'Storage'];
+							  'Database', 'Developer Tools', 'End User Computing', 'Front End Web Mobile', 'Games', 'Internet of Things', 'Management Governance',
+							  'Media Services', 'Migration Modernization', 'Network Content Delivery', 'Quantum Technologies', 'Satellite', 'Serverless', 'Security Identity Compliance', 'Storage'];
 
 	Sidebar.prototype.office = ['Clouds', 'Communications', 'Concepts', 'Databases', 'Devices', 'Security', 'Servers', 'Services', 'Sites', 'Users'];
 	Sidebar.prototype.openstack = ['Blue', 'Grey', 'Green', 'Red'];
@@ -98,6 +108,8 @@
 	Sidebar.prototype.veeam2 = ['Auxiliary', 'Data Center', 'Features', 'General', 'Products and Components', 'Software', 'States', 'Storage', '3D'];
 
 	Sidebar.prototype.archimate3 = ['Application', 'Business', 'Generic', 'Implementation and Migration', 'Motivation', 'Relationships', 'Strategy', 'Technology'];
+
+	Sidebar.prototype.archimate4 = ['Common', 'Relationships and Junctions', 'Motivation', 'Strategy', 'Business', 'Application', 'Technology', 'Implementation and Migration'];
 
 	Sidebar.prototype.electrical = ['LogicGates', 'Resistors', 'Capacitors', 'Inductors', 'SwitchesRelays', 'Diodes', 'Sources', 'Transistors', 'Misc', 'Audio', 'PlcLadder', 'Abstract', 'Optical', 'VacuumTubes', 'Waveforms', 'Instruments', 'RotMech', 'Transmission'];
 
@@ -163,6 +175,7 @@
            	                           {id: 'aws4b', prefix: 'aws4b', libs: Sidebar.prototype.aws4b},
            	                           {id: 'sap', prefix: 'sap', libs: Sidebar.prototype.sap},
            	                           {id: 'aws4', prefix: 'aws4', libs: Sidebar.prototype.aws4},
+           	                           {id: 'aws4r', libs: ['aws4r']},
            	                           {id: 'pid', prefix: 'pid', libs: Sidebar.prototype.pids},
            	                           {id: 'cisco', prefix: 'cisco', libs: Sidebar.prototype.cisco},
            	                           {id: 'cisco_safe', prefix: 'cisco_safe', libs: Sidebar.prototype.cisco_safe},
@@ -174,13 +187,21 @@
            	                           {id: 'floorplan', libs: ['floorplan']},
            	                           {id: 'bootstrap', libs: ['bootstrap']},
            	                           {id: 'atlassian', libs: ['atlassian']},
+           	                           {id: 'atlassian2', prefix: 'atlassian2', libs: ['Apps', 'Work Types', 'Logos']},
 	                                   {id: 'fluid_power', libs: ['fluid_power']},
 	                                   {id: 'gmdl', prefix: 'gmdl', libs: Sidebar.prototype.gmdl},
+           	                           {id: 'archimate4', prefix: 'archimate4', libs: Sidebar.prototype.archimate4},
            	                           {id: 'archimate3', prefix: 'archimate3', libs: Sidebar.prototype.archimate3},
            	                           {id: 'archimate', libs: ['archimate']},
            	                           {id: 'webicons', libs: ['webicons', 'weblogos']},
            	                           {id: 'sysml', prefix: 'sysml', libs: Sidebar.prototype.sysml}];
-	
+
+	// Hidden until Cloudflare has given permission (see cloudflareEnabled)
+	if (Sidebar.prototype.cloudflareEnabled)
+	{
+		Sidebar.prototype.configuration.push({id: 'cloudflare', prefix: 'cloudflare', libs: Sidebar.prototype.cloudflare});
+	}
+
 	/**
 	 * Removes disabled libraries from search results.
 	 */
@@ -200,7 +221,8 @@
 	};
 
 	/**
-	 * Refreshes scratchpad.
+	 * Refreshes scratchpad and the open libraries, whose palettes and search
+	 * entries the refresh removed (see resetEntries).
 	 */
 	var sidebarRefresh = Sidebar.prototype.refresh;
 	Sidebar.prototype.refresh = function()
@@ -214,6 +236,8 @@
 				ui.scratchpad.getData(),
 				'.scratchpad'));
 		}
+
+		ui.restoreOpenLibraries();
 	};
 	
 	/**
@@ -442,13 +466,138 @@
 							libs.push(entry.id + '.' + k);
 						}
 						
-						this.showPalettes('', libs, visible[entry.id]);
+						// Missing entries must hide the palette or showPalette toggles it
+						this.showPalettes('', libs, visible[entry.id] == true);
 					}
 				}
 			}
 		}
 	};
 	
+	/**
+	 * Returns true if the footer of the shapes shows Libraries instead of More
+	 * Shapes (updateMoreShapes): the feature librariesButton of
+	 * Editor.featureDefaults, on in Simple online first, off in Classic,
+	 * Sketch, Minimal and Atlas. Fusion has the button in the footer of its
+	 * Shapes card (createSimpleLibraries in SimpleShapeLibraries.js), which
+	 * hides More Shapes, so the footer of the other themes is left as it is
+	 * there.
+	 */
+	Sidebar.prototype.isLibrariesButtonShown = function()
+	{
+		return Editor.getFeatureTheme() != 'fusion' && Editor.isFeatureEnabled('librariesButton');
+	};
+
+	/**
+	 * Returns the button Libraries at the bottom of the shapes, the button of
+	 * Fusion in the look of the given skin: the glyph of the libraries, the
+	 * label Libraries and a chevron (Editor.glyphs), which calls the given
+	 * function when it is clicked. The skin has the class names of the button
+	 * (className), of its label (labelClassName) and of its chevron
+	 * (chevronClassName), and createIcon(image, className), which returns the
+	 * element of an icon of the given data URI. Simple shows it instead of
+	 * More Shapes (updateMoreShapes), Fusion in the footer of its Shapes card
+	 * (createSimpleLibraries in SimpleShapeLibraries.js).
+	 */
+	Sidebar.prototype.createLibrariesButton = function(skin, funct)
+	{
+		var btn = document.createElement('button');
+		btn.setAttribute('type', 'button');
+		btn.className = skin.className;
+		btn.appendChild(skin.createIcon(Editor.createGlyphImage(Editor.glyphs.library)));
+
+		var label = document.createElement('span');
+		label.className = skin.labelClassName;
+		mxUtils.write(label, mxResources.get('libraries'));
+		btn.appendChild(label);
+
+		btn.appendChild(skin.createIcon(Editor.createGlyphImage(
+			Editor.glyphs.chevronRight), skin.chevronClassName));
+
+		mxEvent.addListener(btn, 'click', function(evt)
+		{
+			funct(evt);
+			mxEvent.consume(evt);
+		});
+
+		return btn;
+	};
+
+	/**
+	 * Keeps the footer of the shapes to update it (updateMoreShapes).
+	 */
+	var sidebarCreateMoreShapes = Sidebar.prototype.createMoreShapes;
+
+	Sidebar.prototype.createMoreShapes = function()
+	{
+		var div = sidebarCreateMoreShapes.apply(this, arguments);
+		this.moreShapesFooter = div;
+		this.updateMoreShapes();
+
+		return div;
+	};
+
+	/**
+	 * Shows Libraries or More Shapes in the footer of the shapes
+	 * (isLibrariesButtonShown), at the start and after a change of the theme
+	 * without a restart (the listener of currentThemeChanged in EditorUi.init).
+	 * Libraries is created when it is first shown, in the look of the theme:
+	 * a button across the panel below a line (.geLibrariesFooter in
+	 * grapheditor.css) whose glyphs are masks in the color of its text
+	 * (Menus.createShareMenuGlyph). It does what More Shapes does (the action
+	 * shapes): Simple has no list of the libraries in the panel, which
+	 * Libraries shows in Fusion, so it opens the dialog More Shapes.
+	 */
+	Sidebar.prototype.updateMoreShapes = function()
+	{
+		var footer = this.moreShapesFooter;
+		var ui = this.editorUi;
+
+		if (footer != null)
+		{
+			var shown = this.isLibrariesButtonShown();
+
+			if (shown && this.librariesButton == null && ui.menus != null)
+			{
+				this.librariesButton = this.createLibrariesButton({className: 'geBtn geLibrariesBtn',
+					labelClassName: 'geLibrariesBtnLabel', chevronClassName: 'geLibrariesBtnChevron',
+					createIcon: function(image, className)
+					{
+						var glyph = ui.menus.createShareMenuGlyph(image);
+
+						if (className != null)
+						{
+							glyph.classList.add(className);
+						}
+
+						return glyph;
+					}}, function()
+				{
+					var action = ui.actions.get('shapes');
+
+					if (action != null)
+					{
+						action.funct();
+					}
+				});
+
+				// The label follows a change of the language, as More Shapes
+				var label = this.librariesButton.querySelector('.geLibrariesBtnLabel');
+
+				ui.addListener('languageChanged', function()
+				{
+					label.textContent = '';
+					mxUtils.write(label, mxResources.get('libraries'));
+				});
+
+				mxEvent.preventDefault(this.librariesButton);
+				footer.appendChild(this.librariesButton);
+			}
+
+			footer.classList.toggle('geLibrariesFooter', shown && this.librariesButton != null);
+		}
+	};
+
 	/**
 	 * Overrides the sidebar init.
 	 */
@@ -459,8 +608,12 @@
 		// Uses search.xml index file instead (faster load times)
 		this.addStencilsToIndex = false;
 
-		// Contains additional tags for shapes
-		this.shapetags = {};
+		// Contains additional tags for shapes, kept when a refresh runs init
+		// again as the index below is only added once (see resetEntries)
+		if (this.shapetags == null || this.tagIndex != null)
+		{
+			this.shapetags = {};
+		}
 
 		// Adds tags from compressed text file for improved searches
 		if (this.tagIndex != null)
@@ -505,7 +658,8 @@
             			{title: mxResources.get('software'),
             			entries: [{title: 'Active Directory', id: 'active_directory', image: IMAGE_PATH + '/sidebar-active_directory.png'},
 								{title: mxResources.get('android'), id: 'android', image: IMAGE_PATH + '/sidebar-android.png'},
-								{title: 'Atlassian', id: 'atlassian', image: IMAGE_PATH + '/sidebar-atlassian.png'},
+								{title: 'Atlassian', id: 'atlassian2', image: IMAGE_PATH + '/sidebar-atlassian2.png'},
+								{title: 'Atlassian (legacy)', id: 'atlassian', image: IMAGE_PATH + '/sidebar-atlassian.png'},
 								{title: mxResources.get('bootstrap'), id: 'bootstrap', image: IMAGE_PATH + '/sidebar-bootstrap.png'},
 								{title: 'C4', id: 'c4', image: IMAGE_PATH + '/sidebar-c4.png'},
 								{title: 'Data Flow Diagram', id: 'dfd', image: IMAGE_PATH + '/sidebar-dfd.png'},
@@ -522,6 +676,7 @@
 								{title: 'AWS17', id: 'aws3', image: IMAGE_PATH + '/sidebar-aws3.png'},
 								{title: 'AWS18', id: 'aws4b', image: IMAGE_PATH + '/sidebar-aws4b.png'},
 								{title: 'AWS ' + year, id: 'aws4', image: IMAGE_PATH + '/sidebar-aws4.png'},
+								{title: 'AWS (retired)', id: 'aws4r', image: IMAGE_PATH + '/sidebar-aws4r.png'},
 								// TODO: Add isometric containers  		                          
 								{title: mxResources.get('aws3d'), id: 'aws3d', image: IMAGE_PATH + '/sidebar-aws3d.png'},
 								{title: mxResources.get('azure'), id: 'azure2', image: IMAGE_PATH + '/sidebar-azure.png'},
@@ -532,6 +687,7 @@
 								{title: 'Cumulus', id: 'cumulus', image: IMAGE_PATH + '/sidebar-cumulus.png'},
 								{title: 'Citrix', id: 'citrix2', image: IMAGE_PATH + '/sidebar-citrix2.png'},
 								{title: 'Citrix (legacy)', id: 'citrix', image: IMAGE_PATH + '/sidebar-citrix.png'},
+								{title: 'Cloudflare', id: 'cloudflare', image: IMAGE_PATH + '/sidebar-cloudflare.png'},
 								{title: 'Dynamics365', id: 'dynamics365', image: IMAGE_PATH + '/sidebar-dynamics365.png'},
 								{title: 'Google Cloud Platform', id: 'gcp2', image: IMAGE_PATH + '/sidebar-gcp2.png'},
 								{title: 'Google Cloud Platform 2026', id: 'gcp3', image: IMAGE_PATH + '/sidebar-gcp3.png'},
@@ -548,7 +704,8 @@
 								{title: 'Veeam', id: 'veeam2', image: IMAGE_PATH + '/sidebar-veeam.png'},
 								{title: 'VMware', id: 'vvd', image: IMAGE_PATH + '/sidebar-vvd.png'}]},
             			{title: mxResources.get('business'),
-            			entries: [{title: 'ArchiMate 3.2', id: 'archimate3', image: IMAGE_PATH + '/sidebar-archimate3.png'},
+            			entries: [{title: 'ArchiMate 4', id: 'archimate4', image: IMAGE_PATH + '/sidebar-archimate4.png'},
+								{title: 'ArchiMate 3.2', id: 'archimate3', image: IMAGE_PATH + '/sidebar-archimate3.png'},
 								{title: mxResources.get('archiMate21'), id: 'archimate', image: IMAGE_PATH + '/sidebar-archimate.png'},
 								{title: mxResources.get('bpmn') + ' 2.0', id: 'bpmn2', image: IMAGE_PATH + '/sidebar-bpmn.png'},
 								{title: mxResources.get('sysml'), id: 'sysml', image: IMAGE_PATH + '/sidebar-sysml.png'},
@@ -566,6 +723,17 @@
 								{title: 'Web Icons', id: 'webicons', image: IMAGE_PATH + '/sidebar-webIcons.png'},
 								{title: mxResources.get('signs'), id: 'signs', image: IMAGE_PATH + '/sidebar-signs.png'}]}];
 
+		// Hidden until Cloudflare has given permission (see cloudflareEnabled)
+		if (!this.cloudflareEnabled)
+		{
+			for (var i = 0; i < this.entries.length; i++)
+			{
+				this.entries[i].entries = this.entries[i].entries.filter(function(entry)
+				{
+					return entry.id != 'cloudflare';
+				});
+			}
+		}
 	};
 
 	/**
@@ -584,11 +752,50 @@
 			var btn = document.createElement('button');
 			btn.style.margin = '0 4px';
 			mxUtils.write(btn, 'Save');
-			
+
+			// Palettes that start expanded never enter the expand branch
+			// below, so the button must be added at install time
+			if (content.style.display != 'none')
+			{
+				title.appendChild(btn);
+			}
+
 			mxEvent.addListener(title, 'click', mxUtils.bind(this, function(evt)
 			{
 				if (mxEvent.getSource(evt).nodeName == 'BUTTON')
 				{
+					// Renders what the lazy paths (virtualPalettes, virtualThumbs)
+					// have not rendered yet, so the strip has every entry of the
+					// palette, also the ones that were never scrolled into view
+					if (content.initPaletteFn != null)
+					{
+						if (this.paletteObserver != null)
+						{
+							this.paletteObserver.unobserve(content);
+						}
+
+						content.initPaletteFn();
+					}
+
+					var items = content.querySelectorAll('a.geItem');
+
+					for (var i = 0; i < items.length; i++)
+					{
+						var fn = items[i].renderThumbFn;
+
+						if (fn != null)
+						{
+							items[i].renderThumbFn = null;
+
+							if (this.thumbObserver != null)
+							{
+								this.thumbObserver.unobserve(items[i]);
+							}
+
+							fn();
+						}
+					}
+
 					var svgs = content.getElementsByTagName('svg');
 					var w = 6 * 68 + 2 * 12;
 					var h = Math.ceil(svgs.length / 6) * 68 + 24 + 12;
@@ -605,12 +812,21 @@
 					canvas.setFontColor('rgb(80, 80, 80)');
 					canvas.setFontSize(14);
 
-					// Extracts title text
+					// Extracts title text from the first span that contains
+					// text, as the first span in the title element is the
+					// invisible collapse/expand hit-area overlay added in
+					// Sidebar.createTitle
 					var spans = title.getElementsByTagName('span');
 
-					if (spans.length > 0)
+					for (var i = 0; i < spans.length; i++)
 					{
-						canvas.text(6, 0, 0, 0, mxUtils.getTextContent(spans[0]));
+						var text = mxUtils.getTextContent(spans[i]);
+
+						if (text != '')
+						{
+							canvas.text(6, 0, 0, 0, text);
+							break;
+						}
 					}
 
 					for (var i = 0; i < svgs.length; i++)
@@ -704,11 +920,11 @@
 	// Overrides addPalette to persist expanded/collapsed library state
 	var sidebarAddPalette = Sidebar.prototype.addPalette;
 
-	Sidebar.prototype.addPalette = function(id, title, expanded, onInit)
+	Sidebar.prototype.addPalette = function(id, title, expanded, onInit, eager)
 	{
 		expanded = this.editorUi.getLibraryExpanded(id, expanded);
 
-		var result = sidebarAddPalette.call(this, id, title, expanded, onInit);
+		var result = sidebarAddPalette.call(this, id, title, expanded, onInit, eager);
 
 		// Tags title and content divs with palette id
 		if (id != null && this.palettes[id] != null)
@@ -1267,7 +1483,7 @@
 				
 				if (tags.length > 1)
 				{
-					var key = tags[0].toLowerCase().replace(' ', '_');
+					var key = tags[0].toLowerCase().replace(/ /g, '_');
 					var value = mxUtils.trim(tags.slice(1, tags.length).join(' ').toLowerCase());
 					
 					if (value.length > 0)
@@ -1563,6 +1779,7 @@
 		this.addActiveDirectoryPalette();
 		this.addAndroidPalette();
 		this.addAtlassianPalette();
+		this.addAtlassian2Palette();
 		this.addBootstrapPalette();
 		this.addDFDPalette();
 		this.addErPalette();
@@ -1579,6 +1796,7 @@
 		this.addAWS3Palette();
 		this.addAWS4bPalette();
 		this.addAWS4Palette();
+		this.addAWS4RetiredPalette();
 		this.addAWS3DPalette();
 		this.addAzurePalette();
 		this.addAzure2Palette();
@@ -1590,6 +1808,13 @@
 		this.addCumulusPalette();
 		this.addCitrix2Palette();
 		this.addCitrixPalette();
+
+		// Hidden until Cloudflare has given permission (see cloudflareEnabled)
+		if (this.cloudflareEnabled)
+		{
+			this.addCloudflarePalette();
+		}
+
 		this.addDynamics365Palette();
 		this.addGCP3Palette();
 		this.addGCP2Palette();
@@ -1605,6 +1830,7 @@
 		this.addVeeamPalette();
 		this.addVeeam2Palette();
 		this.addVVDPalette();
+		this.addArchimate4Palette();
 		this.addArchimate3Palette();
 		this.addArchiMatePalette();
 		this.addBpmn2Palette();
@@ -1638,7 +1864,9 @@
 	};
 
 	/**
-	 * Adds custom entries to the sidebar.
+	 * Adds custom entries to the sidebar. Libraries are collapsed initially
+	 * unless the lib has expand: true. The expanded state that the user
+	 * toggles is persisted per palette ID via getLibraryExpanded.
 	 */
 	Sidebar.prototype.addCustomEntries = function()
 	{
@@ -1681,22 +1909,19 @@
 									if (error != null)
 									{
 										content.style.display = 'block';
-										title.innerText = '';
-										mxUtils.write(title, this.editorUi.getResource(lib.title));
+										this.setTitleText(title, this.editorUi.getResource(lib.title));
 										showError(error, content);
 									}
 									else if (data != null)
 									{
 										this.editorUi.addLibraryEntries(data, content);
 										content.style.display = 'block';
-										title.innerText = '';
-										mxUtils.write(title, this.editorUi.getResource(lib.title));
+										this.setTitleText(title, this.editorUi.getResource(lib.title));
 									}
 									else
 									{
 										content.style.display = 'none';
-										title.innerText = '';
-										mxUtils.write(title, mxResources.get('loading') + '...');
+										this.setTitleText(title, mxResources.get('loading') + '...');
 									}
 								}
 							});
@@ -1704,7 +1929,7 @@
 							if (lib.data == null && lib.url != null && (!lib.preload && preloadCount >= this.maxPreloadCount))
 							{
 								this.addPalette(entry.id + '.' + k, this.editorUi.getResource(lib.title),
-									false, mxUtils.bind(this, function(content, title)
+									lib.expand == true, mxUtils.bind(this, function(content, title)
 								{
 									var dataLoaded = mxUtils.bind(this, function(images, defaultTags)
 									{
@@ -1715,8 +1940,7 @@
 									});
 
 									content.style.display = 'none';
-									title.innerText = '';
-									mxUtils.write(title, mxResources.get('loading') + '...');
+									this.setTitleText(title, mxResources.get('loading') + '...');
 									
 									var url = lib.url;
 									
@@ -1728,8 +1952,7 @@
 									this.editorUi.editor.loadUrl(url, mxUtils.bind(this, function(data)
 									{
 										content.style.display = 'block';
-										title.innerText = '';
-										mxUtils.write(title, this.editorUi.getResource(lib.title));
+										this.setTitleText(title, this.editorUi.getResource(lib.title));
 
 										try
 										{
@@ -1755,7 +1978,7 @@
 							else
 							{							
 								this.addPalette(entry.id + '.' + k, this.editorUi.getResource(lib.title),
-									false, mxUtils.bind(this, function(c, t)
+									lib.expand == true, mxUtils.bind(this, function(c, t)
 								{
 									content = c;
 									title = t;
@@ -1863,24 +2086,501 @@
 	}
 
 	/**
-	 * Extracs icons from the search result.
+	 * Extracs icons from the search result. Entries with a data property
+	 * (server-side inlining, see Editor.inlineExtIcons) produce
+	 * self-contained cells; others reference the remote image URL.
 	 */
 	Sidebar.prototype.extractIconsFromResponse = function(res, results)
 	{
 		for (var i = 0; i < res.images.length; i++)
 		{
-			(mxUtils.bind(this, function(url, width, height)
+			(mxUtils.bind(this, function(img)
 			{
 				results.push(mxUtils.bind(this, function()
 				{
 					return this.createVertexTemplate('shape=image;html=1;verticalAlign=top;' +
 						'verticalLabelPosition=bottom;labelBackgroundColor=#ffffff;imageAspect=0;' +
-						'aspect=fixed;image=' + url, width, height, '');
+						'aspect=fixed;image=' + ((img.data != null) ? img.data : img.url),
+						img.width, img.height, '');
 				}));
-			}))(res.images[i].url, res.images[i].width, res.images[i].height);
+			}))(res.images[i]);
 		}
 	};
-	
+
+	/**
+	 * Returns true if the grouped icon service (ICON_SERVICE_PATH) is
+	 * available. Falls back to the flat ICONSEARCH_PATH protocol otherwise.
+	 */
+	Sidebar.prototype.isIconServiceEnabled = function()
+	{
+		return typeof ICON_SERVICE_PATH !== 'undefined' && ICON_SERVICE_PATH != null;
+	};
+
+	/**
+	 * Returns the request URL for an icon search page in the active
+	 * protocol.
+	 */
+	Sidebar.prototype.getIconSearchUrl = function(searchTerms, count, page)
+	{
+		return (this.isIconServiceEnabled() ? ICON_SERVICE_PATH + '/search' :
+			ICONSEARCH_PATH) + '?q=' + encodeURIComponent(searchTerms) +
+			'&p=' + page + '&c=' + count +
+			((this.isIconServiceEnabled() && Editor.inlineExtIcons) ? '&inline=1' : '');
+	};
+
+	/**
+	 * Returns the parsed response of the given icon search request or null
+	 * if the request failed or the response is not JSON, eg. the index page
+	 * that hosts without an icon service return for unknown paths (Cloudflare
+	 * Pages branch previews). Icon results are optional so such responses
+	 * are ignored.
+	 */
+	Sidebar.prototype.parseIconSearchResponse = function(req)
+	{
+		if (req.getStatus() >= 200 && req.getStatus() <= 299 &&
+			req.getText() != null && req.getText().length > 0)
+		{
+			try
+			{
+				return JSON.parse(req.getText());
+			}
+			catch (e)
+			{
+				// ignore - not an icon service response
+			}
+		}
+
+		return null;
+	};
+
+	/**
+	 * Maximum number of chips above the search results (matching built-in
+	 * libraries and icon service sets combined).
+	 */
+	Sidebar.prototype.maxSearchResultChips = 4;
+
+	/**
+	 * Search tokens that never select a built-in library chip on their own
+	 * (they would prefix-match unrelated titles, eg. "and" - Android,
+	 * "off" - Office).
+	 */
+	Sidebar.prototype.libraryChipStopwords = ['and', 'the', 'for', 'with', 'off', 'from'];
+
+	/**
+	 * More Shapes entries that are never offered as chips - superseded
+	 * versions where only the latest library of a family should be
+	 * suggested (all remain available via More Shapes and search).
+	 */
+	Sidebar.prototype.libraryChipExcluded = ['uml', 'aws3', 'aws4b', 'aws4r', 'cisco',
+		'network', 'citrix', 'gcp2', 'archimate'];
+
+	/**
+	 * Search ranking weights for superseded libraries - on equal search
+	 * scores, shapes from the latest library of a family rank above the
+	 * ones from its predecessors (eg. "aws" lists AWS 2026 shapes before
+	 * AWS18 and AWS17), independent of the order in which the palettes
+	 * were added to the search index. Only breaks ties, so a demoted
+	 * shape that matches the search terms better still ranks first. The
+	 * default UML library is not demoted as it is enabled by default.
+	 */
+	Sidebar.prototype.librarySearchWeights = {aws3: -2, aws4b: -1, aws4r: -1,
+		azure: -1, cisco: -1, citrix: -1, gcp2: -1, network: -1,
+		veeam: -1, archimate: -1};
+
+	/**
+	 * Stores the icon sets returned for the given search terms and shows
+	 * them as chips if the results header has already been rendered (the
+	 * sets can arrive before or after the header depending on whether the
+	 * icon request blocked the search callback).
+	 */
+	Sidebar.prototype.setIconSearchSets = function(terms, sets)
+	{
+		this.lastIconSearchSets = {terms: terms, sets: (sets != null) ? sets : []};
+
+		if (this.iconSearchSetsContainer != null &&
+			this.iconSearchSetsTerms == terms)
+		{
+			this.populateIconSearchSets(this.iconSearchSetsContainer,
+				this.lastIconSearchSets.sets);
+		}
+	};
+
+	/**
+	 * Returns the More Shapes entries (built-in libraries) that match the
+	 * given search terms and are not currently shown in the sidebar.
+	 */
+	Sidebar.prototype.getMatchingLibraryChips = function(searchTerms)
+	{
+		var chips = [];
+
+		if (this.entries != null && searchTerms != null)
+		{
+			var tokens = [];
+			var temp = searchTerms.toLowerCase().split(/[^a-z0-9]+/);
+
+			for (var i = 0; i < temp.length; i++)
+			{
+				if (temp[i].length > 1 && mxUtils.indexOf(
+					this.libraryChipStopwords, temp[i]) < 0)
+				{
+					tokens.push(temp[i]);
+				}
+			}
+
+			if (tokens.length > 0)
+			{
+				for (var i = 0; i < this.entries.length; i++)
+				{
+					var section = this.entries[i];
+
+					for (var j = 0; section.entries != null &&
+						j < section.entries.length; j++)
+					{
+						var entry = section.entries[j];
+
+						if (chips.length < this.maxSearchResultChips &&
+							entry.id != 'search' && entry.id != '.scratchpad' &&
+							mxUtils.indexOf(this.libraryChipExcluded, entry.id) < 0 &&
+							this.getConfigurationById(entry.id) != null &&
+							!this.isEntryVisible(entry.id) &&
+							this.isLibraryChipMatch(entry, tokens))
+						{
+							chips.push(entry);
+						}
+					}
+				}
+			}
+		}
+
+		return chips;
+	};
+
+	/**
+	 * Returns true if a search token matches a word of the entry title or
+	 * ID - exact for short tokens, prefix in either direction otherwise
+	 * (eg. "uml" - "UML 2.5"/uml25, "networks" - "Network 2025").
+	 */
+	Sidebar.prototype.isLibraryChipMatch = function(entry, tokens)
+	{
+		var words = (entry.title + ' ' + entry.id).toLowerCase().split(/[^a-z0-9]+/);
+
+		for (var i = 0; i < tokens.length; i++)
+		{
+			for (var j = 0; j < words.length; j++)
+			{
+				var t = tokens[i];
+				var w = words[j];
+
+				if (w.length > 1 && (w == t ||
+					(t.length > 2 && w.substring(0, t.length) == t) ||
+					(w.length > 2 && t.substring(0, w.length) == w)))
+				{
+					return true;
+				}
+			}
+		}
+
+		return false;
+	};
+
+	/**
+	 * Shows the given More Shapes entry in the sidebar, persists the change
+	 * like the More Shapes dialog and scrolls to its first palette.
+	 */
+	Sidebar.prototype.enableLibraryEntry = function(id)
+	{
+		var libs = ['search'];
+
+		for (var i = 0; i < this.configuration.length; i++)
+		{
+			var entryId = this.configuration[i].id;
+
+			if (entryId != 'search' && this.isEntryVisible(entryId))
+			{
+				libs.push(entryId);
+			}
+		}
+
+		if (this.customEntries != null)
+		{
+			for (var i = 0; i < this.customEntries.length; i++)
+			{
+				var section = this.customEntries[i] || {};
+
+				for (var j = 0; section.entries != null && j < section.entries.length; j++)
+				{
+					if (this.isEntryVisible(section.entries[j].id))
+					{
+						libs.push(section.entries[j].id);
+					}
+				}
+			}
+		}
+
+		if (mxUtils.indexOf(libs, id) < 0)
+		{
+			libs.push(id);
+		}
+
+		this.showEntries(libs.join(';'), isLocalStorage);
+
+		// Scrolls to the first palette of the entry
+		var config = this.getConfigurationById(id);
+		var lib = (config != null && config.libs != null && config.libs.length > 0) ?
+			((config.prefix != null ? config.prefix : '') + config.libs[0]) : id;
+		this.openLibraries([{id: id, lib: lib}]);
+	};
+
+	/**
+	 * Creates a chip for the search results header.
+	 */
+	Sidebar.prototype.createSearchResultChip = function(label, tooltip)
+	{
+		var dark = Editor.isDarkMode();
+		var chip = document.createElement('div');
+		chip.setAttribute('title', tooltip);
+		chip.style.cssText = 'display:inline-block;max-width:96%;overflow:hidden;' +
+			'text-overflow:ellipsis;white-space:nowrap;cursor:pointer;' +
+			'font-size:11px;padding:2px 8px;margin:0 4px 4px 0;' +
+			'border-radius:10px;border:1px solid ' +
+			(dark ? '#505759' : '#d0d0d0') + ';background:' +
+			(dark ? 'rgba(255,255,255,0.06)' : '#f5f5f5') + ';';
+		mxUtils.write(chip, '+ ' + label);
+
+		return chip;
+	};
+
+	/**
+	 * Returns true if the given icon set's generated library is already in
+	 * the sidebar (mirrors the ID normalization and duplicate check in
+	 * App.loadLibraries, including pending loads).
+	 */
+	Sidebar.prototype.isIconSetInstalled = function(set)
+	{
+		try
+		{
+			var id = encodeURIComponent(decodeURIComponent('U' + set.libraryUrl));
+
+			return (this.editorUi.loadedLibraries != null &&
+				this.editorUi.loadedLibraries[id] != null) ||
+				this.palettes[id] != null;
+		}
+		catch (e)
+		{
+			// ignore
+		}
+
+		return false;
+	};
+
+	/**
+	 * Renders the chip row above the search results: matching built-in
+	 * libraries first (shown in the sidebar on click), then the matching
+	 * icon sets (installed as custom libraries via the existing plumbing,
+	 * persisted in settings, removable via the palette). Sets whose library
+	 * is already installed are skipped. The total is capped at
+	 * maxSearchResultChips so the chips do not overwhelm the actual results.
+	 */
+	Sidebar.prototype.populateIconSearchSets = function(container, sets)
+	{
+		container.innerHTML = '';
+		var entries = (this.iconSearchLibraryChips != null) ?
+			this.iconSearchLibraryChips : [];
+		sets = (sets != null && this.editorUi.loadLibraries != null) ? sets : [];
+		var temp = [];
+
+		for (var i = 0; i < sets.length; i++)
+		{
+			if (!this.isIconSetInstalled(sets[i]))
+			{
+				temp.push(sets[i]);
+			}
+		}
+
+		sets = temp;
+		var max = this.maxSearchResultChips;
+
+		if (entries.length == 0 && sets.length == 0)
+		{
+			container.style.display = 'none';
+			return;
+		}
+
+		container.style.display = 'block';
+
+		for (var i = 0; i < entries.length && i < max; i++)
+		{
+			(mxUtils.bind(this, function(entry)
+			{
+				var chip = this.createSearchResultChip(entry.title,
+					mxResources.get('openLibrary') + ': ' + entry.title);
+
+				// Re-rendered after a click when the icon sets arrive
+				if (this.isEntryVisible(entry.id))
+				{
+					chip.style.opacity = '0.5';
+					chip.style.pointerEvents = 'none';
+				}
+
+				mxEvent.addListener(chip, 'click', mxUtils.bind(this, function(evt)
+				{
+					this.enableLibraryEntry(entry.id);
+					chip.style.opacity = '0.5';
+					chip.style.pointerEvents = 'none';
+					mxEvent.consume(evt);
+				}));
+
+				container.appendChild(chip);
+			}))(entries[i]);
+		}
+
+		for (var i = 0; i < sets.length && entries.length + i < max; i++)
+		{
+			(mxUtils.bind(this, function(set)
+			{
+				var chip = this.createSearchResultChip(set.name + ' (' + set.iconCount + ')',
+					mxResources.get('addToLibrary') + ': ' +
+					set.name + ' (' + set.iconCount + ')');
+
+				mxEvent.addListener(chip, 'click', mxUtils.bind(this, function(evt)
+				{
+					this.editorUi.loadLibraries(['U' + set.libraryUrl]);
+					chip.style.opacity = '0.5';
+					chip.style.pointerEvents = 'none';
+					mxEvent.consume(evt);
+				}));
+
+				container.appendChild(chip);
+			}))(sets[i]);
+		}
+	};
+
+	/**
+	 * Adds the chip row above the first page of search results. Built-in
+	 * library matches are rendered immediately, matching icon sets are
+	 * added when the service response arrives.
+	 */
+	Sidebar.prototype.insertSearchResultsHeader = function(div, searchTerm, page)
+	{
+		if (page == 1)
+		{
+			var chips = this.getMatchingLibraryChips(searchTerm);
+
+			if (chips.length > 0 || (this.isIconServiceEnabled() &&
+				!this.editorUi.isOffline()))
+			{
+				var container = document.createElement('div');
+				container.style.display = 'none';
+				container.style.width = '100%';
+				div.appendChild(container);
+				this.iconSearchSetsContainer = container;
+				this.iconSearchSetsTerms = searchTerm;
+				this.iconSearchLibraryChips = chips;
+
+				if (this.lastIconSearchSets != null &&
+					this.lastIconSearchSets.terms == searchTerm)
+				{
+					this.populateIconSearchSets(container, this.lastIconSearchSets.sets);
+				}
+				else if (chips.length > 0)
+				{
+					this.populateIconSearchSets(container, null);
+				}
+			}
+		}
+	};
+
+	/**
+	 * Fetches the icon sets for the given terms without adding icon results
+	 * (used when the local shape results are plentiful so no icons are
+	 * appended, but matching sets should still be offered).
+	 */
+	Sidebar.prototype.fetchIconSearchSets = function(searchTerms)
+	{
+		mxUtils.get(this.getIconSearchUrl(searchTerms, 8, 0),
+			mxUtils.bind(this, function(req)
+		{
+			try
+			{
+				var res = this.parseIconSearchResponse(req);
+
+				if (res != null && res.sets != null)
+				{
+					this.setIconSearchSets(searchTerms, res.sets);
+				}
+			}
+			catch (e)
+			{
+				// ignore - chips are optional
+			}
+		}), function()
+		{
+			// ignore - chips are optional
+		});
+	};
+
+	/**
+	 * Queries the icon provider for an image-only search and returns the
+	 * results via the given callback. Used by the "Search Images" omnibox
+	 * option. Pagination is via the 0-based page (p=page); the provider
+	 * uses a fixed page size and ignores the requested count, so "more
+	 * results" is signalled by a non-empty page (paging stops when a page
+	 * comes back empty) rather than by a full page (== count).
+	 */
+	Sidebar.prototype.searchIcons = function(searchTerms, count, page, success)
+	{
+		var results = [];
+
+		mxUtils.get(this.getIconSearchUrl(searchTerms, count, page),
+			mxUtils.bind(this, function(req)
+		{
+			try
+			{
+				var res = this.parseIconSearchResponse(req);
+
+				// Ignores response if nothing or error returned
+				if (res == null)
+				{
+					success(results, page * count, false, searchTerms);
+				}
+				else if (res.images == null)
+				{
+					success(results, page * count, false, searchTerms);
+					this.editorUi.handleError(res);
+				}
+				else
+				{
+					if (res.sets != null)
+					{
+						this.setIconSearchSets(searchTerms, res.sets);
+					}
+
+					this.extractIconsFromResponse(res, results);
+					success(results, page * count + results.length,
+						results.length > 0, searchTerms);
+				}
+			}
+			catch (e)
+			{
+				success(results, page * count, false, searchTerms);
+				this.editorUi.handleError(e);
+			}
+		}), mxUtils.bind(this, function()
+		{
+			success(results, page * count, false, searchTerms);
+		}));
+	};
+
+	/**
+	 * Image search is available when an icon provider is configured and the
+	 * editor is online (mirrors the icon results appended to shape search).
+	 */
+	Sidebar.prototype.isImageSearchSupported = function()
+	{
+		return (this.isIconServiceEnabled() || ICONSEARCH_PATH != null) &&
+			!this.editorUi.isOffline();
+	};
+
 	/**
 	 * Returns true if the search index was loaded.
 	 */
@@ -1902,62 +2602,97 @@
 	};
 
 	/**
-	 * Adds server icon results to local search results
+	 * A refresh removes the entries of the search index too, so they are
+	 * added again with the next search (see updateSearchIndex).
+	 */
+	var sidebarResetEntries = Sidebar.prototype.resetEntries;
+
+	Sidebar.prototype.resetEntries = function()
+	{
+		sidebarResetEntries.apply(this, arguments);
+
+		if (Object.prototype.hasOwnProperty.call(this, 'searchIndexData'))
+		{
+			delete this.searchIndexData;
+		}
+	};
+
+	/**
+	 * Adds server icon results to local search results. If quiet is true, an
+	 * error of the icon service shows no dialog (the search as you type of the
+	 * shape picker in Fusion, searchShapePickerEntries).
 	 */
 	var sidebarSearchEntries = Sidebar.prototype.searchEntries;
 	
-	Sidebar.prototype.searchEntries = function(searchTerms, count, page, success, error, searchClosedLibraries)
+	Sidebar.prototype.searchEntries = function(searchTerms, count, page, success, error, searchClosedLibraries, imagesOnly, quiet)
 	{
 		var succ = success;
 		this.updateSearchIndex();
-		
-		if (ICONSEARCH_PATH != null && searchClosedLibraries)
+
+		// Image-only search bypasses the local shape index and queries the
+		// icon provider directly (the "Search Images" omnibox option).
+		if (imagesOnly)
+		{
+			if (this.isImageSearchSupported())
+			{
+				this.searchIcons(searchTerms, count, page, success);
+			}
+			else
+			{
+				success([], 0, false, searchTerms);
+			}
+
+			return;
+		}
+
+		if ((this.isIconServiceEnabled() || ICONSEARCH_PATH != null) && searchClosedLibraries)
 		{
 			success = mxUtils.bind(this, function(results, len, more, terms)
 			{
 				if (!this.editorUi.isOffline() && results.length <= count / 4)
 				{
 					var pg = page - Math.ceil((len - count / 4) / count);
-	
-					mxUtils.get(ICONSEARCH_PATH + '?q=' + encodeURIComponent(searchTerms) +
-						'&p=' + pg + '&c=' + count, mxUtils.bind(this, function(req)
+
+					mxUtils.get(this.getIconSearchUrl(searchTerms, count, pg),
+						mxUtils.bind(this, function(req)
 					{
 						try
 						{
+							var res = this.parseIconSearchResponse(req);
+
 							// Ignore response if nothing or error returned
-							if (req.getStatus() >= 200 && req.getStatus() <= 299 &&
-								req.getText() != null && req.getText().length > 0)
+							if (res == null)
 							{
-								try
+								succ(results, len, false, terms);
+							}
+							else if (res.images == null)
+							{
+								succ(results, len, false, terms);
+
+								if (!quiet)
 								{
-									var res = JSON.parse(req.getText());
-									
-									if (res == null || res.images == null)
-									{
-										succ(results, len, false, terms);
-										this.editorUi.handleError(res);
-									}
-									else
-									{
-										this.extractIconsFromResponse(res, results);
-										succ(results, (page - 1) * count + results.length, res.images.length == count, terms);
-									}
-								}
-								catch (e)
-								{
-									succ(results, len, false, terms);
-									this.editorUi.handleError(e);
+									this.editorUi.handleError(res);
 								}
 							}
 							else
 							{
-								succ(results, len, false, terms);
+								if (res.sets != null)
+								{
+									this.setIconSearchSets(searchTerms, res.sets);
+								}
+
+								this.extractIconsFromResponse(res, results);
+								succ(results, (page - 1) * count + results.length, res.images.length == count, terms);
 							}
 						}
 						catch (e)
 						{
 							succ(results, len, false, terms);
-							this.editorUi.handleError(e);
+
+							if (!quiet)
+							{
+								this.editorUi.handleError(e);
+							}
 						}
 					},
 					function()
@@ -1967,6 +2702,14 @@
 				}
 				else
 				{
+					// No icon results are appended, but matching sets are
+					// still offered as chips on the first page.
+					if (page == 0 && this.isIconServiceEnabled() &&
+						!this.editorUi.isOffline())
+					{
+						this.fetchIconSearchSets(searchTerms);
+					}
+
 					succ(results, len, more || !this.editorUi.isOffline(), terms);
 				}
 			});

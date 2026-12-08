@@ -8,6 +8,7 @@
 {
 
 var _token = null;
+var _idToken = null;
 var pickers = {};
 
 window.DriveClient = function(editorUi, isExtAuth)
@@ -43,8 +44,12 @@ window.DriveClient = function(editorUi, isExtAuth)
 	this.appId = window.DRAWIO_GOOGLE_APP_ID || '671128082532';
 	this.clientId = window.DRAWIO_GOOGLE_CLIENT_ID || '671128082532-jhphbq6d0e1gnsus9mn7vf8a6fjn10mp.apps.googleusercontent.com';
 	
+	// Also lists .drawio files uploaded as octet-stream or XML, .drawio.png and
+	// .drawio.svg files and Visio files, which getFile opens or converts
 	this.mimeTypes = this.xmlMimeType + ',application/mxe,application/mxr,' +
-		'application/vnd.jgraph.mxfile.realtime,application/vnd.jgraph.mxfile.rtlegacy';
+		'application/vnd.jgraph.mxfile.realtime,application/vnd.jgraph.mxfile.rtlegacy,' +
+		'application/octet-stream,application/xml,text/xml,image/png,image/svg+xml,' +
+		'application/vnd.visio,application/vnd.visio2013,application/vnd.ms-visio.drawing';
 	
 	var authInfo = JSON.parse(this.token);
 	
@@ -62,14 +67,34 @@ mxUtils.extend(DriveClient, mxEventSource);
 mxUtils.extend(DriveClient, DrawioClient);
 
 DriveClient.prototype.redirectUri = window.DRAWIO_SERVER_URL + 'google';
-DriveClient.prototype.GDriveBaseUrl = 'https://www.googleapis.com/drive/v2';
+DriveClient.prototype.licenseUrl = '/ws/license';
 
 /**
- * OAuth 2.0 scopes for installing Drive Apps.
+ * Endpoint of the ws worker that answers the settings of the user's
+ * organization (getOrgSettings).
+ */
+DriveClient.prototype.orgSettingsUrl = '/ws/settings';
+DriveClient.prototype.GDriveBaseUrl = 'https://www.googleapis.com/drive/v2';
+DriveClient.prototype.GDriveV3BaseUrl = 'https://www.googleapis.com/drive/v3';
+
+/**
+ * OAuth 2.0 scopes for installing Drive Apps. With userinfo.email, Google
+ * puts the verified email address into the ID token, whose domain the licence
+ * endpoint counts users under (App.reportDriveUse). drive.appdata is draw.io's
+ * hidden folder in the user's Drive, where the usage marker remembers that
+ * the user was counted this month (getUsageMarker). Sign-ins from before
+ * these scopes don't have them until the user grants them.
  */
 DriveClient.prototype.scopes = ['https://www.googleapis.com/auth/drive.file',
 								'https://www.googleapis.com/auth/drive.install',
-								'https://www.googleapis.com/auth/userinfo.profile'];
+								'https://www.googleapis.com/auth/userinfo.profile',
+								'https://www.googleapis.com/auth/userinfo.email',
+								'https://www.googleapis.com/auth/drive.appdata'];
+
+/**
+ * Name of the usage marker in the user's app data folder (getUsageMarker).
+ */
+DriveClient.prototype.usageMarkerName = 'drawio-usage';
 
 /**
  * Contains the hostname of the old app.
@@ -139,6 +164,96 @@ DriveClient.prototype.tokenRefreshInterval = 0;
 DriveClient.prototype.lastTokenRefresh = 0;
 
 /**
+ * Part of the lifetime of an access token after which it is renewed: by the
+ * timer, and when the tab is shown or gets the focus. Default is 0.9.
+ */
+DriveClient.prototype.tokenRenewalRatio = 0.9;
+
+/**
+ * Delay in ms of the first retry after a silent renewal that failed without
+ * a definite answer (see isRefreshTokenRejected). Each further failure
+ * doubles it up to tokenRenewalMaxDelay, with a jitter of +/-25 % so that the
+ * tabs spread out. Default is 15 s.
+ */
+DriveClient.prototype.tokenRenewalBackoff = 15000;
+
+/**
+ * Longest delay in ms between the retries of a silent renewal. Default is 15 min.
+ */
+DriveClient.prototype.tokenRenewalMaxDelay = 900000;
+
+/**
+ * Number of retries of a silent renewal by the timer, after which only the
+ * focus, the visibility, another tab or a request renew. Default is 10
+ * (about 1.5 h with the defaults above).
+ */
+DriveClient.prototype.tokenRenewalMaxRetries = 10;
+
+/**
+ * Time in ms after which a silent renewal without an answer counts as
+ * failed, and that a renewal waits for or holds the lock of the state cookie
+ * (see withTokenLock). Default is 30 s.
+ */
+DriveClient.prototype.tokenRenewalTimeout = 30000;
+
+/**
+ * Number of silent renewals that failed in a row.
+ */
+DriveClient.prototype.tokenRenewalFailures = 0;
+
+/**
+ * Name of the BroadcastChannel on which the tabs of this origin say that they
+ * got a new token, so that the others renew theirs with the refresh token in
+ * the cookie. The token itself is never sent.
+ */
+DriveClient.prototype.tokenChannelName = 'drawio-drive-auth';
+
+/**
+ * Name of the Web Lock that a silent renewal holds from its state to the
+ * answer, and a sign-in while it gets its state. Until Nov 2026 the auth
+ * worker kept the state of a sign-in in one cookie for all tabs
+ * (__Host-auth-state-google), so the state of a second renewal replaced that
+ * of the first one, whose refresh got a 401. The worker and AbsAuth.java keep
+ * a cookie for each pending state now (the worker 3 for Google, see
+ * STATE_SLOTS in auth.mjs, AbsAuth.java 8 for each service); the lock stays for the
+ * servers before that (a self-hosted servlet that is not updated, a rollback
+ * of the worker).
+ */
+DriveClient.prototype.tokenLockName = 'drawio-auth-state-google';
+
+/**
+ * Longest wait in ms of a sign-in for the lock (tokenLockName) before it
+ * gets its state without it, so that its window still opens within the time
+ * that browsers allow after the click.
+ */
+DriveClient.prototype.tokenSignInWait = 2000;
+
+/**
+ * Counts the tokens of this client (updateAuthInfo), so that the answer of
+ * a refresh knows if a newer token arrived meanwhile.
+ */
+DriveClient.prototype.tokenGeneration = 0;
+
+/**
+ * Counts the sign-ins to the account of this tab in other tabs
+ * (tokenChannelName), each of which may have put a new refresh token in the
+ * cookie, so that the rejection of a refresh that was sent before does not
+ * sign out (see authorizeStep2).
+ */
+DriveClient.prototype.tokenSignInsElsewhere = 0;
+
+/**
+ * Time of the last failed silent renewal (Date.now), 0 for none.
+ */
+DriveClient.prototype.tokenRenewalFailed = 0;
+
+/**
+ * Start of the text of the auth worker's 400 for a refresh without a refresh
+ * token for the account in its cookie (auth.mjs).
+ */
+DriveClient.prototype.refreshTokenMissing = 'Error: Third-party cookies may be blocked';
+
+/**
  * Executes the first step for connecting to Google Drive.
  */
 DriveClient.prototype.maxRetries = 5;
@@ -163,16 +278,6 @@ DriveClient.prototype.mimeTypeCheckCoolOff = 60000;
  */
 DriveClient.prototype.user = null;
 
-/**
- * Executes auth in same window (no popups)
- */
-DriveClient.prototype.sameWinAuthMode = false;
-
-/**
- * Redirect URL of samw window mode that will get the token
- */
-DriveClient.prototype.sameWinRedirectUrl = null;
-
 
 /**
  * Authorizes the client, gets the userId and calls <open>.
@@ -184,6 +289,7 @@ DriveClient.prototype.setUser = function(user)
 	if (this.user == null)
 	{
 		this.userId = null;
+		this.tokenRenewalFailures = 0;
 		
 		if (this.tokenRefreshThread != null)
 		{
@@ -242,24 +348,110 @@ DriveClient.prototype.getUsersList = function()
 	return users;
 };
 
+/**
+ * The stores of the Google accounts of the app on an origin: the editor's and
+ * the read-only viewer's (the constructor). Both have the same client ID, so
+ * their accounts share the token cookies of the auth worker and servlet.
+ */
+DriveClient.authStoreNames = ['gDriveAuthInfo', 'gDriveViewerAuthInfo'];
+
+/**
+ * Whether the app has no Google account but the given one: the logout of that
+ * account then says so (the header X-Auth-Last-Account), and the auth worker
+ * and servlet delete the token cookie of all accounts of before (until Nov
+ * 2026) and the marks of its logouts, also where it has the entry of an
+ * account the app no longer has, which never logs out (review of #1880). Only
+ * this flag goes to the server, never the other accounts' IDs. The accounts
+ * of the app are those of every store of authStoreNames, as all of them share
+ * the token cookies (until Codex on #1881 only the store of the logout). False
+ * where the stored accounts can't be read.
+ */
+DriveClient.prototype.isLastAccount = function(userId)
+{
+	try
+	{
+		var names = DriveClient.authStoreNames;
+
+		for (var i = 0; i < names.length; i++)
+		{
+			// The store as its client reads it: localStorage, else the
+			// sessionStorage of the tab (a sign-in without Remember), else
+			// its cookie where there is no localStorage. Never both storages:
+			// a logout writes the accounts that are left to localStorage
+			// (clearPersistentToken), so sessionStorage keeps the accounts of
+			// before next to a remembered one (pre-review of this fix)
+			var authInfo = JSON.parse(DrawioClient.prototype.getPersistentToken.call(
+				{cookieName: names[i]}, true)) || {};
+
+			for (var id in authInfo)
+			{
+				if (id != 'current' && id != userId)
+				{
+					return false;
+				}
+			}
+		}
+
+		return true;
+	}
+	catch (e)
+	{
+		return false;
+	}
+};
+
 DriveClient.prototype.logout = function()
 {
-	//Send to server to clear refresh token cookie
-	this.ui.editor.loadUrl(this.redirectUri + '?doLogout=1&userId=' + this.userId + '&state=' + encodeURIComponent('cId=' + this.clientId + '&domain=' + window.location.host));
+	//Send to server to clear refresh token cookie. The flag of the last account
+	//is a header, never in the URL: any page can load that URL from this
+	//browser (as an image, or as the URL of a diagram) with a user ID that it
+	//knows, and it would delete the tokens of the other accounts of the cookie
+	//of before (review of #1871). Another site can't send the header with
+	//cookies, and the servers take it only from a GET of this origin
+	this.ui.editor.loadUrl(this.redirectUri + '?doLogout=1&userId=' + this.userId +
+		'&state=' + encodeURIComponent('cId=' + this.clientId + '&domain=' + window.location.host),
+		null, null, null, null, null, null, (this.isLastAccount(this.userId)) ?
+		{'X-Auth-Last-Account': '1'} : null);
 	this.clearPersistentToken();
 	this.setUser(null);
 	_token = null;
+	_idToken = null;
+	// Ends the renewals on focus and the messages of the other tabs, which the
+	// first token started (startTokenSync); the next token starts them again
+	this.stopTokenSync();
+	// Drops the Home screen listings (file names) of the account
+	this.ui.homeCache = null;
+
+	// The next user of this browser must not get this account's org settings
+	if (typeof OrgSettings !== 'undefined' && isLocalStorage)
+	{
+		try
+		{
+			localStorage.removeItem(OrgSettings.cacheKey);
+		}
+		catch (e)
+		{
+			// ignore
+		}
+	}
 };
 
 /**
- * Authorizes the client, gets the userId and calls <open>.
+ * Authorizes the client, gets the userId and calls <open>. The optional
+ * cancelFn is called if the sign-in dialog closes without a sign-in, and
+ * a sign-in that completes after that only keeps the token. The optional
+ * fileLoad is the load of a file that the sign-in is for (see
+ * App.showAuthDialog), null for none.
  */
-DriveClient.prototype.execute = function(fn)
+DriveClient.prototype.execute = function(fn, cancelFn, fileLoad)
 {
 	// Handles error in immediate authorize call via callback that shows a
 	// UI with a button that executes the second non-immediate authorize
 	var fallback = mxUtils.bind(this, function(resp)
 	{
+		var authorized = false;
+		var cancelled = false;
+
 		// Remember is an argument for the callback that executes
 		// when the user clicks the authorize button in the UI and
 		// success executes after successful authorization.
@@ -267,12 +459,17 @@ DriveClient.prototype.execute = function(fn)
 		{
 			this.authorize(false, mxUtils.bind(this, function()
 			{
-				if (success != null)
+				if (!cancelled)
 				{
-					success();
+					authorized = true;
+
+					if (success != null)
+					{
+						success();
+					}
+
+					fn();
 				}
-				
-				fn();
 			}), mxUtils.bind(this, function(resp)
 			{
 				var msg = (resp.message != null) ? resp.message : mxResources.get('cannotLogin');
@@ -288,14 +485,26 @@ DriveClient.prototype.execute = function(fn)
 					}
 				}
 				
-				this.logout();
+				// A sign-in that was declined or failed in its window leaves
+				// the accounts as they are
+				if (resp == null || !resp.declined)
+				{
+					this.logout();
+				}
 				
 				this.ui.showError(mxResources.get('error'), msg, mxResources.get('help'), mxUtils.bind(this, function()
 				{
 					this.ui.openLink('https://www.drawio.com/doc/faq/gsuite-authorisation-troubleshoot');
 				}), null, mxResources.get('ok'));
 			}), remember);
-		}));
+		}), (cancelFn != null) ? function()
+		{
+			if (!authorized)
+			{
+				cancelled = true;
+				cancelFn();
+			}
+		} : null, null, fileLoad);
 	});
 	
 	// First immediate authorize attempt
@@ -303,7 +512,10 @@ DriveClient.prototype.execute = function(fn)
 };
 
 /**
- * Executes the given request.
+ * Executes the given request. The optional reqObj.fileLoad is the load of a
+ * file that the sign-in of this request is for (see execute), null for none
+ * (eg. a request in the background, which must not end an unrelated load).
+ * Default is the load that is current as this request starts.
  */
 DriveClient.prototype.executeRequest = function(reqObj, success, error)
 {
@@ -312,9 +524,26 @@ DriveClient.prototype.executeRequest = function(reqObj, success, error)
 		var acceptResponse = true;
 		var timeoutThread = null;
 		var retryCount = 0;
+		// True after this request got a new token, so the next authentication
+		// error is final. It belongs to the request as requests overlap, and
+		// the success or failure of another one says nothing about this token
+		var retryAuth = false;
+		// Parallel requests (listings) run beside the others: they don't
+		// cancel or replace the pending retry of the current request, and
+		// closing the sign-in dialog calls error instead of leaving them
+		var parallel = reqObj.parallel == true;
+		var authCancelled = (parallel && error != null) ? function()
+		{
+			error({code: 401, message: mxResources.get('cancel')});
+		} : null;
+		// The load of a file that is current as this request starts (eg. the
+		// request of App.loadFile): a sign-in that it asks for once a newer
+		// load has started is not the one of that load (App.showAuthDialog)
+		var fileLoad = (reqObj.fileLoad !== undefined) ? reqObj.fileLoad :
+			((this.ui.currentFileLoad != null) ? this.ui.currentFileLoad : null);
 		
 		// Cancels any pending requests
-		if (this.requestThread != null)
+		if (!parallel && this.requestThread != null)
 		{
 			window.clearTimeout(this.requestThread);
 		}
@@ -323,8 +552,11 @@ DriveClient.prototype.executeRequest = function(reqObj, success, error)
 		{
 			try
 			{
-				this.requestThread = null;
-				this.currentRequest = reqObj;
+				if (!parallel)
+				{
+					this.requestThread = null;
+					this.currentRequest = reqObj;
+				}
 		
 				if (timeoutThread != null)
 				{
@@ -416,6 +648,7 @@ DriveClient.prototype.executeRequest = function(reqObj, success, error)
 								var data = (resp != null && resp.error != null) ? ((resp.error.data != null) ?
 									resp.error.data : resp.error.errors) : null;
 								var reason = (data != null && data.length > 0) ? data[0].reason : null; 
+								var rateLimit = /ratelimit/i.test(reason);
 								
 								// Handles special error for saving old file where mime was changed to new
 								// LATER: Check if 403 is never auth error, for now we check the message for a specific
@@ -428,34 +661,43 @@ DriveClient.prototype.executeRequest = function(reqObj, success, error)
 								}
 								// Handles authentication error
 								else if (resp != null && resp.error != null && (resp.error.code == 401 ||
-									(resp.error.code == 403 && reason != 'rateLimitExceeded')))
+									(resp.error.code == 403 && !rateLimit)))
 								{
 									// Shows an error if re-authenticated but the server still doesn't allow it
-									if ((resp.error.code == 403 && this.retryAuth) ||
-										(resp.error.code == 401 && this.retryAuth && reason == 'authError'))
+									if (retryAuth)
 									{
 										if (error != null)
 										{
 											error(resp);
 										}
-										
-										this.retryAuth = false;
 									}
 									else
 									{
-										this.retryAuth = true;
-										this.execute(fn);
+										retryAuth = true;
+										this.execute(fn, authCancelled, fileLoad);
 									}
 								}
 								// Schedules a retry if no new request was executed
 								else if (resp != null && resp.error != null && resp.error.code != 412 && resp.error.code != 404 &&
-									resp.error.code != 400 && this.currentRequest == reqObj && retryCount < this.maxRetries)
+									resp.error.code != 400 && (parallel || this.currentRequest == reqObj) &&
+									retryCount < this.maxRetries)
 								{
 									retryCount++;
 									var jitter = 1 + 0.1 * (Math.random() - 0.5);
-									this.requestThread = window.setTimeout(fn,
-										Math.round(Math.pow(2, retryCount) *
-										jitter * this.coolOff));
+									var delay = Math.round(Math.pow(2, retryCount) * jitter * this.coolOff);
+
+									// A new request cancels the retry in requestThread without calling
+									// back, so a request with a rate limit runs beside the others from here on
+									parallel = parallel || rateLimit;
+
+									if (parallel)
+									{
+										window.setTimeout(fn, delay);
+									}
+									else
+									{
+										this.requestThread = window.setTimeout(fn, delay);
+									}
 								}
 								else if (error != null)
 								{
@@ -493,7 +735,7 @@ DriveClient.prototype.executeRequest = function(reqObj, success, error)
 		// Must get token before first request in this case
 		if (_token == null || !this.authCalled)
 		{
-			this.execute(fn);
+			this.execute(fn, authCancelled, fileLoad);
 		}
 		else
 		{
@@ -550,19 +792,179 @@ DriveClient.prototype.authorize = function(immediate, success, error, remember, 
 		return;
 	}
 
-	var req = new mxXmlRequest(this.redirectUri + '?getState=1', null, 'GET');
-	
-	req.send(mxUtils.bind(this, function(req)
+	// A silent renewal belongs to the account of its start: while it waits
+	// for the lock, the tab may sign out (which makes another remembered
+	// account the current one) or choose another account
+	var userId = this.userId;
+
+	var changed = mxUtils.bind(this, function()
 	{
-		if (req.getStatus() >= 200 && req.getStatus() <= 299)
+		return immediate && userId != null && this.userId != userId;
+	});
+
+	// The window of a sign-in opens now, in the click, and gets the page of
+	// Google once the state is there (authorizeStep2): browsers allow a window
+	// only shortly after a click (WebKit about 1 s across asynchronous
+	// callbacks), and the wait for the lock of another tab's renewal (up to
+	// tokenSignInWait) and the request of the state can take longer (Claude
+	// on jgraph/drawio-dev#1962). A window that is blocked here opens with the
+	// page, as before. The window of this call closes if the sign-in fails.
+	var win = (!immediate && popup == null) ? this.createAuthWin() : null;
+	popup = (win != null) ? win : popup;
+
+	// One state at a time in all tabs, as the state cookie is one: a silent
+	// renewal holds the lock until the worker answers its refresh, a sign-in
+	// until it has its state (it then waits for the user)
+	this.withTokenLock(mxUtils.bind(this, function(release)
+	{
+		var done = function(fn)
 		{
-			this.authorizeStep2(req.getText(), immediate, success, error, remember, popup);
-		}
-		else if (error != null)
+			return function()
+			{
+				release();
+
+				if (fn != null)
+				{
+					fn.apply(this, arguments);
+				}
+			};
+		};
+
+		var fail = function()
 		{
-			error(req);
+			if (win != null && !win.closed)
+			{
+				try
+				{
+					win.close();
+				}
+				catch (e)
+				{
+					// ignore
+				}
+			}
+
+			done(error).apply(this, arguments);
+		};
+
+		try
+		{
+			if (changed())
+			{
+				fail({message: mxResources.get('cannotLogin')});
+			}
+			else
+			{
+				var req = new mxXmlRequest(this.redirectUri + '?getState=1', null, 'GET');
+
+				req.send(mxUtils.bind(this, function(req)
+				{
+					if (changed())
+					{
+						fail({message: mxResources.get('cannotLogin')});
+					}
+					// The user closed the window of this call while it was blank,
+					// which would never answer: the sign-in ends as declined, which
+					// leaves the accounts as they are (Claude on jgraph/drawio-dev#1967)
+					else if (win != null && win.closed)
+					{
+						fail({message: mxResources.get('accessDenied'), declined: true});
+					}
+					else if (req.getStatus() >= 200 && req.getStatus() <= 299)
+					{
+						if (!immediate)
+						{
+							release();
+						}
+
+						this.authorizeStep2(req.getText(), immediate, done(success), fail,
+							remember, popup, release);
+					}
+					else
+					{
+						fail(req);
+					}
+				}), fail);
+			}
 		}
-	}), error);
+		catch (e)
+		{
+			fail(e);
+		}
+	}), (immediate) ? null : this.tokenSignInWait);
+};
+
+/**
+ * Runs fn with the Web Lock of the state cookie (tokenLockName), so that
+ * the states of all tabs of this origin take turns. fn gets a function that
+ * releases the lock, which may be called more than once. Without Web Locks
+ * (eg. no secure context), or if the lock is not granted in wait ms (default
+ * tokenRenewalTimeout, eg. its tab was frozen), fn runs without it, and the
+ * lock is released after tokenRenewalTimeout ms if fn does not release it.
+ */
+DriveClient.prototype.withTokenLock = function(fn, wait)
+{
+	var started = false;
+	var timeout = this.tokenRenewalTimeout;
+	wait = (wait != null) ? wait : timeout;
+
+	var run = function(release)
+	{
+		if (!started)
+		{
+			started = true;
+			fn(release);
+		}
+		else
+		{
+			release();
+		}
+	};
+
+	var locks = (typeof navigator !== 'undefined') ? navigator.locks : null;
+
+	if (locks == null || typeof locks.request !== 'function' || typeof AbortController === 'undefined' ||
+		typeof Promise === 'undefined')
+	{
+		run(function() {});
+	}
+	else
+	{
+		var controller = new AbortController();
+		var waiting = window.setTimeout(function()
+		{
+			controller.abort();
+		}, wait);
+
+		var fallback = function()
+		{
+			window.clearTimeout(waiting);
+			run(function() {});
+		};
+
+		try
+		{
+			locks.request(this.tokenLockName, {signal: controller.signal}, function()
+			{
+				window.clearTimeout(waiting);
+
+				return new Promise(function(resolve)
+				{
+					var holding = window.setTimeout(resolve, timeout);
+
+					run(function()
+					{
+						window.clearTimeout(holding);
+						resolve();
+					});
+				});
+			})['catch'](fallback);
+		}
+		catch (e)
+		{
+			fallback();
+		}
+	}
 };
 
 /**
@@ -572,12 +974,32 @@ DriveClient.prototype.updateAuthInfo = function (newAuthInfo, remember, forceUse
 {
 	_token = newAuthInfo.access_token;
 	delete newAuthInfo.access_token; //Don't store access token
+	// Only proves who the user is to the licence endpoint (checkLicense)
+	_idToken = (typeof newAuthInfo.id_token === 'string') ? newAuthInfo.id_token : null;
+	delete newAuthInfo.id_token; //Don't store ID token
 	newAuthInfo.expires = Date.now() + parseInt(newAuthInfo.expires_in) * 1000;
 	newAuthInfo.remember = remember;
 	
+	this.tokenGeneration++;
 	this.resetTokenRefresh(newAuthInfo);
 	this.authCalled = true;
-	
+	this.startTokenSync();
+	var type = (forceUserUpdate) ? 'signedIn' : 'renewed';
+
+	// A sign-in ends the failures and the pending renewal of before at once:
+	// until its lookup sets the account, userId is the one of before, whose
+	// renewal (on focus, or the retry of a renewal that times out) would put
+	// a token of that account in this tab for the account of the sign-in.
+	// The answer of the pending renewal is dropped (tokenGeneration)
+	if (forceUserUpdate)
+	{
+		this.tokenRenewalFailures = 0;
+		this.tokenRenewing = false;
+	}
+
+	// The failures of the silent renewal end once the token and the account
+	// are both there, so a renewal whose lookup of the account fails counts
+	// as failed (scheduleTokenRenewal stops after tokenRenewalMaxRetries)
 	if (forceUserUpdate || this.user == null)
 	{
 		//IE/Edge security doesn't allow access to newAuthInfo in a callback function (outside this function scope)
@@ -589,25 +1011,358 @@ DriveClient.prototype.updateAuthInfo = function (newAuthInfo, remember, forceUse
 			//Restore the auth info object to bypass IE/Edge security
 			var resAuthInfo = JSON.parse(strAuthInfo);
 			//Save user and new token
+			this.tokenRenewalFailures = 0;
 			this.setPersistentToken(resAuthInfo, !remember);
+			this.postTokenMessage(type);
 			
 			if (success != null)
 			{
 				success();
 			}											
-		}), error);
+		}), error, (forceUserUpdate) ? null : this.userId);
 	}
-	else if (success != null)
+	else
 	{
-		this.setPersistentToken(newAuthInfo, !remember);
-		success();
+		this.tokenRenewalFailures = 0;
+
+		if (success != null)
+		{
+			this.setPersistentToken(newAuthInfo, !remember);
+			this.postTokenMessage(type);
+			success();
+		}
 	}
 };
 
 /**
- * Executes the given request.
+ * Returns true if Google sent an ID token for the current user, which the
+ * ws worker's endpoints need (checkLicense, getOrgSettings).
  */
-DriveClient.prototype.authorizeStep2 = function(state, immediate, success, error, remember, popup)
+DriveClient.prototype.hasIdToken = function()
+{
+	return _idToken != null;
+};
+
+/**
+ * Posts {view: true} and/or {edit: true} (as set in usage), else {}, to the
+ * licence endpoint of the ws worker with the Google ID token of the current
+ * user, which adds the user to the viewers and/or editors of their domain
+ * this month, and passes the parsed answer to success. The ID token proves
+ * who the user is but can't read their Drive. Returns false without a
+ * request if Google sent no ID token.
+ */
+DriveClient.prototype.checkLicense = function(usage, success, error)
+{
+	if (_idToken == null)
+	{
+		return false;
+	}
+
+	var idToken = _idToken;
+	var body = {};
+
+	if (usage != null && usage.view === true)
+	{
+		body.view = true;
+	}
+
+	if (usage != null && usage.edit === true)
+	{
+		body.edit = true;
+	}
+
+	var req = new mxXmlRequest(this.licenseUrl, JSON.stringify(body), 'POST');
+
+	req.setRequestHeaders = function(request, params)
+	{
+		request.setRequestHeader('Content-Type', 'application/json');
+		request.setRequestHeader('Authorization', 'Bearer ' + idToken);
+	};
+
+	req.send(function(req)
+	{
+		var lic = null;
+
+		if (req.getStatus() >= 200 && req.getStatus() <= 299)
+		{
+			try
+			{
+				lic = JSON.parse(req.getText());
+			}
+			catch (e)
+			{
+				// Handled below
+			}
+		}
+
+		if (lic != null)
+		{
+			success(lic);
+		}
+		else if (error != null)
+		{
+			error({status: req.getStatus()});
+		}
+	}, error);
+
+	return true;
+};
+
+/**
+ * Sends a request to the Drive API v3 with the current access token, without
+ * the sign-in, retries and error dialogs of executeRequest: for background
+ * requests that must never interrupt the user. Passes the parsed answer to
+ * success, else {status} to error.
+ */
+DriveClient.prototype.quietRequest = function(method, path, body, success, error)
+{
+	if (_token == null)
+	{
+		error({status: 401});
+
+		return;
+	}
+
+	var token = _token;
+	var req = new mxXmlRequest(this.GDriveV3BaseUrl + path, (body != null) ?
+		JSON.stringify(body) : null, method);
+
+	req.setRequestHeaders = function(request, params)
+	{
+		if (body != null)
+		{
+			request.setRequestHeader('Content-Type', 'application/json');
+		}
+
+		request.setRequestHeader('Authorization', 'Bearer ' + token);
+	};
+
+	req.send(function(req)
+	{
+		var resp = null;
+
+		if (req.getStatus() >= 200 && req.getStatus() <= 299)
+		{
+			try
+			{
+				resp = JSON.parse(req.getText());
+			}
+			catch (e)
+			{
+				// Handled below
+			}
+		}
+
+		if (resp != null)
+		{
+			success(resp);
+		}
+		else
+		{
+			error({status: req.getStatus()});
+		}
+	}, function()
+	{
+		error({status: 0});
+	});
+};
+
+/**
+ * Reads the usage marker: a file in draw.io's hidden app data folder of the
+ * user's Drive (drive.appdata) whose appProperties hold the last month
+ * (YYYY-MM) the licence endpoint counted the user as a viewer (view) and as
+ * an editor (edit). It lets the endpoint count users per domain without
+ * storing anything about them: the user's own Drive remembers that they
+ * were counted, on every device. Passes {id, view, edit} to success (id is
+ * null without a marker, view and edit are null if never counted), or
+ * {status} to error, eg. 403 without the drive.appdata scope.
+ */
+DriveClient.prototype.getUsageMarker = function(success, error)
+{
+	var month = /^\d{4}-\d{2}$/;
+	var keys = ['view', 'edit'];
+
+	this.quietRequest('GET', '/files?spaces=appDataFolder&pageSize=10&q=' +
+		encodeURIComponent('name = \'' + this.usageMarkerName + '\' and trashed = false') +
+		'&fields=' + encodeURIComponent('files(id,appProperties)'), null, function(resp)
+	{
+		var marker = {id: null, view: null, edit: null};
+		var files = (Array.isArray(resp.files)) ? resp.files : [];
+
+		// Two devices can create a marker at the same time: merges them
+		for (var i = 0; i < files.length; i++)
+		{
+			var props = (files[i] != null) ? files[i].appProperties : null;
+
+			if (files[i] != null && DriveClient.isFileId(files[i].id) && marker.id == null)
+			{
+				marker.id = files[i].id;
+			}
+
+			for (var j = 0; j < keys.length && props != null; j++)
+			{
+				var value = props[keys[j]];
+
+				if (typeof value === 'string' && month.test(value) &&
+					(marker[keys[j]] == null || value > marker[keys[j]]))
+				{
+					marker[keys[j]] = value;
+				}
+			}
+		}
+
+		success(marker);
+	}, error);
+};
+
+/**
+ * Writes the view and edit months of the usage marker (getUsageMarker),
+ * creating it if marker.id is null. Passes the marker with its id to
+ * success.
+ */
+DriveClient.prototype.setUsageMarker = function(marker, success, error)
+{
+	var props = {view: marker.view, edit: marker.edit};
+	var done = function(resp)
+	{
+		success({id: (DriveClient.isFileId(resp.id)) ? resp.id : marker.id,
+			view: marker.view, edit: marker.edit});
+	};
+
+	if (DriveClient.isFileId(marker.id))
+	{
+		this.quietRequest('PATCH', '/files/' + marker.id + '?fields=id',
+			{appProperties: props}, done, error);
+	}
+	else
+	{
+		this.quietRequest('POST', '/files?fields=id', {name: this.usageMarkerName,
+			parents: ['appDataFolder'], mimeType: 'application/json',
+			appProperties: props}, done, error);
+	}
+};
+
+/**
+ * Name of the record of the Terms of Use the user accepted, in their app data
+ * folder (getTermsRecord).
+ */
+DriveClient.prototype.termsRecordName = 'drawio-terms';
+
+/**
+ * Reads the record of the Terms of Use the user accepted from draw.io's app
+ * data folder of their own Drive (App.prototype.recordTermsInDrive), which only
+ * draw.io in their browser sees, never draw.io's servers. Passes {id,
+ * version, accepted} to success (id is null without a record; the given
+ * version if a record has it), or {status} to error, eg. 403 without the
+ * drive.appdata scope.
+ */
+DriveClient.prototype.getTermsRecord = function(version, success, error)
+{
+	this.quietRequest('GET', '/files?spaces=appDataFolder&pageSize=10&q=' +
+		encodeURIComponent('name = \'' + this.termsRecordName + '\' and trashed = false') +
+		'&fields=' + encodeURIComponent('files(id,appProperties)'), null, function(resp)
+	{
+		var record = {id: null, version: null, accepted: null};
+		var files = (Array.isArray(resp.files)) ? resp.files : [];
+
+		// Two devices can create a record at the same time
+		for (var i = 0; i < files.length; i++)
+		{
+			var props = (files[i] != null) ? files[i].appProperties : null;
+
+			if (files[i] != null && DriveClient.isFileId(files[i].id) && record.id == null)
+			{
+				record.id = files[i].id;
+			}
+
+			if (props != null && typeof props.version === 'string' && record.version !== version)
+			{
+				record.version = props.version;
+				record.accepted = (typeof props.accepted === 'string') ? props.accepted : null;
+			}
+		}
+
+		success(record);
+	}, error);
+};
+
+/**
+ * Writes the version and date of the record of the Terms of Use
+ * (getTermsRecord), creating it if record.id is null.
+ */
+DriveClient.prototype.setTermsRecord = function(record, success, error)
+{
+	var props = {version: record.version, accepted: record.accepted};
+
+	if (DriveClient.isFileId(record.id))
+	{
+		this.quietRequest('PATCH', '/files/' + record.id + '?fields=id',
+			{appProperties: props}, success, error);
+	}
+	else
+	{
+		this.quietRequest('POST', '/files?fields=id', {name: this.termsRecordName,
+			parents: ['appDataFolder'], mimeType: 'application/json',
+			appProperties: props}, success, error);
+	}
+};
+
+/**
+ * Gets the settings an organization sets for its users (admin.html) from the
+ * ws worker with the Google ID token of the current user, which picks the
+ * organization by the user's domain, and passes {settings, rev} to success
+ * (rev is 0 without settings). Returns false without a request if Google
+ * sent no ID token.
+ */
+DriveClient.prototype.getOrgSettings = function(success, error)
+{
+	if (_idToken == null)
+	{
+		return false;
+	}
+
+	var idToken = _idToken;
+	var req = new mxXmlRequest(this.orgSettingsUrl, null, 'GET');
+
+	req.setRequestHeaders = function(request, params)
+	{
+		request.setRequestHeader('Authorization', 'Bearer ' + idToken);
+	};
+
+	req.send(function(req)
+	{
+		var result = null;
+
+		if (req.getStatus() >= 200 && req.getStatus() <= 299)
+		{
+			try
+			{
+				result = JSON.parse(req.getText());
+			}
+			catch (e)
+			{
+				// Handled below
+			}
+		}
+
+		if (result != null && typeof result === 'object' && typeof result.rev === 'number')
+		{
+			success(result);
+		}
+		else if (error != null)
+		{
+			error({status: req.getStatus()});
+		}
+	}, error);
+
+	return true;
+};
+
+/**
+ * Executes the given request. The optional release is called once the auth
+ * worker answers the refresh of a silent renewal (withTokenLock).
+ */
+DriveClient.prototype.authorizeStep2 = function(state, immediate, success, error, remember, popup, release)
 {
 	try
 	{
@@ -646,22 +1401,61 @@ DriveClient.prototype.authorizeStep2 = function(state, immediate, success, error
 			if (immediate) //Note, we checked refresh token is not null above
 			{
 				//state is used to identify which app/domain is used
+				var userId = this.userId;
+				var generation = this.tokenGeneration;
+				var signIns = this.tokenSignInsElsewhere;
 				var req = new mxXmlRequest(this.redirectUri + '?state=' + encodeURIComponent('cId=' + this.clientId +
-					'&domain=' + window.location.host + '&token=' + state) + '&userId=' + this.userId, null, 'GET');
+					'&domain=' + window.location.host + '&token=' + state + this.getRedirectPathState()) + '&userId=' + this.userId, null, 'GET');
+
+				// The state is used up once the worker answers, so the next
+				// renewal can go on while this one updates the user
+				var answered = function()
+				{
+					if (release != null)
+					{
+						release();
+					}
+				};
 				
 				req.send(mxUtils.bind(this, function(req)
 				{
+					answered();
+
 					try
 					{
-						if (req.getStatus() >= 200 && req.getStatus() <= 299)
+						// An answer for an account that this tab no longer has (it
+						// signed out or chose another account meanwhile) is dropped
+						if (this.userId != userId)
+						{
+							if (error != null)
+							{
+								error({message: mxResources.get('cannotLogin')});
+							}
+						}
+						// A newer token arrived meanwhile (eg. a sign-in of this tab, which
+						// may be for this session only): the answer is dropped, and the
+						// renewal ends in its success as the tab has a token
+						else if (this.tokenGeneration != generation)
+						{
+							if (success != null)
+							{
+								success();
+							}
+						}
+						else if (req.getStatus() >= 200 && req.getStatus() <= 299)
 						{
 							var newAuthInfo = JSON.parse(req.getText());
 							this.updateAuthInfo(newAuthInfo, true, false, success, error); //We set remember to true since we can only have a refresh token if user initially selected remember
 						}
 						else 
 						{
-							//When the request fails (e.g, Hibernate on Windows), the status is 0, this doesn't mean the token is invalid
-							if (req.getStatus() != 0)
+							// Only a definite answer that the refresh token is invalid or
+							// revoked signs out, which takes it out of the cookie of every
+							// tab. Status 0 (a sleep, offline), a server error and a 401
+							// (the state of another tab, jgraph/drawio#5515) are not, nor
+							// is a late answer once another tab signed in to the account,
+							// which may have put a new refresh token in the cookie
+							if (this.isRefreshTokenRejected(req) && this.tokenSignInsElsewhere == signIns)
 							{
 								this.logout();
 							}
@@ -688,7 +1482,15 @@ DriveClient.prototype.authorizeStep2 = function(state, immediate, success, error
 							throw e;
 						}
 					}
-				}), error);
+				}), function()
+				{
+					answered();
+
+					if (error != null)
+					{
+						error.apply(this, arguments);
+					}
+				});
 			}
 			else
 			{
@@ -698,14 +1500,9 @@ DriveClient.prototype.authorizeStep2 = function(state, immediate, success, error
 						(remember? '&access_type=offline&prompt=consent%20select_account' : '') + //Ask for consent again to get a new refresh token
 						'&scope=' + encodeURIComponent(this.scopes.join(' ')) +
 						'&state=' + encodeURIComponent('cId=' + this.clientId + '&domain=' + window.location.host + '&token=' + state + //To identify which app/domain is used
-						(this.sameWinRedirectUrl? '&redirect=' + this.sameWinRedirectUrl : '')); 
+						'&relay=1' + this.getRedirectPathState());
 				
-				if (this.sameWinAuthMode)
-				{
-					window.location.assign(url);
-					popup = null; //Same window doesn't use onGoogleDriveCallback or popups
-				}
-				else if (popup == null)
+				if (popup == null)
 				{
 					popup = this.createAuthWin(url);
 				}
@@ -716,7 +1513,7 @@ DriveClient.prototype.authorizeStep2 = function(state, immediate, success, error
 				
 				if (popup != null)
 				{
-					window.onGoogleDriveCallback = mxUtils.bind(this, function(newAuthInfo, authWindow)
+					window.onGoogleDriveCallback = this.createAuthCallback(state, mxUtils.bind(this, function(newAuthInfo, authWindow)
 					{
 						window.onGoogleDriveCallback = null;
 						
@@ -726,7 +1523,7 @@ DriveClient.prototype.authorizeStep2 = function(state, immediate, success, error
 							{
 								if (error != null)
 								{
-									error({message: mxResources.get('accessDenied')}); //TODO Check this error handling is correct
+									error({message: mxResources.get('accessDenied'), declined: true}); //TODO Check this error handling is correct
 								}
 							}
 							else
@@ -748,7 +1545,7 @@ DriveClient.prototype.authorizeStep2 = function(state, immediate, success, error
 								authWindow.close();
 							}
 						}
-					});
+					}));
 				
 					popup.focus();
 				}
@@ -773,6 +1570,46 @@ DriveClient.prototype.authorizeStep2 = function(state, immediate, success, error
 };
 
 /**
+ * Returns true if the given answer of the auth worker to a refresh says that
+ * the refresh token is invalid or revoked: Google's invalid_grant, which the
+ * worker passes on with its status (400) and body, or the worker's 400 for a
+ * cookie without a refresh token for the account (signed out in another tab,
+ * or blocked cookies), whose text is refreshTokenMissing, or the 400 without
+ * a body of the Java servlet (AbsAuth.java, self-hosted) for the same, which
+ * the worker never sends. Every other failure, eg. status 0, a server error
+ * or the 401 of a state that another tab replaced, says nothing about the
+ * refresh token.
+ */
+DriveClient.prototype.isRefreshTokenRejected = function(req)
+{
+	var status = req.getStatus();
+
+	if (status == 400 || status == 401)
+	{
+		var text = req.getText();
+
+		if (status == 400 && (text == null || text === '' || (typeof text === 'string' &&
+			text.indexOf(this.refreshTokenMissing) == 0)))
+		{
+			return true;
+		}
+
+		try
+		{
+			var resp = JSON.parse(text);
+
+			return resp != null && resp.error === 'invalid_grant';
+		}
+		catch (e)
+		{
+			// Not JSON
+		}
+	}
+
+	return false;
+};
+
+/**
  * Checks if the client is authorized and calls the next step.
  */
 DriveClient.prototype.resetTokenRefresh = function(resp)
@@ -791,14 +1628,213 @@ DriveClient.prototype.resetTokenRefresh = function(resp)
 		
 		this.tokenRefreshThread = window.setTimeout(mxUtils.bind(this, function()
 		{
-			this.authorize(true, mxUtils.bind(this, function()
+			this.renewToken();
+		}), resp.expires_in * 1000 * this.tokenRenewalRatio);
+	}
+};
+
+/**
+ * Returns true if this tab has had an access token and is signed in, so it
+ * can renew its token with the refresh token in the cookie.
+ */
+DriveClient.prototype.isTokenRenewable = function()
+{
+	return this.userId != null && this.lastTokenRefresh > 0;
+};
+
+/**
+ * Returns true if the access token is past tokenRenewalRatio of its
+ * lifetime, or expired.
+ */
+DriveClient.prototype.isTokenStale = function()
+{
+	return _token == null || Date.now() - this.lastTokenRefresh >=
+		this.tokenRefreshInterval * this.tokenRenewalRatio;
+};
+
+/**
+ * Renews the access token silently if it is stale or if the last silent
+ * renewal failed: when the tab is shown, gets the focus or another tab got a
+ * token.
+ */
+DriveClient.prototype.renewTokenIfStale = function()
+{
+	if (this.isTokenRenewable() && (this.tokenRenewalFailures > 0 || this.isTokenStale()))
+	{
+		this.renewToken();
+	}
+};
+
+/**
+ * Returns true if the retries of the silent renewal are used up and the last
+ * one failed less than tokenRenewalMaxDelay ago, so that focus and
+ * visibility renew at most once per tokenRenewalMaxDelay then.
+ */
+DriveClient.prototype.isTokenRenewalPaused = function()
+{
+	return this.tokenRenewalFailures >= this.tokenRenewalMaxRetries &&
+		Date.now() - this.tokenRenewalFailed < this.tokenRenewalMaxDelay;
+};
+
+/**
+ * Renews the access token silently with the refresh token in the cookie,
+ * one renewal at a time. A renewal that fails or gets no answer in
+ * tokenRenewalTimeout ms tries again later (scheduleTokenRenewal), unless the
+ * tab has signed out.
+ */
+DriveClient.prototype.renewToken = function()
+{
+	if (!this.tokenRenewing && this.userId != null)
+	{
+		this.tokenRenewing = true;
+		var id = this.tokenRenewalId = (this.tokenRenewalId || 0) + 1;
+		var timeout = null;
+
+		var done = mxUtils.bind(this, function(ok)
+		{
+			if (this.tokenRenewing && id == this.tokenRenewalId)
 			{
-				//console.log('tokenRefresh: refreshed', _token);
-			}), mxUtils.bind(this, function()
+				this.tokenRenewing = false;
+				window.clearTimeout(timeout);
+
+				if (!ok)
+				{
+					this.tokenRenewalFailed = Date.now();
+					this.scheduleTokenRenewal();
+				}
+			}
+		});
+
+		timeout = window.setTimeout(function()
+		{
+			done(false);
+		}, this.tokenRenewalTimeout);
+
+		this.authorize(true, function()
+		{
+			done(true);
+		}, function()
+		{
+			done(false);
+		});
+	}
+};
+
+/**
+ * Schedules the next silent renewal after a failed one, with a delay that
+ * doubles with each failure (tokenRenewalBackoff, tokenRenewalMaxDelay,
+ * +/-25 % jitter), up to tokenRenewalMaxRetries times. Nothing after a
+ * sign-out.
+ */
+DriveClient.prototype.scheduleTokenRenewal = function()
+{
+	if (this.tokenRefreshThread != null)
+	{
+		window.clearTimeout(this.tokenRefreshThread);
+		this.tokenRefreshThread = null;
+	}
+
+	if (this.userId != null && this.tokenRenewalFailures < this.tokenRenewalMaxRetries)
+	{
+		this.tokenRenewalFailures++;
+		var delay = Math.min(this.tokenRenewalMaxDelay, this.tokenRenewalBackoff *
+			Math.pow(2, this.tokenRenewalFailures - 1));
+
+		// Keeps tokenRefreshThread when it runs, as checkToken reads it
+		this.tokenRefreshThread = window.setTimeout(mxUtils.bind(this, function()
+		{
+			this.renewToken();
+		}), Math.round(delay * (0.75 + 0.5 * Math.random())));
+	}
+};
+
+/**
+ * Renews the token when the tab is shown or gets the focus and when another
+ * tab got a token (tokenChannelName). Called with the first token.
+ */
+DriveClient.prototype.startTokenSync = function()
+{
+	if (this.tokenSyncListener == null)
+	{
+		this.tokenSyncListener = mxUtils.bind(this, function()
+		{
+			if (document.visibilityState !== 'hidden' && !this.isTokenRenewalPaused())
 			{
-				//console.log('tokenRefresh: error refreshing', _token);
-			}));
-		}), resp.expires_in * 900);
+				this.renewTokenIfStale();
+			}
+		});
+
+		mxEvent.addListener(document, 'visibilitychange', this.tokenSyncListener);
+		mxEvent.addListener(window, 'focus', this.tokenSyncListener);
+
+		if (typeof BroadcastChannel !== 'undefined')
+		{
+			try
+			{
+				this.tokenChannel = new BroadcastChannel(this.tokenChannelName);
+
+				this.tokenChannel.onmessage = mxUtils.bind(this, function(evt)
+				{
+					var data = evt.data;
+
+					// Only a new token of the same app and account in another tab
+					if (data != null && (data.type === 'renewed' || data.type === 'signedIn') &&
+						data.clientId === this.clientId && data.userId != null &&
+						data.userId === this.userId)
+					{
+						if (data.type === 'signedIn')
+						{
+							this.tokenSignInsElsewhere++;
+						}
+
+						this.renewTokenIfStale();
+					}
+				});
+			}
+			catch (e)
+			{
+				this.tokenChannel = null;
+			}
+		}
+	}
+};
+
+/**
+ * Removes the listeners and the channel of startTokenSync.
+ */
+DriveClient.prototype.stopTokenSync = function()
+{
+	if (this.tokenSyncListener != null)
+	{
+		mxEvent.removeListener(document, 'visibilitychange', this.tokenSyncListener);
+		mxEvent.removeListener(window, 'focus', this.tokenSyncListener);
+		this.tokenSyncListener = null;
+	}
+
+	if (this.tokenChannel != null)
+	{
+		this.tokenChannel.close();
+		this.tokenChannel = null;
+	}
+};
+
+/**
+ * Tells the other tabs that this tab got a token (type is renewed or
+ * signedIn), so that they renew theirs with the refresh token in the cookie.
+ * Only the account and the app are sent, never the token.
+ */
+DriveClient.prototype.postTokenMessage = function(type)
+{
+	if (this.tokenChannel != null && this.userId != null)
+	{
+		try
+		{
+			this.tokenChannel.postMessage({type: type, userId: this.userId, clientId: this.clientId});
+		}
+		catch (e)
+		{
+			// Ignores a closed channel
+		}
 	}
 };
 
@@ -830,10 +1866,28 @@ DriveClient.prototype.checkToken = function(fn)
 };
 
 /**
- * Checks if the client is authorized and calls the next step.
+ * Loads the information about the current user and sets the user of this
+ * client. The optional userId is the account of a renewal: if the tab signed
+ * out or chose another account before the answer, the lookup ends in error
+ * and sets no user.
  */
-DriveClient.prototype.updateUser = function(success, error)
+DriveClient.prototype.updateUser = function(success, error, userId)
 {
+	var changed = mxUtils.bind(this, function()
+	{
+		if (userId != null && this.userId != userId)
+		{
+			if (error != null)
+			{
+				error({message: mxResources.get('cannotLogin')});
+			}
+
+			return true;
+		}
+
+		return false;
+	});
+
 	try
 	{
 		var url = 'https://www.googleapis.com/oauth2/v2/userinfo?alt=json';
@@ -844,10 +1898,20 @@ DriveClient.prototype.updateUser = function(success, error)
 			try
 			{
 				var info = JSON.parse(data);
-				
+
+				if (changed())
+				{
+					return;
+				}
+
 				// Requests more information about the user (email address is sometimes not in info)
 				this.executeRequest({url: '/about'}, mxUtils.bind(this, function(resp)
 				{
+					if (changed())
+					{
+						return;
+					}
+
 					var email = mxResources.get('notAvailable');
 					var name = email;
 					var pic = null;
@@ -891,10 +1955,9 @@ DriveClient.prototype.updateUser = function(success, error)
 };
 
 /**
- * Translates this point by the given vector.
- * 
- * @param {number} dx X-coordinate of the translation.
- * @param {number} dy Y-coordinate of the translation.
+ * Copies the file with the given ID to a new file with the given title and
+ * passes the descriptor of the copy to success. The copy gets a new sync
+ * channel ID.
  */
 DriveClient.prototype.copyFile = function(id, title, success, error)
 {
@@ -904,16 +1967,13 @@ DriveClient.prototype.copyFile = function(id, title, success, error)
 				+ '&supportsAllDrives=true&enforceSingleParent=true', //&alt=json
 				method: 'POST',
 				params: {'title': title, 'properties':
-					[{'key': 'channel', 'value': Editor.guid()}]}
+					[{'key': 'channel', 'value': Editor.secureGuid()}]}
 			}, success, error);
 	}
 };
 
 /**
- * Translates this point by the given vector.
- * 
- * @param {number} dx X-coordinate of the translation.
- * @param {number} dy Y-coordinate of the translation.
+ * Renames the file with the given ID to the given title.
  */
 DriveClient.prototype.renameFile = function(id, title, success, error)
 {
@@ -925,10 +1985,7 @@ DriveClient.prototype.renameFile = function(id, title, success, error)
 };
 
 /**
- * Translates this point by the given vector.
- * 
- * @param {number} dx X-coordinate of the translation.
- * @param {number} dy Y-coordinate of the translation.
+ * Moves the file with the given ID to the folder with the given ID.
  */
 DriveClient.prototype.moveFile = function(id, folderId, success, error)
 {
@@ -940,10 +1997,8 @@ DriveClient.prototype.moveFile = function(id, folderId, success, error)
 };
 
 /**
- * Translates this point by the given vector.
- * 
- * @param {number} dx X-coordinate of the translation.
- * @param {number} dy Y-coordinate of the translation.
+ * Returns a request for updating the metadata of the file with the given ID
+ * with the given body.
  */
 DriveClient.prototype.createDriveRequest = function(id, body)
 {
@@ -956,20 +2011,24 @@ DriveClient.prototype.createDriveRequest = function(id, body)
 };
 
 /**
- * Loads the given file as a library file.
+ * Loads the given file as a library file. This is no load of a file (eg. the
+ * libraries of the settings), so its sign-in ends no load (see getFile).
  */
 DriveClient.prototype.getLibrary = function(id, success, error)
 {
-	return this.getFile(id, success, error, true, true);
+	return this.getFile(id, success, error, true, true, null);
 };
 
 /**
- * Loads the descriptorf for the given file ID.
+ * Loads the descriptorf for the given file ID. The optional fileLoad is the
+ * load of a file that the sign-in of the request is for (see
+ * executeRequest), null for none. Default is the load that is current.
  */
-DriveClient.prototype.loadDescriptor = function(id, success, error, fields)
+DriveClient.prototype.loadDescriptor = function(id, success, error, fields, fileLoad)
 {
 	this.executeRequest({
-		url: '/files/' + id + '?supportsAllDrives=true&fields=' + (fields != null ? fields : this.allFields)
+		url: '/files/' + encodeURIComponent(id) + '?supportsAllDrives=true&fields=' + (fields != null ? fields : this.allFields),
+		fileLoad: fileLoad
 	}, success, error);
 };
 
@@ -982,6 +2041,423 @@ DriveClient.prototype.listFiles = function(searchStr, afterDate, mineOnly, succe
 		(mineOnly? ' and (\'me\' in owners)' : '')) +
 		'&orderBy=modifiedDate desc,title'
 	}, success, error);
+};
+
+/**
+ * MIME types of the diagrams on the Home screen. Files named *.drawio*
+ * (.drawio.png, .drawio.svg) are listed too.
+ */
+DriveClient.prototype.homeMimeTypes = ['application/vnd.jgraph.mxfile',
+	'application/vnd.jgraph.mxfile.realtime', 'application/vnd.jgraph.mxfile.rtlegacy',
+	'application/mxe', 'application/mxr'];
+
+/**
+ * Number of diagrams per page on the Home screen.
+ */
+DriveClient.prototype.homePageSize = 48;
+
+/**
+ * Maximum length of a Home screen search.
+ */
+DriveClient.prototype.maxSearchLength = 100;
+
+/**
+ * Returns true if the given value looks like a Drive file ID. IDs from links,
+ * pickers and responses are checked before they go into URLs or requests.
+ */
+DriveClient.isFileId = function(id)
+{
+	return typeof id === 'string' && /^[A-Za-z0-9_-]{10,256}$/.test(id);
+};
+
+/**
+ * Returns the given search text cut to maxSearchLength characters,
+ * without splitting a surrogate pair (encodeURIComponent throws on half).
+ */
+DriveClient.prototype.getSearchText = function(value)
+{
+	var text = String(value).substring(0, this.maxSearchLength);
+
+	return (/[\uD800-\uDBFF]$/.test(text)) ? text.substring(0, text.length - 1) : text;
+};
+
+/**
+ * Escapes a string for a quoted value in a Drive query (q parameter).
+ */
+DriveClient.escapeQueryValue = function(value)
+{
+	return String(value).replace(/\\/g, '\\\\').replace(/'/g, '\\\'');
+};
+
+/**
+ * Returns the Drive query for listDiagrams: draw.io diagrams that aren't
+ * trashed, filtered by options.filter (recent, starred or shared) and
+ * options.search (part of the name, at most maxSearchLength characters).
+ */
+DriveClient.prototype.getDiagramsQuery = function(options)
+{
+	options = (options != null) ? options : {};
+	var types = [];
+
+	for (var i = 0; i < this.homeMimeTypes.length; i++)
+	{
+		types.push('mimeType = \'' + this.homeMimeTypes[i] + '\'');
+	}
+
+	var q = '(' + types.join(' or ') + ' or name contains \'.drawio\') and trashed = false';
+
+	if (options.filter == 'starred')
+	{
+		q += ' and starred = true';
+	}
+	else if (options.filter == 'shared')
+	{
+		q += ' and sharedWithMe = true';
+	}
+
+	if (typeof options.search === 'string' && options.search.length > 0)
+	{
+		q += ' and name contains \'' + DriveClient.escapeQueryValue(
+			this.getSearchText(options.search)) + '\'';
+	}
+
+	return q;
+};
+
+/**
+ * Lists the diagrams draw.io can open for the Home screen, newest first.
+ * With drive.file these are only the files the user created or opened with
+ * draw.io, including ones in shared drives. Only the fields the Home screen
+ * shows are requested (no emails). options: see getDiagramsQuery, plus
+ * pageToken to continue a listing. success gets {files, nextPageToken}.
+ * Listings run beside other requests, such as saves, and closing the
+ * sign-in dialog calls error.
+ */
+DriveClient.prototype.listDiagrams = function(options, success, error)
+{
+	options = (options != null) ? options : {};
+	var url = null;
+
+	try
+	{
+		url = this.GDriveV3BaseUrl + '/files?supportsAllDrives=true&includeItemsFromAllDrives=true' +
+			'&corpora=allDrives&orderBy=' + encodeURIComponent('recency desc') +
+			'&pageSize=' + this.homePageSize + '&q=' + encodeURIComponent(this.getDiagramsQuery(options)) +
+			'&fields=' + encodeURIComponent('nextPageToken,files(id,name,mimeType,modifiedTime,' +
+				'starred,ownedByMe,owners(displayName,me),thumbnailLink,capabilities(canEdit))');
+
+		if (typeof options.pageToken === 'string' && options.pageToken.length > 0)
+		{
+			url += '&pageToken=' + encodeURIComponent(options.pageToken);
+		}
+	}
+	catch (e)
+	{
+		error(e);
+
+		return;
+	}
+
+	this.executeRequest({fullUrl: url, parallel: true}, mxUtils.bind(this, function(resp)
+	{
+		var files = [];
+
+		if (resp != null && Array.isArray(resp.files))
+		{
+			for (var i = 0; i < resp.files.length; i++)
+			{
+				if (resp.files[i] != null && DriveClient.isFileId(resp.files[i].id))
+				{
+					files.push(resp.files[i]);
+				}
+			}
+		}
+
+		success({files: files, nextPageToken: (resp != null &&
+			typeof resp.nextPageToken === 'string') ? resp.nextPageToken : null});
+	}), error);
+};
+
+/**
+ * Returns a Picker view of My Drive that starts in the root folder and can
+ * navigate into subfolders. It uses ViewId.DOCS because the Picker ignores
+ * setMimeTypes in ViewId.FOLDERS, which listed Google Docs, zips, etc.
+ */
+DriveClient.prototype.createMyDriveView = function()
+{
+	var view = new google.picker.DocsView(google.picker.ViewId.DOCS)
+		.setParent('root')
+		.setIncludeFolders(true);
+
+	// Deprecated but still works, else the tab reads Google Drive like the
+	// flat view next to it
+	if (typeof view.setLabel === 'function')
+	{
+		view.setLabel(mxResources.get('myDrive'));
+	}
+
+	return view;
+};
+
+/**
+ * Returns the My Drive, Google Drive and shared drives views of the Picker
+ * for the given MIME types (all files if mimeTypes is null). Folders can be
+ * picked if selectFolder is true.
+ */
+DriveClient.prototype.createPickerViews = function(mimeTypes, selectFolder)
+{
+	var views = [this.createMyDriveView(),
+		new google.picker.DocsView()
+			.setIncludeFolders(true),
+		new google.picker.DocsView()
+			.setEnableDrives(true)
+			.setIncludeFolders(true)];
+
+	for (var i = 0; i < views.length; i++)
+	{
+		if (mimeTypes != null)
+		{
+			views[i].setMimeTypes(mimeTypes);
+		}
+
+		if (selectFolder)
+		{
+			views[i].setSelectFolderEnabled(true);
+		}
+	}
+
+	return views;
+};
+
+/**
+ * Returns a Picker builder with the given views, the token, the locale and
+ * the app ID of this client, shared drives and the size and origin of the
+ * Picker from the URL.
+ */
+DriveClient.prototype.createPickerBuilder = function(views)
+{
+	var builder = new google.picker.PickerBuilder()
+		.setOAuthToken(_token)
+		.setLocale(mxLanguage)
+		.setAppId(this.appId)
+		.enableFeature(google.picker.Feature.SUPPORT_DRIVES);
+
+	for (var i = 0; i < views.length; i++)
+	{
+		builder.addView(views[i]);
+	}
+
+	if (urlParams['gPickerSize'])
+	{
+		var size = urlParams['gPickerSize'].split(',');
+		builder.setSize(size[0], size[1]);
+	}
+
+	if (urlParams['topBaseUrl'])
+	{
+		builder.setOrigin(decodeURIComponent(urlParams['topBaseUrl']));
+	}
+
+	return builder;
+};
+
+/**
+ * Shows the Picker with the given name and passes its events to fn. The
+ * Picker is built from the builder that createBuilder returns and reused as
+ * long as the token does not change. A click on the background closes the
+ * Picker and calls cancelFn, as a workaround for states such as a 401 where
+ * the Picker cannot be closed and blocks the page.
+ */
+DriveClient.prototype.showPicker = function(name, createBuilder, fn, cancelFn)
+{
+	var exit = function(evt)
+	{
+		// Workaround for click from appIcon on second call
+		if (mxEvent.getSource(evt).className == 'picker modal-dialog-bg picker-dialog-bg')
+		{
+			mxEvent.removeListener(document, 'click', exit);
+			pickers[name].setVisible(false);
+
+			if (cancelFn != null)
+			{
+				cancelFn();
+			}
+		}
+	};
+
+	// A reused Picker calls the handler of the last call
+	pickers[name + 'Handler'] = function(data)
+	{
+		if (data.action == google.picker.Action.PICKED ||
+			data.action == google.picker.Action.CANCEL)
+		{
+			mxEvent.removeListener(document, 'click', exit);
+		}
+
+		fn(data);
+	};
+
+	if (pickers[name] == null || pickers[name + 'Token'] != _token)
+	{
+		pickers[name + 'Token'] = _token;
+		pickers[name] = createBuilder().setCallback(function(data)
+		{
+			pickers[name + 'Handler'](data);
+		}).build();
+	}
+
+	mxEvent.addListener(document, 'click', exit);
+	pickers[name].setVisible(true);
+};
+
+/**
+ * Shows the Google Picker for diagrams and passes the picked files to fn.
+ * Every pick is granted to this app (setAppId), which is how drive.file
+ * gets access to a file draw.io didn't create. options.fileIds limits the
+ * Picker to those files (one-click access for a known file), options.shared
+ * starts on the files shared with the user, options.search starts with a
+ * search, options.multiple allows several files and options.title sets the
+ * title.
+ */
+DriveClient.prototype.pickDiagrams = function(options, fn, cancelFn)
+{
+	options = (options != null) ? options : {};
+
+	if (typeof google === 'undefined' || google.picker == null)
+	{
+		this.ui.handleError({message: mxResources.get('unknownError')});
+
+		return;
+	}
+
+	if (this.ui.spinner.spin(document.body, mxResources.get('authorizing')))
+	{
+		this.execute(mxUtils.bind(this, function()
+		{
+			this.ui.spinner.stop();
+
+			try
+			{
+				var view = new google.picker.DocsView(google.picker.ViewId.DOCS);
+				var views = [];
+				var ids = [];
+
+				if (Array.isArray(options.fileIds))
+				{
+					for (var i = 0; i < options.fileIds.length; i++)
+					{
+						if (DriveClient.isFileId(options.fileIds[i]))
+						{
+							ids.push(options.fileIds[i]);
+						}
+					}
+
+					// An empty list would show the whole Drive
+					if (ids.length == 0)
+					{
+						if (cancelFn != null)
+						{
+							cancelFn();
+						}
+
+						return;
+					}
+
+					view.setFileIds(ids.join(','));
+					view.setMode(google.picker.DocsViewMode.LIST);
+					views.push(view);
+				}
+				else
+				{
+					// My Drive, shared with me and shared drives, as in pickFile
+					// (setEnableDrives shows only the shared drives)
+					var mine = this.createMyDriveView()
+						.setMimeTypes(this.mimeTypes);
+					var shared = new google.picker.DocsView()
+						.setOwnedByMe(false)
+						.setMimeTypes(this.mimeTypes);
+					var drives = new google.picker.DocsView()
+						.setEnableDrives(true)
+						.setIncludeFolders(true)
+						.setMimeTypes(this.mimeTypes);
+
+					if (typeof options.search === 'string' && options.search.length > 0)
+					{
+						// Search results come first
+						view.setMimeTypes(this.mimeTypes);
+						view.setQuery(this.getSearchText(options.search));
+						views.push(view);
+					}
+
+					views = views.concat((options.shared) ? [shared, mine, drives] : [mine, shared, drives]);
+				}
+
+				var builder = this.createPickerBuilder(views);
+
+				if (options.multiple)
+				{
+					builder.enableFeature(google.picker.Feature.MULTISELECT_ENABLED);
+				}
+
+				if (typeof options.title === 'string')
+				{
+					builder.setTitle(options.title);
+				}
+
+				// The Picker can block the page, e.g. after a 401, so a click
+				// on its background closes it (same as pickFile)
+				var picker = null;
+				var exit = function(evt)
+				{
+					if (mxEvent.getSource(evt).className == 'picker modal-dialog-bg picker-dialog-bg')
+					{
+						mxEvent.removeListener(document, 'click', exit);
+						picker.setVisible(false);
+
+						if (cancelFn != null)
+						{
+							cancelFn();
+						}
+					}
+				};
+
+				picker = builder.setCallback(mxUtils.bind(this, function(data)
+				{
+					if (data.action == google.picker.Action.PICKED)
+					{
+						mxEvent.removeListener(document, 'click', exit);
+						var docs = [];
+
+						for (var i = 0; i < data.docs.length; i++)
+						{
+							if (data.docs[i] != null && DriveClient.isFileId(data.docs[i].id))
+							{
+								docs.push(data.docs[i]);
+							}
+						}
+
+						fn(docs);
+					}
+					else if (data.action == google.picker.Action.CANCEL)
+					{
+						mxEvent.removeListener(document, 'click', exit);
+
+						if (cancelFn != null)
+						{
+							cancelFn();
+						}
+					}
+				})).build();
+
+				mxEvent.addListener(document, 'click', exit);
+				picker.setVisible(true);
+			}
+			catch (e)
+			{
+				this.ui.handleError(e, null, cancelFn);
+			}
+		}), cancelFn);
+	}
 };
 
 /**
@@ -1011,20 +2487,53 @@ DriveClient.prototype.getCustomProperty = function(desc, key)
 /**
  * Checks if the client is authorized and calls the next step. The optional
  * readXml argument is used for import. Default is false. The optional
- * readLibrary argument is used for reading libraries. Default is false.
+ * readLibrary argument is used for reading libraries. Default is false. The
+ * optional fileLoad is the load of a file that the sign-in of the requests
+ * is for (see executeRequest), null for none (eg. DriveFile.getLatestVersion
+ * or getLibrary, whose sign-in must not end an unrelated load). Default is
+ * the load that is current as this starts (eg. App.loadFile).
  */
-DriveClient.prototype.getFile = function(id, success, error, readXml, readLibrary)
+DriveClient.prototype.getFile = function(id, success, error, readXml, readLibrary, fileLoad)
 {
 	readXml = (readXml != null) ? readXml : false;
 	readLibrary = (readLibrary != null) ? readLibrary : false;
-	
-	if (urlParams['rev'] != null)
+
+	// Is encoded in ?rev= and decoded in #P links
+	var rev = (urlParams['rev'] != null) ? mxUtils.safeDecodeURIComponent(urlParams['rev']) : null;
+	var dots = /^\.{0,2}$/;
+
+	// The load of a file that is current as this starts (eg. App.loadFile),
+	// for the sign-in of the download that follows the descriptor once a
+	// newer load may have started (see executeRequest)
+	fileLoad = (fileLoad !== undefined) ? fileLoad :
+		((this.ui.currentFileLoad != null) ? this.ui.currentFileLoad : null);
+
+	// A 2xx answer that is not JSON (eg. the page of a network filter) is null.
+	// Both callers below pass what is thrown to error.
+	var checkAnswer = function(resp)
+	{
+		if (resp == null)
+		{
+			throw new Error(mxResources.get('serviceUnavailableOrBlocked'));
+		}
+	};
+
+	// The URL parser removes dot segments from paths, even if they are encoded,
+	// so these would request something else. No file or revision has such an ID.
+	if (dots.test(id) || (rev != null && dots.test(rev)))
+	{
+		error({code: 404});
+	}
+	else if (rev != null)
 	{
 		this.executeRequest({
-				url: '/files/' + id + '/revisions/' + urlParams['rev'] + '?supportsAllDrives=true'
+				url: '/files/' + encodeURIComponent(id) + '/revisions/' + encodeURIComponent(rev) + '?supportsAllDrives=true',
+				fileLoad: fileLoad
 			},
 			mxUtils.bind(this, function(resp)
 			{
+				checkAnswer(resp);
+
 				// Redirects title to originalFilename to
 				// match expected descriptor interface
 				resp.title = resp.originalFilename;
@@ -1034,7 +2543,7 @@ DriveClient.prototype.getFile = function(id, success, error, readXml, readLibrar
 				resp.headRevisionId = resp.id;
 				resp.id = id;
 
-   				this.getXmlFile(resp, success, error);
+   				this.getXmlFile(resp, success, error, null, null, fileLoad);
 			}), error);
 	}
 	else
@@ -1045,6 +2554,7 @@ DriveClient.prototype.getFile = function(id, success, error, readXml, readLibrar
 			{
 				if (this.user != null)
 				{
+					checkAnswer(resp);
 					var binary = /\.png$/i.test(resp.title);
 					
 					// Handles .vsdx, .vsd, .vdx, Gliffy and PNG+XML files by creating a temporary file
@@ -1062,11 +2572,11 @@ DriveClient.prototype.getFile = function(id, success, error, readXml, readLibrar
 						if (readXml || readLibrary || resp.mimeType == this.libraryMimeType ||
 							resp.mimeType == this.xmlMimeType)
 						{
-							this.getXmlFile(resp, success, error, true, readLibrary);
+							this.getXmlFile(resp, success, error, true, readLibrary, fileLoad);
 						}
 						else
 						{
-							this.getXmlFile(resp, success, error);
+							this.getXmlFile(resp, success, error, null, null, fileLoad);
 						}
 					}
 				}
@@ -1086,7 +2596,7 @@ DriveClient.prototype.getFile = function(id, success, error, readXml, readLibrar
 					throw e;
 				}
 			}
-		}), error);
+		}), error, null, fileLoad);
 	}
 };
 
@@ -1099,15 +2609,46 @@ DriveClient.prototype.isGoogleRealtimeMimeType = function(mimeType)
 };
 
 /**
- * Checks if the client is authorized and calls the next step. The ignoreMime argument is
- * used for import via getFile. Default is false. The optional
- * readLibrary argument is used for reading libraries. Default is false.
+ * Returns the reason of the Drive API error in the response body of the
+ * given request, or null if the body carries no such error.
  */
-DriveClient.prototype.getXmlFile = function(resp, success, error, ignoreMime, readLibrary)
+DriveClient.prototype.getErrorReason = function(req)
+{
+	var reason = null;
+
+	try
+	{
+		var obj = JSON.parse(req.getText());
+		var data = (obj != null && obj.error != null) ? ((obj.error.errors != null) ?
+			obj.error.errors : obj.error.data) : null;
+
+		if (data != null && data.length > 0 && data[0] != null &&
+			typeof data[0].reason == 'string')
+		{
+			reason = data[0].reason;
+		}
+	}
+	catch (e)
+	{
+		// ignore
+	}
+
+	return reason;
+};
+
+/**
+ * Downloads the data of the file with the given descriptor and passes a
+ * DriveFile, DriveLibrary or LocalFile for imports to success. The
+ * ignoreMime argument is used for import via getFile. Default is false. The
+ * optional readLibrary argument is used for reading libraries. Default is
+ * false. A 401 gets a new access token and one more attempt, and each attempt
+ * sends the current token. The optional fileLoad is the load of a file that
+ * the sign-in of that token is for (see execute), null or omitted for none.
+ */
+DriveClient.prototype.getXmlFile = function(resp, success, error, ignoreMime, readLibrary, fileLoad)
 {
 	try
 	{
-		var headers = {'Authorization': 'Bearer ' + _token};
 		var url = resp.downloadUrl;
 		
 		// Download URL is null if no option to download for viewers
@@ -1121,6 +2662,7 @@ DriveClient.prototype.getXmlFile = function(resp, success, error, ignoreMime, re
 		else
 		{
 			var retryCount = 0;
+			var authRetried = false;
 
 			var fn = mxUtils.bind(this, function()
 			{
@@ -1207,23 +2749,13 @@ DriveClient.prototype.getXmlFile = function(resp, success, error, ignoreMime, re
 								data = (window.atob && !mxClient.IS_SF) ? atob(temp) : Base64.decode(temp);
 							}
 							
-							if (Graph.fileSupport && new XMLHttpRequest().upload && this.ui.isRemoteFileFormat(data, url))
+							if (Graph.fileSupport && this.ui.isGliffyData(data, url))
 							{
-								this.ui.parseFileData(data, mxUtils.bind(this, function(xhr)
+								this.ui.importGliffy(data, mxUtils.bind(this, function(xml)
 								{
 									try
 									{
-										if (xhr.readyState == 4)
-										{
-											if (xhr.status >= 200 && xhr.status <= 299)
-											{
-												success(new LocalFile(this.ui, xhr.responseText, resp.title + this.extension, true));
-											}
-											else if (error != null)
-											{
-												error({message: mxResources.get('errorLoadingFile')});
-											}
-										}
+										success(new LocalFile(this.ui, xml, resp.title + this.extension, true));
 									}
 									catch (e)
 									{
@@ -1235,6 +2767,12 @@ DriveClient.prototype.getXmlFile = function(resp, success, error, ignoreMime, re
 										{
 											throw e;
 										}
+									}
+								}), mxUtils.bind(this, function(err)
+								{
+									if (error != null)
+									{
+										error({message: mxResources.get('errorLoadingFile')});
 									}
 								}), resp.title);
 							}
@@ -1257,15 +2795,7 @@ DriveClient.prototype.getXmlFile = function(resp, success, error, ignoreMime, re
 					}
 				}), mxUtils.bind(this, function(e, req)
 				{
-					if (retryCount < this.maxRetries && req != null && req.getStatus() == 403)
-					{
-						retryCount++;
-						var jitter = 1 + 0.1 * (Math.random() - 0.5);
-						var delay = retryCount * 2 * this.coolOff * jitter;
-
-						window.setTimeout(fn, delay);
-					}
-					else
+					var fail = function()
 					{
 						if (error != null)
 						{
@@ -1275,11 +2805,46 @@ DriveClient.prototype.getXmlFile = function(resp, success, error, ignoreMime, re
 						{
 							throw e;
 						}
+					};
+
+					// A 403 is retried for rate limits only. One that names
+					// another reason (eg. cannotDownloadRevision for a revision
+					// the user may not download) is final and reaches the
+					// caller at once instead of after five backoff rounds; a
+					// body without a reason keeps the retry
+					var reason = (req != null && req.getStatus() == 403) ?
+						this.getErrorReason(req) : null;
+
+					// A 401 gets a new token and one more attempt, so a second
+					// 401 is final. This uses execute and not checkToken as the
+					// server rejected the token whatever its age says, and
+					// closing the sign-in dialog must end the download. A
+					// download without a load (eg. of a revision, see
+					// DriveFile.getRevisions) passes null and not undefined,
+					// which would give the sign-in the load that is current
+					// then, and its Cancel would end that load
+					if (!authRetried && req != null && req.getStatus() == 401)
+					{
+						authRetried = true;
+						this.execute(fn, fail, (fileLoad != null) ? fileLoad : null);
+					}
+					else if (retryCount < this.maxRetries && req != null && req.getStatus() == 403 &&
+						(reason == null || /ratelimit/i.test(reason)))
+					{
+						retryCount++;
+						var jitter = 1 + 0.1 * (Math.random() - 0.5);
+						var delay = retryCount * 2 * this.coolOff * jitter;
+
+						window.setTimeout(fn, delay);
+					}
+					else
+					{
+						fail();
 					}
 				}), ((resp.mimeType != null && resp.mimeType.substring(0, 6) == 'image/' &&
 					resp.mimeType.substring(0, 9) != 'image/svg')) || /\.png$/i.test(resp.title) ||
 					/\.jpe?g$/i.test(resp.title) || /\.pdf$/i.test(resp.title),
-					null, null, null, headers);
+					null, null, null, {'Authorization': 'Bearer ' + _token});
 			});
 
 			fn();
@@ -1299,10 +2864,9 @@ DriveClient.prototype.getXmlFile = function(resp, success, error, ignoreMime, re
 };
 
 /**
- * Translates this point by the given vector.
- * 
- * @param {number} dx X-coordinate of the translation.
- * @param {number} dy Y-coordinate of the translation.
+ * Saves the data of the given file to Google Drive, including a thumbnail,
+ * and passes the new descriptor to success. The etag of the file is used to
+ * detect conflicts unless overwrite is true. Stale etags are retried.
  */
 DriveClient.prototype.saveFile = function(file, revision, success, errFn, noCheck, unloading, overwrite, properties, secret)
 {
@@ -1449,17 +3013,17 @@ DriveClient.prototype.saveFile = function(file, revision, success, errFn, noChec
 						// Channel ID appended to file ID for comms
 						if (file.getChannelId() == null)
 						{
-							properties.push({'key': 'channel', 'value': Editor.guid(32)});
+							properties.push({'key': 'channel', 'value': Editor.secureGuid(32)});
 						}
 		
 						// Key for encryption of comms
 						if (file.getChannelKey() == null)
 						{
-							properties.push({'key': 'key', 'value': Editor.guid(32)});
+							properties.push({'key': 'key', 'value': Editor.secureGuid(32)});
 						}
 						
 						// Pass to access cache for each etag
-						secret = (secret != null) ? secret : Editor.guid(32);
+						secret = (secret != null) ? secret : Editor.secureGuid(32);
 						properties.push({'key': 'secret', 'value': secret});
 
 						pages = this.ui.getPagesForXml(savedData, true)
@@ -1522,10 +3086,12 @@ DriveClient.prototype.saveFile = function(file, revision, success, errFn, noChec
 								// Logs conversion
 								try
 								{
-									EditorUi.logEvent({category: file.convertedFrom + '-CONVERT-FILE-' + file.getHash(),
-										action: 'from_' + prevDesc.id + '.' + prevDesc.headRevisionId +
-										'-to_' + file.desc.id + '.' + file.desc.headRevisionId,
-										label: (this.user != null) ? ('user_' + this.user.id) : 'nouser' +
+									// Hashed like sendErrorReport: no raw user or file ids in logs
+									EditorUi.logEvent({category: file.convertedFrom + '-CONVERT-FILE-' +
+										EditorUi.getLogHash(file.getHash()),
+										action: 'from_' + this.ui.hashValue(prevDesc.id) + '.' + prevDesc.headRevisionId +
+										'-to_' + this.ui.hashValue(file.desc.id) + '.' + file.desc.headRevisionId,
+										label: (this.user != null) ? ('user_' + this.ui.hashValue(this.user.id)) : 'nouser' +
 										((file.sync != null) ? '-client_' + file.sync.clientId : 'nosync')});
 								}
 								catch (e)
@@ -1672,12 +3238,13 @@ DriveClient.prototype.saveFile = function(file, revision, success, errFn, noChec
 													// Logs failed save
 													try
 													{
+														// Hashed like sendErrorReport: no raw user or file ids in logs
 														EditorUi.logError('Saving to Google Drive failed',
-															null, 'id-' + file.desc.id +
+															null, 'id-' + this.ui.hashValue(file.desc.id) +
 															'-from-' + head0 + '.' + mod0 + '-' + this.ui.hashValue(etag0) +
 															'-to-' + resp.headRevisionId + '.' + resp.modifiedDate + '-' +
 															this.ui.hashValue(resp.etag) + ((temp.length > 0) ? '-errors-' + temp : ''),
-															'user-' + ((this.user != null) ? this.user.id : 'nouser') +
+															'user-' + ((this.user != null) ? this.ui.hashValue(this.user.id) : 'nouser') +
 															((file.sync != null) ? '-client_' + file.sync.clientId : '-nosync') +
 															'-retries-' + retryCount + '-delay-' + (Date.now() - t0));
 													}
@@ -1741,7 +3308,9 @@ DriveClient.prototype.saveFile = function(file, revision, success, errFn, noChec
 																	// Logs overwrite
 																	try
 																	{
-																		EditorUi.logEvent({category: 'STALE-ETAG-SAVE-FILE-' + file.getHash(),
+																		// Hashed like sendErrorReport: no raw user or file ids in logs
+																		EditorUi.logEvent({category: 'STALE-ETAG-SAVE-FILE-' +
+																			EditorUi.getLogHash(file.getHash()),
 																			action: 'rev_' + file.desc.headRevisionId + '-mod_' + file.desc.modifiedDate +
 																				'-size_' + file.getSize() + '-mime_' + file.desc.mimeType +
 																			((this.ui.editor.autosave) ? '' : '-nosave') +
@@ -1749,7 +3318,7 @@ DriveClient.prototype.saveFile = function(file, revision, success, errFn, noChec
 																			((file.changeListenerEnabled) ? '' : '-nolisten') +
 																			((file.inConflictState) ? '-conflict' : '') +
 																			((file.invalidChecksum) ? '-invalid' : ''),
-																			label: ((this.user != null) ? ('user_' + this.user.id) : 'nouser') +
+																			label: ((this.user != null) ? ('user_' + this.ui.hashValue(this.user.id)) : 'nouser') +
 																			((file.sync != null) ? ('-client_' + file.sync.clientId) : '-nosync')});
 																	}
 																	catch (e)
@@ -2025,10 +3594,9 @@ DriveClient.prototype.saveFile = function(file, revision, success, errFn, noChec
 };
 
 /**
- * Translates this point by the given vector.
- * 
- * @param {number} dx X-coordinate of the translation.
- * @param {number} dy Y-coordinate of the translation.
+ * Creates a new file with the given title, data and optional MIME type in
+ * the given folder and passes a DriveFile, or a DriveLibrary for the library
+ * MIME type, to success.
  */
 DriveClient.prototype.insertFile = function(title, data, folderId, success, error, mimeType, binary)
 {
@@ -2067,10 +3635,9 @@ DriveClient.prototype.insertFile = function(title, data, folderId, success, erro
 };
 
 /**
- * Translates this point by the given vector.
- * 
- * @param {number} dx X-coordinate of the translation.
- * @param {number} dy Y-coordinate of the translation.
+ * Returns a multipart upload request for the given metadata and data, which
+ * creates a new file if id is null. No new revision is created if revision
+ * is false. The optional etag is sent in an If-Match header.
  */
 DriveClient.prototype.createUploadRequest = function(id, metadata, data, revision, binary, etag, pinned)
 {
@@ -2078,7 +3645,7 @@ DriveClient.prototype.createUploadRequest = function(id, metadata, data, revisio
 	var bd = '-------314159265358979323846';
 	var delim = '\r\n--' + bd + '\r\n';
 	var close = '\r\n--' + bd + '--';
-	var ctype = 'application/octect-stream';
+	var ctype = 'application/octet-stream';
 	
 	var headers = {'Content-Type' : 'multipart/mixed; boundary="' + bd + '"'};
 	
@@ -2113,66 +3680,39 @@ DriveClient.prototype.createUploadRequest = function(id, metadata, data, revisio
 };
 
 /**
- * Translates this point by the given vector.
- * 
- * @param {number} dx X-coordinate of the translation.
- * @param {number} dy Y-coordinate of the translation.
+ * Returns a Google Picker builder for selecting files and folders to link
+ * to.
  */
 DriveClient.prototype.createLinkPicker = function()
 {
-	var name = 'linkPicker';
-	var picker = pickers[name];
-	
-	if (picker == null || pickers[name + 'Token'] != _token)
-	{
-		pickers[name + 'Token'] = _token;
-
-		var view = new google.picker.DocsView(google.picker.ViewId.FOLDERS)
+	// Links need no file type filter, so My Drive is a folders view
+	return this.createPickerBuilder([
+		new google.picker.DocsView(google.picker.ViewId.FOLDERS)
 			.setParent('root')
 			.setIncludeFolders(true)
-			.setSelectFolderEnabled(true);
-		var view2 = new google.picker.DocsView()
+			.setSelectFolderEnabled(true),
+		new google.picker.DocsView()
 			.setIncludeFolders(true)
-			.setSelectFolderEnabled(true);
-		var view21 = new google.picker.DocsView()
+			.setSelectFolderEnabled(true),
+		new google.picker.DocsView()
 			.setIncludeFolders(true)
 			.setEnableDrives(true)
-			.setSelectFolderEnabled(true);
-		picker = new google.picker.PickerBuilder()
-			.setAppId(this.appId)	
-			.setLocale(mxLanguage)
-			.setOAuthToken(pickers[name + 'Token'])
-			.enableFeature(google.picker.Feature.SUPPORT_DRIVES)
-			.addView(view)
-			.addView(view2)
-			.addView(view21)
-			.addView(google.picker.ViewId.RECENTLY_PICKED);
-	}
-	
-	return picker;
+			.setSelectFolderEnabled(true),
+		google.picker.ViewId.RECENTLY_PICKED]);
 };
 
 /**
- * Translates this point by the given vector.
- * 
- * @param {number} dx X-coordinate of the translation.
- * @param {number} dy Y-coordinate of the translation.
+ * Shows the Google Picker for selecting a file and passes the ID and the
+ * document of the picked file to fn. By default, the picked file is loaded.
+ * If acceptAllFiles is true, all file types can be picked.
  */
 DriveClient.prototype.pickFile = function(fn, acceptAllFiles, cancelFn)
 {
-	this.filePickerCallback = (fn != null) ? fn : mxUtils.bind(this, function(id)
+	fn = (fn != null) ? fn : mxUtils.bind(this, function(id)
 	{
 		this.ui.loadFile('G' + id);
 	});
-	
-	this.filePicked = mxUtils.bind(this, function(data)
-	{
-		if (data.action == google.picker.Action.PICKED)
-		{
-    		this.filePickerCallback(data.docs[0].id, data.docs[0]);
-		}
-	});
-	
+
 	if (this.ui.spinner.spin(document.body, mxResources.get('authorizing')))
 	{
 		this.execute(mxUtils.bind(this, function()
@@ -2181,110 +3721,25 @@ DriveClient.prototype.pickFile = function(fn, acceptAllFiles, cancelFn)
 			{
 				this.ui.spinner.stop();
 
-				// Reuses picker as long as token doesn't change.
-				var name = (acceptAllFiles) ? 'genericPicker' : 'filePicker';
-				
-				// Click on background closes dialog as workaround for blocking dialog
-				// states such as 401 where the dialog cannot be closed and blocks UI
-				var exit = mxUtils.bind(this, function(evt)
+				this.showPicker((acceptAllFiles) ? 'genericPicker' : 'filePicker', mxUtils.bind(this, function()
 				{
-					// Workaround for click from appIcon on second call
-					if (mxEvent.getSource(evt).className == 'picker modal-dialog-bg picker-dialog-bg')
-					{
-						mxEvent.removeListener(document, 'click', exit);
-						this[name].setVisible(false);
-						
-						if (cancelFn)
-						{
-							cancelFn();
-						}
-					}
-				});
-				
-				if (pickers[name] == null || pickers[name + 'Token'] != _token)
-				{
-					// FIXME: Dispose not working
-	//				if (pickers[name] != null)
-	//				{
-	//					console.log(name, pickers[name]);
-	//					pickers[name].dispose();
-	//				}
-					
-					pickers[name + 'Token'] = _token;
-	
-					// Pseudo-hierarchical directory view, see
-					// https://groups.google.com/forum/#!topic/google-picker-api/FSFcuJe7icQ
-					var view = new google.picker.DocsView(google.picker.ViewId.FOLDERS)
-				        	.setParent('root')
-				        	.setIncludeFolders(true);
-					
-					var view2 = new google.picker.DocsView()
-						.setIncludeFolders(true);
-					
-					var view3 = new google.picker.DocsView()
-						.setEnableDrives(true)
-						.setIncludeFolders(true);
-					
-					var view4 = new google.picker.DocsUploadView()
-						.setIncludeFolders(true);
-	
-					if (!acceptAllFiles)
-					{
-						view.setMimeTypes(this.mimeTypes);
-						view2.setMimeTypes(this.mimeTypes);
-						view3.setMimeTypes(this.mimeTypes);
-					}
-					else
-					{
-						view.setMimeTypes('*/*');
-						view2.setMimeTypes('*/*');
-						view3.setMimeTypes('*/*');
-					}
-					
-					pickers[name] = new google.picker.PickerBuilder()
-				        .setOAuthToken(pickers[name + 'Token'])
-				        .setLocale(mxLanguage)
-				        .setAppId(this.appId)
-				        .enableFeature(google.picker.Feature.SUPPORT_DRIVES)
-				        .addView(view)
-				        .addView(view2)
-				        .addView(view3)
-				        .addView(google.picker.ViewId.RECENTLY_PICKED)
-				        .addView(view4);
-					
-					if (urlParams['gPickerSize'])
-					{
-						var cSize = urlParams['gPickerSize'].split(',');
-						pickers[name] = pickers[name].setSize(cSize[0], cSize[1]);
-					}
-					
-					if (urlParams['topBaseUrl'])
-				    {   
-						pickers[name] = pickers[name].setOrigin(decodeURIComponent(urlParams['topBaseUrl']));
-					} 
-				    
-					pickers[name] = pickers[name].setCallback(mxUtils.bind(this, function(data)
-				        {
-				        	if (data.action == google.picker.Action.PICKED ||
-				        		data.action == google.picker.Action.CANCEL)
-				        	{
-				        		mxEvent.removeListener(document, 'click', exit);
+					// No filter lists all files ('*/*' matches no files)
+					var views = this.createPickerViews((acceptAllFiles) ? null : this.mimeTypes);
+					views.push(google.picker.ViewId.RECENTLY_PICKED,
+						new google.picker.DocsUploadView().setIncludeFolders(true));
 
-								if (cancelFn && data.action == google.picker.Action.CANCEL)
-								{
-									cancelFn();
-								}
-				        	}
-			        	
-				        	if (data.action == google.picker.Action.PICKED)
-				    		{
-				        		this.filePicked(data);
-				    		}
-				        })).build();
-				}
-	
-				mxEvent.addListener(document, 'click', exit);
-				pickers[name].setVisible(true);
+					return this.createPickerBuilder(views);
+				}), function(data)
+				{
+					if (data.action == google.picker.Action.PICKED)
+					{
+						fn(data.docs[0].id, data.docs[0]);
+					}
+					else if (data.action == google.picker.Action.CANCEL && cancelFn != null)
+					{
+						cancelFn();
+					}
+				}, cancelFn);
 			}
 			catch (e)
 			{
@@ -2296,17 +3751,149 @@ DriveClient.prototype.pickFile = function(fn, acceptAllFiles, cancelFn)
 };
 
 /**
- * Translates this point by the given vector.
- * 
- * @param {number} dx X-coordinate of the translation.
- * @param {number} dy Y-coordinate of the translation.
+ * The MIME type of Google Sheets (see pickSheet).
+ */
+DriveClient.prototype.sheetMimeType = 'application/vnd.google-apps.spreadsheet';
+
+/**
+ * Shows the Google Picker for Google Sheets (Google Sheets of From a sheet
+ * of New, see EditorUi.pickNewDialogSheet) and passes the picked sheet to fn as
+ * {id, name}. cancelFn is called if the pick or the sign-in is cancelled.
+ * Only Google Sheets can be picked (setSelectableMimeTypes, as Recently
+ * picked has no filter of its own); another file that is picked anyway
+ * shows Invalid or missing file and calls cancelFn. Every pick is granted
+ * to this app (setAppId), which is how drive.file reads a sheet that
+ * draw.io did not create (see getSheetCsv).
+ */
+DriveClient.prototype.pickSheet = function(fn, cancelFn)
+{
+	var cancel = mxUtils.bind(this, function()
+	{
+		this.ui.spinner.stop();
+
+		if (cancelFn != null)
+		{
+			cancelFn();
+		}
+	});
+
+	if (this.ui.spinner.spin(document.body, mxResources.get('authorizing')))
+	{
+		this.execute(mxUtils.bind(this, function()
+		{
+			try
+			{
+				this.ui.spinner.stop();
+
+				if (typeof google === 'undefined' || google.picker == null)
+				{
+					throw new Error(mxResources.get('unknownError'));
+				}
+
+				this.showPicker('sheetPicker', mxUtils.bind(this, function()
+				{
+					var views = this.createPickerViews(this.sheetMimeType);
+					views.push(google.picker.ViewId.RECENTLY_PICKED);
+
+					return this.createPickerBuilder(views)
+						.setSelectableMimeTypes(this.sheetMimeType);
+				}), mxUtils.bind(this, function(data)
+				{
+					if (data.action == google.picker.Action.PICKED && data.docs != null &&
+						data.docs.length > 0 && DriveClient.isFileId(data.docs[0].id))
+					{
+						// Only a Google Sheet has the CSV export of getSheetCsv
+						if (data.docs[0].mimeType == this.sheetMimeType)
+						{
+							fn({id: data.docs[0].id, name: String((data.docs[0].name != null) ?
+								data.docs[0].name : '')});
+						}
+						else
+						{
+							if (cancelFn != null)
+							{
+								cancelFn();
+							}
+
+							this.ui.handleError({message: mxResources.get('invalidOrMissingFile')});
+						}
+					}
+					else if (data.action == google.picker.Action.CANCEL && cancelFn != null)
+					{
+						cancelFn();
+					}
+				}), cancelFn);
+			}
+			catch (e)
+			{
+				cancel();
+				this.ui.handleError(e);
+			}
+		}), cancel);
+	}
+	else if (cancelFn != null)
+	{
+		cancelFn();
+	}
+};
+
+/**
+ * Loads the Google Sheet with the given ID as CSV and passes the text to
+ * success: the export of Google Drive, which has the first tab of the sheet.
+ * It uses the current token (eg. of the sign-in of pickSheet) and signs in
+ * only without one, as executeRequest: a sign-in without Remember has no
+ * refresh token, so another sign-in would show the dialog again. Errors go
+ * to error, also a sign-in that is cancelled. A 401 gets a new token and
+ * one more attempt, so a second 401 is final.
+ */
+DriveClient.prototype.getSheetCsv = function(id, success, error)
+{
+	var authRetried = false;
+
+	var cancelled = function()
+	{
+		error({message: mxResources.get('cancel'), code: 401});
+	};
+
+	var fn = mxUtils.bind(this, function()
+	{
+		this.ui.editor.loadUrl(this.GDriveV3BaseUrl + '/files/' + encodeURIComponent(id) +
+			'/export?mimeType=' + encodeURIComponent('text/csv'), success,
+			mxUtils.bind(this, function(e, req)
+		{
+			if (!authRetried && req != null && req.getStatus() == 401)
+			{
+				authRetried = true;
+				this.execute(fn, cancelled);
+			}
+			else
+			{
+				error(e);
+			}
+		}), false, null, null, true, {'Authorization': 'Bearer ' + _token});
+	});
+
+	if (!DriveClient.isFileId(id))
+	{
+		error({message: mxResources.get('fileNotFound')});
+	}
+	else if (_token == null || !this.authCalled)
+	{
+		this.execute(fn, cancelled);
+	}
+	else
+	{
+		fn();
+	}
+};
+
+/**
+ * Asks the user to use the root folder or to pick a folder with the Google
+ * Picker and passes the picker data to fn. If force is true, the picker is
+ * shown directly.
  */
 DriveClient.prototype.pickFolder = function(fn, force)
 {
-	this.folderPickerCallback = fn;
-
-	// Picker is initialized once and points to this function
-	// which is overridden each time to the picker is shown
 	var showPicker = mxUtils.bind(this, function()
 	{
 		try
@@ -2318,89 +3905,16 @@ DriveClient.prototype.pickFolder = function(fn, force)
 					try
 					{
 						this.ui.spinner.stop();
-		
-						// Reuses picker as long as token doesn't change.
-						var name = 'folderPicker';
-						
-						// Click on background closes dialog as workaround for blocking dialog
-						// states such as 401 where the dialog cannot be closed and blocks UI
-						var exit = mxUtils.bind(this, function(evt)
+
+						this.showPicker('folderPicker', mxUtils.bind(this, function()
 						{
-							// Workaround for click from appIcon on second call
-							if (mxEvent.getSource(evt).className == 'picker modal-dialog-bg picker-dialog-bg')
-							{
-								mxEvent.removeListener(document, 'click', exit);
-								pickers[name].setVisible(false);
-							}
-						});
-						
-						if (pickers[name] == null || pickers[name + 'Token'] != _token)
-						{
-							// FIXME: Dispose not working
-			//				if (pickers[name] != null)
-			//				{
-			//					console.log(name, pickers[name]);
-			//					pickers[name].dispose();
-			//				}
-							
-							pickers[name + 'Token'] = _token;
-			
-							// Pseudo-hierarchical directory view, see
-							// https://groups.google.com/forum/#!topic/google-picker-api/FSFcuJe7icQ
-							var view = new google.picker.DocsView(google.picker.ViewId.FOLDERS)
-								.setParent('root')
-								.setIncludeFolders(true)
-								.setSelectFolderEnabled(true)
-					        		.setMimeTypes('application/vnd.google-apps.folder');
-							
-							var view2 = new google.picker.DocsView()
-								.setIncludeFolders(true)
-								.setSelectFolderEnabled(true)
-								.setMimeTypes('application/vnd.google-apps.folder');
-							
-							var view3 = new google.picker.DocsView()
-								.setIncludeFolders(true)
-								.setEnableDrives(true)
-								.setSelectFolderEnabled(true)
-								.setMimeTypes('application/vnd.google-apps.folder');
-							
-							pickers[name] = new google.picker.PickerBuilder()
+							var views = this.createPickerViews('application/vnd.google-apps.folder', true);
+							views.push(google.picker.ViewId.RECENTLY_PICKED);
+
+							return this.createPickerBuilder(views)
 								.setSelectableMimeTypes('application/vnd.google-apps.folder')
-						        .setOAuthToken(pickers[name + 'Token'])
-						        .setLocale(mxLanguage)
-						        .setAppId(this.appId)
-							    .enableFeature(google.picker.Feature.SUPPORT_DRIVES)
-						        .addView(view)
-						        .addView(view2)
-						        .addView(view3)
-						        .addView(google.picker.ViewId.RECENTLY_PICKED)
-						        .setTitle(mxResources.get('pickFolder'));
-
-							if (urlParams['gPickerSize'])
-							{
-								var cSize = urlParams['gPickerSize'].split(',');
-								pickers[name] = pickers[name].setSize(cSize[0], cSize[1]);
-							}
-
-							if (urlParams['topBaseUrl'])
-						    {   
-								pickers[name] = pickers[name].setOrigin(decodeURIComponent(urlParams['topBaseUrl']));
-							} 
-
-					        pickers[name] = pickers[name].setCallback(mxUtils.bind(this, function(data)
-						        {
-						        	if (data.action == google.picker.Action.PICKED ||
-						        		data.action == google.picker.Action.CANCEL)
-						        	{
-						        		mxEvent.removeListener(document, 'click', exit);
-						        	}
-						        	
-					        		this.folderPickerCallback(data);
-						        })).build();
-						}
-			
-						mxEvent.addListener(document, 'click', exit);
-						pickers[name].setVisible(true);
+								.setTitle(mxResources.get('pickFolder'));
+						}), fn);
 					}
 					catch (e)
 					{
@@ -2430,7 +3944,9 @@ DriveClient.prototype.pickFolder = function(fn, force)
 
 				this.ui.confirm(mxResources.get('useRootFolder'), mxUtils.bind(this, function()
 				{
-					this.folderPickerCallback({action: google.picker.Action.PICKED,
+					// Value of google.picker.Action.PICKED, the root folder
+					// needs no Picker and its API may not be loaded
+					fn({action: 'picked',
 						docs: [{type: 'folder', id: 'root'}]});
 				}), mxUtils.bind(this, function()
 				{
@@ -2446,27 +3962,11 @@ DriveClient.prototype.pickFolder = function(fn, force)
 };
 
 /**
- * Translates this point by the given vector.
- * 
- * @param {number} dx X-coordinate of the translation.
- * @param {number} dy Y-coordinate of the translation.
+ * Shows the Google Picker for selecting a library and passes the ID of the
+ * picked file to fn.
  */
 DriveClient.prototype.pickLibrary = function(fn)
 {
-	this.filePickerCallback = fn;
-	
-	this.filePicked = mxUtils.bind(this, function(data)
-	{
-		if (data.action == google.picker.Action.PICKED)
-		{
-    		this.filePickerCallback(data.docs[0].id);
-		}
-    	else if (data.action == google.picker.Action.CANCEL && this.ui.getCurrentFile() == null)
-		{
-    		this.ui.showSplash();
-		}
-	});
-	
 	if (this.ui.spinner.spin(document.body, mxResources.get('authorizing')))
 	{
 		this.execute(mxUtils.bind(this, function()
@@ -2474,90 +3974,22 @@ DriveClient.prototype.pickLibrary = function(fn)
 			try
 			{
 				this.ui.spinner.stop();
-				
-				// Click on background closes dialog as workaround for blocking dialog
-				// states such as 401 where the dialog cannot be closed and blocks UI
-				var exit = mxUtils.bind(this, function(evt)
+
+				this.showPicker('libraryPicker', mxUtils.bind(this, function()
 				{
-					// Workaround for click from appIcon on second call
-					if (mxEvent.getSource(evt).className == 'picker modal-dialog-bg picker-dialog-bg')
+					var views = this.createPickerViews(this.libraryMimeType +
+						',application/xml,text/xml,text/plain,application/octet-stream');
+					views.push(google.picker.ViewId.RECENTLY_PICKED,
+						new google.picker.DocsUploadView().setIncludeFolders(true));
+
+					return this.createPickerBuilder(views);
+				}), function(data)
+				{
+					if (data.action == google.picker.Action.PICKED)
 					{
-						mxEvent.removeListener(document, 'click', exit);
-						pickers.libraryPicker.setVisible(false);
+						fn(data.docs[0].id);
 					}
 				});
-				
-				// Reuses picker as long as token doesn't change
-				
-				if (pickers.libraryPicker == null || pickers.libraryPickerToken != _token)
-				{
-					// FIXME: Dispose not working
-	//				if (pickers[name] != null)
-	//				{
-	//					console.log(name, pickers[name]);
-	//					pickers[name].dispose();
-	//				}
-					
-					pickers.libraryPickerToken = _token;
-	
-					// Pseudo-hierarchical directory view, see
-					// https://groups.google.com/forum/#!topic/google-picker-api/FSFcuJe7icQ
-					var view = new google.picker.DocsView(google.picker.ViewId.FOLDERS)
-				        	.setParent('root')
-				        	.setIncludeFolders(true)
-						.setMimeTypes(this.libraryMimeType + ',application/xml,text/plain,application/octet-stream');
-					
-					var view2 = new google.picker.DocsView()
-			        		.setIncludeFolders(true)
-						.setMimeTypes(this.libraryMimeType + ',application/xml,text/plain,application/octet-stream');
-				
-					var view3 = new google.picker.DocsView()
-						.setEnableDrives(true)
-						.setIncludeFolders(true)
-						.setMimeTypes(this.libraryMimeType + ',application/xml,text/plain,application/octet-stream');
-					
-					var view4 = new google.picker.DocsUploadView()
-						.setIncludeFolders(true);
-					
-				    pickers.libraryPicker = new google.picker.PickerBuilder()
-				        .setOAuthToken(pickers.libraryPickerToken)
-				        .setLocale(mxLanguage)
-				        .setAppId(this.appId)
-				        .enableFeature(google.picker.Feature.SUPPORT_DRIVES)
-				        .addView(view)
-				        .addView(view2)
-				        .addView(view3)
-				        .addView(google.picker.ViewId.RECENTLY_PICKED)
-				        .addView(view4);
-					
-					if (urlParams['gPickerSize'])
-					{
-						var cSize = urlParams['gPickerSize'].split(',');
-						pickers.libraryPicker = pickers.libraryPicker.setSize(cSize[0], cSize[1]);
-					}
-
-					if (urlParams['topBaseUrl'])
-				    {   
-						pickers.libraryPicker = pickers.libraryPicker.setOrigin(decodeURIComponent(urlParams['topBaseUrl']));
-					}
-					 
-				    pickers.libraryPicker = pickers.libraryPicker.setCallback(mxUtils.bind(this, function(data)
-				        {
-					        	if (data.action == google.picker.Action.PICKED ||
-					        		data.action == google.picker.Action.CANCEL)
-					        	{
-					        		mxEvent.removeListener(document, 'click', exit);
-					        	}
-					        	
-					        	if (data.action == google.picker.Action.PICKED)
-					    		{
-					        		this.filePicked(data);
-					    		}
-				        })).build();
-				}
-				
-				mxEvent.addListener(document, 'click', exit);
-				pickers.libraryPicker.setVisible(true);
 			}
 			catch (e)
 			{
@@ -2569,10 +4001,9 @@ DriveClient.prototype.pickLibrary = function(fn)
 };
 
 /**
- * Translates this point by the given vector.
- * 
- * @param {number} dx X-coordinate of the translation.
- * @param {number} dy Y-coordinate of the translation.
+ * Shows the Google Drive sharing dialog for the file with the given ID. If
+ * sharing is not available, a dialog offers to open the folder of the file
+ * in Google Drive instead.
  */
 DriveClient.prototype.showPermissions = function(id, file)
 {
